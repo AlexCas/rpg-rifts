@@ -21,7 +21,15 @@ const input = {
   keys: new Set(), pressed: new Set(),
   mouse: { x: 0, y: 0, left: false, right: false },
   world: { x: 0, y: 0 },
+  stick: { x: 0, y: 0 },
+  auto: false, // ataque y apuntado automáticos (modo celular)
 };
+
+// Modo táctil: dispositivos con puntero grueso, o ?touch=1 para probar en escritorio.
+const params = new URLSearchParams(location.search);
+const touchMode = params.get('touch') === '1' || (params.get('touch') !== '0' && matchMedia('(pointer: coarse)').matches);
+input.auto = touchMode;
+document.body.classList.toggle('touch', touchMode);
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
@@ -42,12 +50,66 @@ addEventListener('mouseup', (e) => {
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+// La vista del mundo se aleja en pantallas pequeñas para que se vea lo suficiente alrededor.
+let dpr = 1, zoom = 1;
 function resize() {
-  canvas.width = innerWidth;
-  canvas.height = innerHeight;
+  dpr = Math.min(2, devicePixelRatio || 1);
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+  zoom = Math.max(0.62, Math.min(1, Math.min(innerWidth, innerHeight) / 560));
 }
 addEventListener('resize', resize);
 resize();
+
+// ---------- Controles táctiles ----------
+const TOUCH_SKILLS = ['meteor', 'dash', 'nova', 'potion'];
+function buildTouch() {
+  $('touch-btns').innerHTML = TOUCH_SKILLS.map((id) => {
+    const s = SKILLS.find((x) => x.id === id);
+    return `<div class="skill tbtn tb-${id}" data-skill="${id}" data-act="${id}">
+      <div class="icon" style="background:radial-gradient(circle at 35% 35%, #fff, ${s.color} 45%, #000 100%)"></div>
+      <div class="cd"></div><div class="cdt"></div><div class="key">${s.name}</div></div>`;
+  }).join('');
+  for (const b of document.querySelectorAll('[data-act]')) {
+    b.addEventListener('touchstart', (e) => { e.preventDefault(); input.pressed.add(b.dataset.act); }, { passive: false });
+    b.addEventListener('mousedown', () => input.pressed.add(b.dataset.act));
+  }
+}
+const stick = { id: null, ox: 0, oy: 0 };
+const STICK_R = 55;
+function stickMove(x, y) {
+  let dx = x - stick.ox, dy = y - stick.oy;
+  const d = Math.hypot(dx, dy);
+  if (d > STICK_R) { dx *= STICK_R / d; dy *= STICK_R / d; }
+  const m = Math.min(1, d / STICK_R);
+  input.stick.x = d > 6 ? (dx / (Math.hypot(dx, dy) || 1)) * m : 0;
+  input.stick.y = d > 6 ? (dy / (Math.hypot(dx, dy) || 1)) * m : 0;
+  $('stick-knob').style.transform = `translate(${dx}px, ${dy}px)`;
+}
+function stickEnd() {
+  stick.id = null; input.stick.x = input.stick.y = 0;
+  $('stick').classList.add('hidden');
+}
+const zone = $('stick-zone');
+zone.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  if (stick.id !== null) return;
+  const t = e.changedTouches[0];
+  stick.id = t.identifier; stick.ox = t.clientX; stick.oy = t.clientY;
+  const el = $('stick');
+  el.style.left = t.clientX + 'px'; el.style.top = t.clientY + 'px';
+  el.classList.remove('hidden');
+  stickMove(t.clientX, t.clientY);
+}, { passive: false });
+zone.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) if (t.identifier === stick.id) stickMove(t.clientX, t.clientY);
+}, { passive: false });
+const endT = (e) => { for (const t of e.changedTouches) if (t.identifier === stick.id) stickEnd(); };
+zone.addEventListener('touchend', endT);
+zone.addEventListener('touchcancel', endT);
+$('tpause').addEventListener('click', () => { if (rift && !rift.ended) togglePause(); });
+if (touchMode) buildTouch();
 
 // ---------- Falla ----------
 function startRift(level) {
@@ -58,6 +120,8 @@ function startRift(level) {
   $('messages').innerHTML = '';
   $('loot-feed').innerHTML = '';
   buildSkillbar();
+  $('touch').classList.toggle('hidden', !touchMode);
+  stickEnd();
   rift = new Rift({
     level, stats, input,
     onEnd: endRift,
@@ -104,6 +168,7 @@ function endRift(r) {
     rift = null;
     $('results').classList.add('hidden');
     $('hud').classList.add('hidden');
+    $('touch').classList.add('hidden');
     showHub();
   };
 }
@@ -123,7 +188,7 @@ $('btn-abandon').onclick = () => {
 // ---------- HUD ----------
 function buildSkillbar() {
   $('skillbar').innerHTML = SKILLS.map((s) => `
-    <div class="skill" id="sk-${s.id}">
+    <div class="skill" data-skill="${s.id}">
       <div class="icon" style="background:radial-gradient(circle at 35% 35%, #fff, ${s.color} 45%, #000 100%)"></div>
       <div class="cd"></div><div class="cdt"></div><div class="key">${s.key}</div>
     </div>`).join('');
@@ -168,9 +233,9 @@ function updateHud() {
   const cdr = 1 - st.cdr / 100;
   const furyCdr = p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
   const maxCd = { bolt: 0, meteor: 4 * cdr * furyCdr, dash: 3 * cdr * furyCdr, nova: 8 * cdr * furyCdr, fury: 20 * cdr, potion: 30 };
-  for (const s of SKILLS) {
-    const el = $('sk-' + s.id);
-    const left = p.cd[s.id], max = maxCd[s.id];
+  for (const el of document.querySelectorAll('[data-skill]')) {
+    const id = el.dataset.skill;
+    const left = p.cd[id], max = maxCd[id];
     el.querySelector('.cd').style.height = max && left > 0 ? Math.min(100, (left / max) * 100) + '%' : '0%';
     el.querySelector('.cdt').textContent = max && left > 0.05 ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '';
   }
@@ -254,8 +319,11 @@ function renderHub() {
     </div>
     <div class="center" style="margin-top:18px"><button id="btn-start" class="primary">Abrir la falla</button></div>
     <div class="keys">
+      ${touchMode ? `
+      <b>Joystick</b> (mitad izquierda de la pantalla) para moverte. El ataque es automático contra el enemigo más cercano.<br>
+      Botones: <b>meteoro</b>, <b>teletransporte</b> (en la dirección del joystick, para esquivar), <b>nova gélida</b> y <b>poción</b>.<br>` : `
       <kbd>W A S D</kbd> moverse · <kbd>Clic izq.</kbd> proyectil arcano · <kbd>Clic der.</kbd> meteoro<br>
-      <kbd>Espacio</kbd> teletransporte · <kbd>Q</kbd> nova gélida · <kbd>E</kbd> furia · <kbd>R</kbd> poción · <kbd>Esc</kbd> pausa<br>
+      <kbd>Espacio</kbd> teletransporte · <kbd>Q</kbd> nova gélida · <kbd>E</kbd> furia · <kbd>R</kbd> poción · <kbd>Esc</kbd> pausa<br>`}
       Los <b style="color:#b070ff">pilones</b> dan potenciadores temporales. Los orbes rojos curan. Completar con más del 50% de tiempo sobrante desbloquea +3 niveles; con más del 25%, +2.
     </div>`;
   $('gr-down').onclick = () => { selectedLevel = Math.max(1, L - 1); renderHub(); };
@@ -319,7 +387,7 @@ function itemCard(it, extra = '') {
 }
 
 function renderSelected(st) {
-  if (!selected) return '<div class="muted" style="margin-top:10px">Haz clic en un objeto para ver detalles. Doble clic para equiparlo.</div>';
+  if (!selected) return '<div class="muted" style="margin-top:10px">Toca un objeto para ver detalles y compararlo.</div>';
   if (selected.from === 'eq') {
     const it = profile.equipped[selected.key];
     return it ? itemCard(it, '<div class="muted">Equipado</div>') : '';
@@ -359,11 +427,12 @@ function frame(now) {
   last = now;
   if (rift) {
     if (rift.cam) {
-      input.world.x = input.mouse.x + rift.cam.x;
-      input.world.y = input.mouse.y + rift.cam.y;
+      input.world.x = input.mouse.x / zoom + rift.cam.x;
+      input.world.y = input.mouse.y / zoom + rift.cam.y;
     }
     if (!paused && !rift.ended) rift.update(dt);
-    rift.render(ctx, canvas.width, canvas.height, minimap);
+    const k = dpr * zoom;
+    rift.render(ctx, canvas.width / k, canvas.height / k, minimap, k);
     updateHud();
   } else {
     drawTitleBackdrop(now / 1000);
@@ -373,7 +442,8 @@ function frame(now) {
 }
 
 function drawTitleBackdrop(t) {
-  const W = canvas.width, H = canvas.height;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = innerWidth, H = innerHeight;
   ctx.fillStyle = '#07060a'; ctx.fillRect(0, 0, W, H);
   const cx = W / 2, cy = H / 2;
   for (let i = 0; i < 6; i++) {

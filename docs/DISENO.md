@@ -31,6 +31,10 @@ Un solo personaje (estilo hechicero) con seis habilidades fijas: proyectil arcan
 
 Poderes legendarios incluidos, que cambian cómo se juega: torrente (3 proyectiles), eco (atraviesa), meteoro doble, paso sombrío, vacío (+60% a élites), caparazón, escarcha, furia eterna.
 
+## Versión para celular
+
+En táctil se quita todo lo que exige precisión con el ratón: el proyectil dispara solo al enemigo visible más cercano, el meteoro cae sobre ese mismo objetivo y el teletransporte sigue al joystick para esquivar. Furia se elimina para dejar solo cuatro botones. El jugador decide únicamente dónde moverse y cuándo usar habilidades, como en los ARPG móviles (Diablo Immortal y similares).
+
 ## Balance observado (bot automático, equipo inicial, sin esquivar)
 
 | Nivel | Resultado |

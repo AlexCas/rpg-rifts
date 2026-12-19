@@ -2,7 +2,9 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#07060a">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Fallas Mayores</title>
 <meta name="claude:search" content="Prototipo jugable de un ARPG de acción en el navegador inspirado en las Greater Rifts de Diablo 3. El jugador elige un nivel de falla, recorre una cueva oscura generada al azar matando monstruos para llenar una barra de progreso contra reloj y derrota a un jefe guardián. Incluye botín con rarezas, poderes legendarios, pilones y puntos Paragon.">
 <link rel="stylesheet" href="style.css">
@@ -27,6 +29,14 @@
     <div id="xp-bar"><div id="xp-fill"></div></div>
   </div>
   <div id="loot-feed"></div>
+</div>
+
+<!-- Controles táctiles -->
+<div id="touch" class="hidden">
+  <div id="stick-zone"></div>
+  <div id="stick" class="hidden"><div id="stick-knob"></div></div>
+  <div id="touch-btns"></div>
+  <button id="tpause" aria-label="Pausa">II</button>
 </div>
 
 <!-- Menú de pausa -->

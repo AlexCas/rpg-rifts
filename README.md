@@ -27,6 +27,10 @@ y abrir <http://localhost:8000>.
 | R | Poción |
 | Esc | Pausa / abandonar |
 
+### Celular
+
+En pantallas táctiles el juego cambia solo a un modo simplificado: joystick virtual en la mitad izquierda, ataque y apuntado automáticos contra el enemigo visible más cercano, y cuatro botones grandes (meteoro, teletransporte en la dirección del joystick, nova gélida y poción). La cámara se aleja un poco y la ciudad se apila en una columna. Para probar este modo en escritorio, abre `?touch=1`.
+
 En la ciudad: clic en un objeto para ver detalles y compararlo, doble clic para equiparlo.
 
 ## Diseño

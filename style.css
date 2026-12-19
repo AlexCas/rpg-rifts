@@ -86,3 +86,52 @@ h3 { font-size: 15px; color: #c9a060; margin-top: 14px; }
 .actions { display: flex; gap: 6px; margin-top: 8px; }
 .muted { color: #887; font-family: system-ui; font-size: 12px; }
 .results-row { display: flex; justify-content: space-between; font-family: system-ui; font-size: 14px; }
+
+/* ---------- Táctil / celular ---------- */
+canvas#game, #touch, #touch * { touch-action: none; -webkit-tap-highlight-color: transparent; }
+#touch { position: fixed; inset: 0; pointer-events: none; }
+#stick-zone { position: absolute; left: 0; top: 70px; bottom: 0; width: 55%; pointer-events: auto; }
+#stick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(240,217,168,0.35); background: rgba(0,0,0,0.25); pointer-events: none; }
+#stick-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(240,217,168,0.45); }
+#touch-btns { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); width: 190px; height: 190px; pointer-events: none; }
+.tbtn { position: absolute; border-radius: 50%; pointer-events: auto; border-color: #8a6a3a; }
+.tbtn .key { left: 0; right: 0; bottom: -16px; text-align: center; font-size: 10px; }
+.tbtn { overflow: visible; }
+.tbtn .cd { border-radius: 50%; }
+.tb-meteor { width: 84px; height: 84px; right: 0; bottom: 0; }
+.tb-dash { width: 64px; height: 64px; right: 100px; bottom: 6px; }
+.tb-nova { width: 64px; height: 64px; right: 14px; bottom: 104px; }
+.tb-potion { width: 52px; height: 52px; right: 96px; bottom: 96px; }
+.tb-potion .key, .tb-nova .key, .tb-dash .key, .tb-meteor .key { bottom: -15px; }
+#tpause { position: absolute; left: 12px; top: 12px; width: 44px; height: 44px; padding: 0; pointer-events: auto; font-family: system-ui; font-weight: bold; }
+
+body.touch #skillbar { display: none; }
+body.touch #hud-bottom { left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); transform: none; pointer-events: none; }
+body.touch #life-orb { width: 70px; height: 70px; }
+body.touch #xp-bar { left: 80px; width: 120px; }
+body.touch #loot-feed { left: auto; right: 12px; bottom: auto; top: 150px; font-size: 11px; align-items: flex-end; }
+body.touch canvas#game { cursor: default; }
+
+@media (max-width: 900px), (max-height: 520px) {
+  #hud-top { width: min(60vw, 360px); top: 8px; }
+  #hud-level { font-size: 12px; }
+  #hud-timer { font-size: 20px; }
+  #minimap { width: 110px; height: 110px; top: 8px; right: 8px; }
+  #buffs { top: 124px; right: 8px; font-size: 11px; }
+  #boss-bar { top: 70px; width: 80vw; }
+  .msg { font-size: 16px; white-space: normal; max-width: 80vw; }
+  .overlay { align-items: flex-start; overflow-y: auto; padding: 10px; }
+  .hub-grid { grid-template-columns: minmax(0, 1fr); height: auto; width: 100%; max-width: 560px; }
+  .hub-grid .panel { overflow: visible; }
+  #hub-center { order: -1; }
+  .panel.small { min-width: 0; width: 100%; margin: auto; }
+  .inv-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .gr-select { margin: 10px 0; }
+  .gr-select .lvl { font-size: 44px; }
+  .gr-select button { width: 52px; height: 48px; }
+  h1 { font-size: 24px; }
+  .paragon-row button { padding: 6px 14px; }
+}
+@media (max-height: 520px) {
+  #touch-btns { transform: scale(0.85); transform-origin: bottom right; }
+}

@@ -301,23 +301,36 @@ export class Rift {
     if (this.state === 'complete') return;
     p.hp = Math.min(p.maxHp, p.hp + st.regen * dt);
 
-    const w = inp.world;
-    p.facing = Math.atan2(w.y - p.y, w.x - p.x);
     let mx = 0, my = 0;
     if (inp.keys.has('w') || inp.keys.has('arrowup')) my -= 1;
     if (inp.keys.has('s') || inp.keys.has('arrowdown')) my += 1;
     if (inp.keys.has('a') || inp.keys.has('arrowleft')) mx -= 1;
     if (inp.keys.has('d') || inp.keys.has('arrowright')) mx += 1;
+    if (mx || my) { const l = Math.hypot(mx, my); mx /= l; my /= l; }
+    // Joystick analógico (táctil): su magnitud va de 0 a 1.
+    if (inp.stick && (inp.stick.x || inp.stick.y)) { mx = inp.stick.x; my = inp.stick.y; }
     if (mx || my) {
-      const l = Math.hypot(mx, my);
       const speed = 230 * (1 + st.ms / 100) * (p.buffs.velocidad > 0 ? 1.8 : 1);
-      this.move(p, (mx / l) * speed * dt, (my / l) * speed * dt);
+      this.move(p, mx * speed * dt, my * speed * dt);
+      p.moveDir = Math.atan2(my, mx);
     }
+    // Modo automático (celular): apunta solo al enemigo visible más cercano.
+    let target = null;
+    if (inp.auto) {
+      target = this.nearestTarget(480);
+      if (target) p.facing = Math.atan2(target.y - p.y, target.x - p.x);
+      else if (mx || my) p.facing = p.moveDir;
+    } else {
+      p.facing = Math.atan2(inp.world.y - p.y, inp.world.x - p.x);
+    }
+    const w = inp.auto
+      ? (target ? { x: target.x, y: target.y } : { x: p.x + Math.cos(p.facing) * 220, y: p.y + Math.sin(p.facing) * 220 })
+      : inp.world;
     const cdr = 1 - st.cdr / 100;
     const furyCdr = p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
     const aspd = st.attacksPerSec * (p.buffs.velocidad > 0 ? 1.4 : 1);
 
-    if (inp.mouse.left && p.cd.bolt <= 0) {
+    if ((inp.mouse.left || (inp.auto && target)) && p.cd.bolt <= 0) {
       p.cd.bolt = 1 / aspd;
       const spread = st.powers.has('torrente') ? [-0.18, 0, 0.18] : [0];
       for (const s of spread) {
@@ -328,7 +341,7 @@ export class Rift {
         });
       }
     }
-    if (inp.mouse.right && p.cd.meteor <= 0) {
+    if ((inp.mouse.right || inp.pressed.has('meteor')) && p.cd.meteor <= 0) {
       p.cd.meteor = 4 * cdr * furyCdr;
       const d = Math.min(450, Math.hypot(w.x - p.x, w.y - p.y));
       const a = p.facing;
@@ -336,10 +349,11 @@ export class Rift {
       this.castMeteor(tx, ty, 0.6);
       if (st.powers.has('meteoroDoble')) this.castMeteor(tx + rand(-40, 40), ty + rand(-40, 40), 1.0);
     }
-    if (inp.pressed.has(' ') && p.cd.dash <= 0) {
+    if ((inp.pressed.has(' ') || inp.pressed.has('dash')) && p.cd.dash <= 0) {
       p.cd.dash = 3 * cdr * furyCdr;
       const ox = p.x, oy = p.y;
-      const a = p.facing;
+      // En modo automático el teletransporte sigue al joystick (sirve para esquivar).
+      const a = inp.auto && (mx || my) ? p.moveDir : p.facing;
       let best = 0;
       for (let d = 10; d <= 200; d += 10) {
         if (this.wallAt(ox + Math.cos(a) * d, oy + Math.sin(a) * d)) break;
@@ -351,16 +365,16 @@ export class Rift {
       this.effects.push({ kind: 'trail', x: ox, y: oy, x2: p.x, y2: p.y, t: 0.3, color: '#c9a0ff' });
       if (st.powers.has('pasoSombrio')) this.playerBlast(ox, oy, 110, 2.5, '#c9a0ff', true);
     }
-    if (inp.pressed.has('q') && p.cd.nova <= 0) {
+    if ((inp.pressed.has('q') || inp.pressed.has('nova')) && p.cd.nova <= 0) {
       p.cd.nova = 8 * cdr * furyCdr;
       this.playerBlast(p.x, p.y, 150, 1.6, '#8ae0ff', true, 2.0);
     }
-    if (inp.pressed.has('e') && p.cd.fury <= 0) {
+    if ((inp.pressed.has('e') || inp.pressed.has('fury')) && p.cd.fury <= 0) {
       p.cd.fury = 20 * cdr;
       p.buffs.fury = st.powers.has('furiaEterna') ? 12 : 6;
       this.onMessage('¡Furia!', '#ff5050');
     }
-    if (inp.pressed.has('r') && p.cd.potion <= 0) {
+    if ((inp.pressed.has('r') || inp.pressed.has('potion')) && p.cd.potion <= 0) {
       p.cd.potion = 30;
       p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.6);
       this.text(p.x, p.y - 30, `+${Math.round(p.maxHp * 0.6)}`, '#50ff70', 18);
@@ -387,6 +401,16 @@ export class Rift {
         }
       }
     }
+  }
+
+  nearestTarget(range) {
+    const p = this.player;
+    let best = null, bd = range * range;
+    for (const m of this.monsters) {
+      const d = dist2(m.x, m.y, p.x, p.y);
+      if (d < bd && this.lineOfSight(p.x, p.y, m.x, m.y)) { bd = d; best = m; }
+    }
+    return best;
   }
 
   castMeteor(x, y, delay) {
@@ -754,8 +778,9 @@ export class Rift {
   }
 
   // ---------- Render ----------
-  render(ctx, W, H, minimap) {
+  render(ctx, W, H, minimap, zoom = 1) {
     const p = this.player;
+    ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
     const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
     const camX = Math.round(p.x - W / 2 + sx), camY = Math.round(p.y - H / 2 + sy);
     this.cam = { x: camX, y: camY };
@@ -984,6 +1009,7 @@ export class Rift {
     ctx.drawImage(this.vignette, 0, 0);
     if (p.dead) { ctx.fillStyle = 'rgba(80,0,0,0.35)'; ctx.fillRect(0, 0, W, H); }
 
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.renderMinimap(minimap);
   }
 
