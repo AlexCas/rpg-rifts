@@ -1,8 +1,8 @@
 // Punto de entrada: entrada, bucle principal, HUD y el campamento (hub).
-import { RIFT_TIME, PROGRESS_GOAL, SKILLS, PYLONS, scale } from './config.js';
+import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale } from './config.js';
 import { Rift, fmt } from './rift.js';
-import { SLOTS, RARITY, POWERS, PARAGON, computeStats, affixLabel, isMythic } from './loot.js';
-import { initSprites, itemIcon, skillIcon } from './sprites.js';
+import { SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, isMythic } from './loot.js';
+import { initSprites, itemIcon, skillIcon, spriteURL } from './sprites.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel } from './save.js';
 
 const $ = (id) => document.getElementById(id);
@@ -42,8 +42,9 @@ addEventListener('keyup', (e) => input.keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => { input.keys.clear(); input.mouse.left = input.mouse.right = false; });
 canvas.addEventListener('mousemove', (e) => { input.mouse.x = e.clientX; input.mouse.y = e.clientY; });
 canvas.addEventListener('mousedown', (e) => {
-  if (e.button === 0) input.mouse.left = true;
-  if (e.button === 2) input.mouse.right = true;
+  // Además del estado, se guarda el clic para que uno muy rápido no se pierda entre fotogramas.
+  if (e.button === 0) { input.mouse.left = true; input.pressed.add('click0'); }
+  if (e.button === 2) { input.mouse.right = true; input.pressed.add('click1'); }
 });
 addEventListener('mouseup', (e) => {
   if (e.button === 0) input.mouse.left = false;
@@ -63,12 +64,14 @@ addEventListener('resize', resize);
 resize();
 
 // ---------- Controles táctiles ----------
-const TOUCH_SKILLS = ['meteor', 'dash', 'nova', 'potion'];
+// Ranuras con botón táctil: secundaria, movilidad, control y tónico (la básica es automática).
+const TOUCH_SLOTS = [1, 2, 3, 5];
+const skillsOf = () => CLASSES[profile.cls].skills;
 function buildTouch() {
-  $('touch-btns').innerHTML = TOUCH_SKILLS.map((id) => {
-    const s = SKILLS.find((x) => x.id === id);
-    return `<div class="skill tbtn tb-${id}" data-skill="${id}" data-act="${id}">
-      <img class="icon icon-img" src="${skillIcon(id)}" alt="">
+  $('touch-btns').innerHTML = TOUCH_SLOTS.map((i) => {
+    const s = skillsOf()[i];
+    return `<div class="skill tbtn tb-s${i}" data-skill="${s.id}" data-act="s${i}">
+      <img class="icon icon-img" src="${skillIcon(s.id)}" alt="">
       <div class="cd"></div><div class="cdt"></div><div class="key">${s.name}</div></div>`;
   }).join('');
   for (const b of document.querySelectorAll('[data-act]')) {
@@ -122,8 +125,9 @@ function startRift(level) {
   buildSkillbar();
   $('touch').classList.toggle('hidden', !touchMode);
   stickEnd();
+  if (touchMode) buildTouch();
   rift = new Rift({
-    level, stats, input,
+    level, stats, input, cls: profile.cls,
     onEnd: endRift,
     onLoot: (it) => lootLine(it),
     onMessage: (t, c) => message(t, c),
@@ -187,7 +191,7 @@ $('btn-abandon').onclick = () => {
 
 // ---------- HUD ----------
 function buildSkillbar() {
-  $('skillbar').innerHTML = SKILLS.map((s) => `
+  $('skillbar').innerHTML = skillsOf().map((s) => `
     <div class="skill" data-skill="${s.id}">
       <img class="icon icon-img" src="${skillIcon(s.id)}" alt="">
       <div class="cd"></div><div class="cdt"></div><div class="key">${s.key}</div>
@@ -230,18 +234,17 @@ function updateHud() {
   $('life-fill').style.height = (p.hp / p.maxHp) * 100 + '%';
   $('life-text').textContent = p.dead ? `${Math.ceil(p.respawn)}s` : fmt(p.hp);
   const st = r.st;
-  const cdr = 1 - st.cdr / 100;
-  const furyCdr = p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
-  const maxCd = { bolt: 0, meteor: 4 * cdr * furyCdr, dash: 3 * cdr * furyCdr, nova: 8 * cdr * furyCdr, fury: 20 * cdr, potion: 30 };
+  const maxCd = {};
+  r.C.skills.forEach((sk, i) => { maxCd[sk.id] = r.skillCd(i); });
   for (const el of document.querySelectorAll('[data-skill]')) {
     const id = el.dataset.skill;
-    const left = p.cd[id], max = maxCd[id];
+    const left = p.cd[id] || 0, max = maxCd[id];
     el.querySelector('.cd').style.height = max && left > 0 ? Math.min(100, (left / max) * 100) + '%' : '0%';
     el.querySelector('.cdt').textContent = max && left > 0.05 ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '';
   }
   const buffs = [];
   for (const k of Object.keys(PYLONS)) if (p.buffs[k] > 0) buffs.push(`<div class="buff" style="border-color:${PYLONS[k].color}">Altar de ${PYLONS[k].name} ${Math.ceil(p.buffs[k])}s</div>`);
-  if (p.buffs.fury > 0) buffs.push(`<div class="buff" style="border-color:#ff5050">Frenesí ${Math.ceil(p.buffs.fury)}s</div>`);
+  if (p.buffs.fury > 0) buffs.push(`<div class="buff" style="border-color:#ff5050">${r.C.skills[4].name} ${Math.ceil(p.buffs.fury)}s</div>`);
   $('buffs').innerHTML = buffs.join('');
   const pendingXp = profile.xp + r.xp;
   $('xp-fill').style.width = Math.min(100, (pendingXp / xpForLevel(profile.level)) * 100) + '%';
@@ -262,9 +265,14 @@ function renderHub() {
   // Columna izquierda: personaje
   const pts = profile.unspent;
   $('hub-left').innerHTML = `
-    <h2>Arcanista</h2>
+    <div class="class-pick">${Object.entries(CLASSES).map(([k, c]) => `
+      <button class="class-card ${profile.cls === k ? 'on' : ''}" data-cls="${k}">
+        <img class="icon-img" src="${spriteURL(k === 'centinela' ? 'centinela' : 'player')}" alt="">
+        <b>${c.name}</b><span>${c.role}</span>
+      </button>`).join('')}</div>
+    <div class="muted" style="margin:6px 0 10px">${CLASSES[profile.cls].desc}</div>
     <div class="muted">Linaje Velado · Rango de Ascensión ${profile.level} · XP ${fmt(profile.xp)}/${fmt(xpForLevel(profile.level))}</div>
-    <h3>Daño por segundo (Saeta de Umbra)</h3>
+    <h3>Daño por segundo (${skillsOf()[0].name})</h3>
     <div class="big-dps">${fmt(st.dps)}</div>
     <h3>Estadísticas</h3>
     ${statRow('Daño del arma', `${st.min}–${st.max}`)}
@@ -286,9 +294,12 @@ function renderHub() {
         <b>${profile.paragon[k]}</b>
         <button data-para="${k}" ${!pts || (d.cap && profile.paragon[k] >= d.cap) ? 'disabled' : ''}>+</button>
       </div>`).join('')}
-    ${st.powers.size ? `<h3>Poderes míticos activos</h3>${[...st.powers].map((p) => `<div class="muted" style="color:#e05cff">• ${POWERS[p]}</div>`).join('')}` : ''}
+    ${st.powers.size ? `<h3>Poderes míticos activos</h3>${[...st.powers].map((p) => `<div class="muted" style="color:#e05cff">• ${powerText(p, profile.cls)}</div>`).join('')}` : ''}
     <h3></h3><button id="btn-reset" class="danger" style="font-size:12px;padding:4px 10px">Borrar progreso</button>
   `;
+  for (const b of document.querySelectorAll('[data-cls]')) {
+    b.onclick = () => { profile.cls = b.dataset.cls; saveProfile(profile); if (touchMode) buildTouch(); renderHub(); };
+  }
   for (const b of document.querySelectorAll('[data-para]')) {
     b.onclick = () => { profile.paragon[b.dataset.para]++; profile.unspent--; saveProfile(profile); renderHub(); };
   }
@@ -303,6 +314,7 @@ function renderHub() {
 
   // Centro: selección de profundidad
   const L = selectedLevel;
+  const sk = skillsOf();
   const best = profile.best[L];
   $('hub-center').innerHTML = `
     <h1 class="center">Grietas de Umbra</h1>
@@ -321,9 +333,8 @@ function renderHub() {
     <div class="keys">
       ${touchMode ? `
       <b>Joystick</b> (mitad izquierda de la pantalla) para moverte. El ataque es automático contra el enemigo más cercano.<br>
-      Botones: <b>Lluvia de Ascuas</b>, <b>Paso del Velo</b> (en la dirección del joystick, para esquivar), <b>Anillo Gélido</b> y <b>Tónico</b>.<br>` : `
-      <kbd>W A S D</kbd> moverse · <kbd>Clic izq.</kbd> Saeta de Umbra · <kbd>Clic der.</kbd> Lluvia de Ascuas<br>
-      <kbd>Espacio</kbd> Paso del Velo · <kbd>Q</kbd> Anillo Gélido · <kbd>E</kbd> Frenesí · <kbd>R</kbd> Tónico · <kbd>Esc</kbd> pausa<br>`}
+      Botones: <b>${sk[1].name}</b>, <b>${sk[2].name}</b> (en la dirección del joystick), <b>${sk[3].name}</b> y <b>${sk[5].name}</b>.<br>` : `
+      <kbd>W A S D</kbd> moverse · ${sk.map((x) => `<kbd>${x.key}</kbd> ${x.name}`).join(' · ')} · <kbd>Esc</kbd> pausa<br>`}
       Los <b style="color:#b070ff">altares</b> dan potenciadores temporales. Las esencias rojas curan. Completar con más del 50% de tiempo sobrante desbloquea +3 niveles; con más del 25%, +2.
     </div>`;
   $('gr-down').onclick = () => { selectedLevel = Math.max(1, L - 1); renderHub(); };
@@ -381,7 +392,7 @@ function itemCard(it, extra = '') {
     <div class="sub">${R.name} · ${SLOTS[it.slot]} · Nivel de objeto ${it.ilvl}</div>
     ${main}
     ${it.affixes.map((a) => `<div class="aff">${affixLabel(a)}</div>`).join('')}
-    ${it.power ? `<div class="power">${POWERS[it.power]}</div>` : ''}
+    ${it.power ? `<div class="power">${powerText(it.power, profile.cls)}</div>` : ''}
     ${extra}
   </div>`;
 }

@@ -44,11 +44,34 @@ export const PYLONS = {
   tormenta: { name: 'Tormenta', color: '#b070ff', duration: 20, desc: 'Rayos sobre enemigos cercanos' },
 };
 
-export const SKILLS = [
-  { id: 'bolt', key: 'Clic izq.', name: 'Saeta de Umbra', baseCd: 0, color: '#9fd0ff' },
-  { id: 'meteor', key: 'Clic der.', name: 'Lluvia de Ascuas', baseCd: 4, color: '#ff8a3a' },
-  { id: 'dash', key: 'Espacio', name: 'Paso del Velo', baseCd: 3, color: '#c9a0ff' },
-  { id: 'nova', key: 'Q', name: 'Anillo Gélido', baseCd: 8, color: '#8ae0ff' },
-  { id: 'fury', key: 'E', name: 'Frenesí', baseCd: 20, color: '#ff5050' },
-  { id: 'potion', key: 'R', name: 'Tónico', baseCd: 30, color: '#ff3060' },
-];
+// Clases jugables. Las habilidades van por ranuras:
+// 0 básica (clic izq. / automática), 1 secundaria (clic der.), 2 movilidad (Espacio),
+// 3 control (Q), 4 potenciador (E), 5 tónico (R).
+export const CLASSES = {
+  arcanista: {
+    name: 'Arcanista', role: 'A distancia',
+    desc: 'Lanza saetas y lluvias de ascuas desde lejos. Frágil, pero castiga a distancia.',
+    lifeMult: 1, armorMult: 1, baseAps: 2.5, basicCoef: 1, autoRange: 480,
+    skills: [
+      { id: 'bolt', key: 'Clic izq.', name: 'Saeta de Umbra', cd: 0 },
+      { id: 'meteor', key: 'Clic der.', name: 'Lluvia de Ascuas', cd: 4 },
+      { id: 'dash', key: 'Espacio', name: 'Paso del Velo', cd: 3 },
+      { id: 'nova', key: 'Q', name: 'Anillo Gélido', cd: 8 },
+      { id: 'fury', key: 'E', name: 'Frenesí', cd: 20 },
+      { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+    ],
+  },
+  centinela: {
+    name: 'Centinela', role: 'Cuerpo a cuerpo',
+    desc: 'Mandoble y armadura pesada. Aguanta en el centro de la horda y la corta en arcos; cada Tajo que acierta le devuelve vida.',
+    lifeMult: 1.6, armorMult: 1.6, baseAps: 1.8, basicCoef: 1.6, autoRange: 360,
+    skills: [
+      { id: 'slash', key: 'Clic izq.', name: 'Tajo', cd: 0 },
+      { id: 'whirl', key: 'Clic der.', name: 'Torbellino', cd: 3.5 },
+      { id: 'charge', key: 'Espacio', name: 'Embestida', cd: 4 },
+      { id: 'shout', key: 'Q', name: 'Clamor', cd: 9 },
+      { id: 'oath', key: 'E', name: 'Juramento', cd: 18 },
+      { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+    ],
+  },
+};

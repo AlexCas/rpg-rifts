@@ -1,7 +1,7 @@
 // Simulación y renderizado de una grieta.
 import {
   TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED,
-  scale, MONSTERS, ELITE_AFFIXES, PYLONS,
+  scale, MONSTERS, ELITE_AFFIXES, PYLONS, CLASSES,
 } from './config.js';
 import { generateMap } from './map.js';
 import { rollItem, armorReduction, RARITY, isMythic } from './loot.js';
@@ -13,8 +13,10 @@ const dist2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Rift {
-  constructor({ level, stats, input, onEnd, onLoot, onMessage }) {
+  constructor({ level, stats, cls = 'arcanista', input, onEnd, onLoot, onMessage }) {
     this.L = level;
+    this.cls = cls;
+    this.C = CLASSES[cls];
     this.st = stats;
     this.input = input;
     this.onEnd = onEnd;
@@ -50,11 +52,13 @@ export class Rift {
     const start = this.randomFloor();
     this.player = {
       x: start.x, y: start.y, r: 14, hp: stats.maxHp, maxHp: stats.maxHp,
-      cd: { bolt: 0, meteor: 0, dash: 0, nova: 0, fury: 0, potion: 0 },
+      cd: Object.fromEntries(CLASSES[cls].skills.map((k) => [k.id, 0])),
+      castT: 0, swingT: 0, charge: null, animT: 0,
       buffs: { ira: 0, viento: 0, egida: 0, tormenta: 0, fury: 0 },
       invuln: 0, dead: false, respawn: 0, deaths: 0, flash: 0, conduitT: 0,
       facing: 0,
     };
+    this.camX = start.x; this.camY = start.y;
     this.populate(start);
     this.computeFlow();
   }
@@ -277,12 +281,27 @@ export class Rift {
     this.updateProjectiles(dt);
     this.updateHazards(dt);
     this.updateDrops(dt);
-    for (const t of this.texts) { t.life -= dt; t.y += t.vy * dt; }
+    for (const t of this.texts) { t.life -= dt; t.y += t.vy * dt; t.x += t.vx * dt; t.vy += 90 * dt; }
     this.texts = this.texts.filter((t) => t.life > 0);
     for (const e of this.effects) e.t -= dt;
     this.effects = this.effects.filter((e) => e.t > 0);
     this.shake = Math.max(0, this.shake - dt * 30);
+    // Cámara que sigue al jugador con suavidad y se adelanta un poco hacia donde mira.
+    const p = this.player, look = this.input.auto ? 30 : 50;
+    const tx = p.x + Math.cos(p.facing) * look, ty = p.y + Math.sin(p.facing) * look * 0.6;
+    const k = 1 - Math.exp(-dt * 7);
+    this.camX += (tx - this.camX) * k; this.camY += (ty - this.camY) * k;
     this.reveal();
+  }
+
+  // Enfriamiento real de la ranura i, con reducción y Frenesí/Juramento eterno.
+  skillCd(i) {
+    const p = this.player, st = this.st, sk = this.C.skills[i];
+    if (i === 0) return 0;
+    if (i === 5) return sk.cd;
+    const cdr = 1 - st.cdr / 100;
+    const eternal = i !== 4 && p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
+    return sk.cd * cdr * eternal;
   }
 
   updatePlayer(dt) {
@@ -291,6 +310,8 @@ export class Rift {
     for (const k in p.buffs) p.buffs[k] = Math.max(0, p.buffs[k] - dt);
     p.invuln = Math.max(0, p.invuln - dt);
     p.flash = Math.max(0, p.flash - dt);
+    p.castT = Math.max(0, p.castT - dt);
+    p.swingT = Math.max(0, p.swingT - dt);
     if (p.dead) {
       p.respawn -= dt;
       if (p.respawn <= 0) {
@@ -302,6 +323,26 @@ export class Rift {
     if (this.state === 'complete') return;
     p.hp = Math.min(p.maxHp, p.hp + st.regen * dt);
 
+    // Embestida en curso: el movimiento lo controla la habilidad.
+    if (p.charge) {
+      const c = p.charge;
+      c.t -= dt;
+      const ox = p.x, oy = p.y;
+      this.move(p, c.vx * dt, c.vy * dt);
+      for (const m of this.monsters) {
+        if (c.hit.has(m) || dist2(m.x, m.y, p.x, p.y) > (m.r + p.r + 26) ** 2) continue;
+        c.hit.add(m);
+        this.damageMonster(m, this.rollDamage(2.4, m, true), { kb: 260, from: p });
+        if (!m.guardian) m.frozen = Math.max(m.frozen, 0.6);
+      }
+      if (Math.random() < 0.8) this.effects.push({ kind: 'after', x: ox, y: oy, t: 0.25, max: 0.25, flip: Math.cos(p.facing) < 0 });
+      if (c.t <= 0 || (Math.abs(p.x - ox) + Math.abs(p.y - oy) < 1)) {
+        p.charge = null;
+        if (st.powers.has('pasoSombrio')) this.playerBlast(p.x, p.y, 120, 2.5, '#ff9a5a', true);
+      }
+      return;
+    }
+
     let mx = 0, my = 0;
     if (inp.keys.has('w') || inp.keys.has('arrowup')) my -= 1;
     if (inp.keys.has('s') || inp.keys.has('arrowdown')) my += 1;
@@ -310,78 +351,48 @@ export class Rift {
     if (mx || my) { const l = Math.hypot(mx, my); mx /= l; my /= l; }
     // Joystick analógico (táctil): su magnitud va de 0 a 1.
     if (inp.stick && (inp.stick.x || inp.stick.y)) { mx = inp.stick.x; my = inp.stick.y; }
-    if (mx || my) {
-      const speed = 230 * (1 + st.ms / 100) * (p.buffs.viento > 0 ? 1.8 : 1);
+    p.moving = !!(mx || my);
+    if (p.moving) {
+      const slow = this.cls === 'centinela' && p.swingT > 0 ? 0.75 : 1;
+      const speed = 230 * (1 + st.ms / 100) * (p.buffs.viento > 0 ? 1.8 : 1) * slow;
       this.move(p, mx * speed * dt, my * speed * dt);
       p.moveDir = Math.atan2(my, mx);
+      p.animT += dt * Math.hypot(mx, my);
     }
     // Modo automático (celular): apunta solo al enemigo visible más cercano.
     let target = null;
     if (inp.auto) {
-      target = this.nearestTarget(480);
+      target = this.nearestTarget(this.C.autoRange);
       if (target) p.facing = Math.atan2(target.y - p.y, target.x - p.x);
-      else if (mx || my) p.facing = p.moveDir;
+      else if (p.moving) p.facing = p.moveDir;
     } else {
       p.facing = Math.atan2(inp.world.y - p.y, inp.world.x - p.x);
     }
-    const w = inp.auto
+    const aim = inp.auto
       ? (target ? { x: target.x, y: target.y } : { x: p.x + Math.cos(p.facing) * 220, y: p.y + Math.sin(p.facing) * 220 })
       : inp.world;
-    const cdr = 1 - st.cdr / 100;
-    const furyCdr = p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
-    const aspd = st.attacksPerSec * (p.buffs.viento > 0 ? 1.4 : 1);
 
-    if ((inp.mouse.left || (inp.auto && target)) && p.cd.bolt <= 0) {
-      p.cd.bolt = 1 / aspd;
-      const spread = st.powers.has('torrente') ? [-0.18, 0, 0.18] : [0];
-      for (const s of spread) {
-        const a = p.facing + s;
-        this.projectiles.push({
-          x: p.x + Math.cos(a) * 16, y: p.y + Math.sin(a) * 16, vx: Math.cos(a) * 640, vy: Math.sin(a) * 640,
-          r: 6, coef: 1, life: 0.9, owner: 'player', pierce: st.powers.has('eco'), hit: new Set(), color: '#9fd0ff',
-        });
-      }
+    // Qué ranuras se activan este fotograma.
+    let basic = inp.mouse.left || inp.pressed.has('click0');
+    if (inp.auto && target) {
+      basic = this.cls === 'arcanista' || dist2(target.x, target.y, p.x, p.y) < (this.slashRange() + target.r + 10) ** 2;
     }
-    if ((inp.mouse.right || inp.pressed.has('meteor')) && p.cd.meteor <= 0) {
-      p.cd.meteor = 4 * cdr * furyCdr;
-      const d = Math.min(450, Math.hypot(w.x - p.x, w.y - p.y));
-      const a = p.facing;
-      const tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
-      this.castMeteor(tx, ty, 0.6);
-      if (st.powers.has('meteoroDoble')) this.castMeteor(tx + rand(-40, 40), ty + rand(-40, 40), 1.0);
-    }
-    if ((inp.pressed.has(' ') || inp.pressed.has('dash')) && p.cd.dash <= 0) {
-      p.cd.dash = 3 * cdr * furyCdr;
-      const ox = p.x, oy = p.y;
-      // En modo automático el teletransporte sigue al joystick (sirve para esquivar).
-      const a = inp.auto && (mx || my) ? p.moveDir : p.facing;
-      let best = 0;
-      for (let d = 10; d <= 200; d += 10) {
-        if (this.wallAt(ox + Math.cos(a) * d, oy + Math.sin(a) * d)) break;
-        best = d;
-      }
-      p.x = ox + Math.cos(a) * best; p.y = oy + Math.sin(a) * best;
-      this.collide(p);
-      p.invuln = Math.max(p.invuln, 0.25);
-      this.effects.push({ kind: 'trail', x: ox, y: oy, x2: p.x, y2: p.y, t: 0.3, color: '#c9a0ff' });
-      if (st.powers.has('pasoSombrio')) this.playerBlast(ox, oy, 110, 2.5, '#c9a0ff', true);
-    }
-    if ((inp.pressed.has('q') || inp.pressed.has('nova')) && p.cd.nova <= 0) {
-      p.cd.nova = 8 * cdr * furyCdr;
-      this.playerBlast(p.x, p.y, 150, 1.6, '#8ae0ff', true, 2.0);
-    }
-    if ((inp.pressed.has('e') || inp.pressed.has('fury')) && p.cd.fury <= 0) {
-      p.cd.fury = 20 * cdr;
-      p.buffs.fury = st.powers.has('furiaEterna') ? 12 : 6;
-      this.onMessage('¡Frenesí!', '#ff5050');
-    }
-    if ((inp.pressed.has('r') || inp.pressed.has('potion')) && p.cd.potion <= 0) {
-      p.cd.potion = 30;
-      p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.6);
-      this.text(p.x, p.y - 30, `+${Math.round(p.maxHp * 0.6)}`, '#50ff70', 18);
-    }
+    const want = [
+      basic,
+      inp.mouse.right || inp.pressed.has('click1') || inp.pressed.has('s1'),
+      inp.pressed.has(' ') || inp.pressed.has('s2'),
+      inp.pressed.has('q') || inp.pressed.has('s3'),
+      inp.pressed.has('e') || inp.pressed.has('s4'),
+      inp.pressed.has('r') || inp.pressed.has('s5'),
+    ];
+    const ctx = { aim, mx, my, target };
+    this.C.skills.forEach((sk, i) => {
+      if (!want[i] || p.cd[sk.id] > 0) return;
+      p.cd[sk.id] = i === 0 ? 1 / (st.attacksPerSec * (p.buffs.viento > 0 ? 1.4 : 1)) : this.skillCd(i);
+      this.useSkill(sk.id, ctx);
+    });
 
-    // Pilones
+    // Altares
     for (const py of this.pylons) {
       if (py.used || dist2(p.x, p.y, py.x, py.y) > 40 * 40) continue;
       py.used = true;
@@ -390,7 +401,7 @@ export class Rift {
       this.onMessage(`Altar de ${P.name}: ${P.desc}`, P.color);
       this.effects.push({ kind: 'ring', x: py.x, y: py.y, r: 120, t: 0.6, max: 0.6, color: P.color });
     }
-    // Canalización
+    // Tormenta
     if (p.buffs.tormenta > 0) {
       p.conduitT -= dt;
       if (p.conduitT <= 0) {
@@ -401,6 +412,124 @@ export class Rift {
           this.effects.push({ kind: 'zap', x: p.x, y: p.y, x2: m.x, y2: m.y, t: 0.15, color: '#d0a0ff' });
         }
       }
+    }
+  }
+
+  slashRange() { return this.st.powers.has('torrente') ? 95 : 72; }
+
+  useSkill(id, { aim, mx, my }) {
+    const p = this.player, st = this.st;
+    const a = p.facing;
+    switch (id) {
+      // ----- Arcanista -----
+      case 'bolt': {
+        p.castT = 0.12;
+        const spread = st.powers.has('torrente') ? [-0.18, 0, 0.18] : [0];
+        for (const s of spread) {
+          const b = a + s;
+          this.projectiles.push({
+            x: p.x + Math.cos(b) * 16, y: p.y - 10 + Math.sin(b) * 16, vx: Math.cos(b) * 640, vy: Math.sin(b) * 640,
+            r: 6, coef: this.C.basicCoef, life: 0.9, owner: 'player', pierce: st.powers.has('eco'), hit: new Set(), color: '#9fd0ff',
+          });
+        }
+        break;
+      }
+      case 'meteor': {
+        p.castT = 0.2;
+        const d = Math.min(450, Math.hypot(aim.x - p.x, aim.y - p.y));
+        const tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
+        this.castMeteor(tx, ty, 0.6);
+        if (st.powers.has('meteoroDoble')) this.castMeteor(tx + rand(-40, 40), ty + rand(-40, 40), 1.0);
+        break;
+      }
+      case 'dash': {
+        const ox = p.x, oy = p.y;
+        // En modo automático sigue al joystick (sirve para esquivar).
+        const da = this.input.auto && (mx || my) ? p.moveDir : a;
+        let best = 0;
+        for (let d = 10; d <= 200; d += 10) {
+          if (this.wallAt(ox + Math.cos(da) * d, oy + Math.sin(da) * d)) break;
+          best = d;
+        }
+        p.x = ox + Math.cos(da) * best; p.y = oy + Math.sin(da) * best;
+        this.collide(p);
+        p.invuln = Math.max(p.invuln, 0.25);
+        for (let i = 0; i < 4; i++) this.effects.push({ kind: 'after', x: ox + (p.x - ox) * i / 4, y: oy + (p.y - oy) * i / 4, t: 0.15 + i * 0.06, max: 0.4, flip: Math.cos(da) < 0 });
+        if (st.powers.has('pasoSombrio')) this.playerBlast(ox, oy, 110, 2.5, '#c9a0ff', true);
+        break;
+      }
+      case 'nova':
+        p.castT = 0.2;
+        this.playerBlast(p.x, p.y, 150, 1.6, '#8ae0ff', true, 2.0);
+        break;
+      case 'fury':
+        p.buffs.fury = st.powers.has('furiaEterna') ? 12 : 6;
+        this.onMessage('¡Frenesí!', '#ff5050');
+        break;
+      // ----- Centinela -----
+      case 'slash': {
+        p.swingT = 0.22;
+        const arc = st.powers.has('torrente') ? 2.6 : 1.9, range = this.slashRange();
+        p.swingDir = p.swingDir === 1 ? -1 : 1;
+        this.effects.push({ kind: 'slash', x: p.x, y: p.y - 6, a, arc, r: range, t: 0.18, max: 0.18, dir: p.swingDir, color: '#f0e8ff' });
+        let hit = 0;
+        for (const m of this.monsters) {
+          const d = Math.sqrt(dist2(m.x, m.y, p.x, p.y));
+          if (d > range + m.r) continue;
+          let da = Math.atan2(m.y - p.y, m.x - p.x) - a;
+          da = Math.atan2(Math.sin(da), Math.cos(da));
+          if (Math.abs(da) > arc / 2 && d > m.r + p.r) continue;
+          this.damageMonster(m, this.rollDamage(this.C.basicCoef, m, false), { kb: 140, from: p });
+          hit++;
+        }
+        if (hit) {
+          this.shake = Math.max(this.shake, 2);
+          // Pasiva del Centinela: cada golpe de Tajo devuelve un poco de vida.
+          p.hp = Math.min(p.maxHp, p.hp + p.maxHp * Math.min(0.05, 0.012 * hit));
+        }
+        if (st.powers.has('eco')) {
+          this.projectiles.push({ x: p.x + Math.cos(a) * 20, y: p.y - 6 + Math.sin(a) * 20, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480,
+            r: 12, coef: 0.8, life: 0.6, owner: 'player', pierce: true, hit: new Set(), color: '#f0e8ff', wave: true });
+        }
+        break;
+      }
+      case 'whirl': {
+        const r = 115;
+        const hits = st.powers.has('meteoroDoble') ? 2 : 1;
+        for (let k = 0; k < hits; k++) {
+          setTimeout(() => {
+            if (this.ended) return;
+            this.effects.push({ kind: 'slash', x: p.x, y: p.y - 6, a: p.facing, arc: Math.PI * 2, r, t: 0.3, max: 0.3, dir: 1, color: '#ffd0a0' });
+            for (const m of this.monsters) {
+              if (dist2(m.x, m.y, p.x, p.y) < (r + m.r) ** 2) this.damageMonster(m, this.rollDamage(2.6, m, true), { kb: 220, from: p });
+            }
+            this.shake = Math.max(this.shake, 4);
+          }, k * 300);
+        }
+        p.swingT = 0.3;
+        break;
+      }
+      case 'charge': {
+        const ca = this.input.auto && (mx || my) ? p.moveDir : a;
+        p.facing = ca;
+        p.charge = { vx: Math.cos(ca) * 1100, vy: Math.sin(ca) * 1100, t: 0.22, hit: new Set() };
+        p.invuln = Math.max(p.invuln, 0.3);
+        break;
+      }
+      case 'shout':
+        p.castT = 0.25;
+        this.playerBlast(p.x, p.y, 170, 1.2, '#ffb050', true, 1.6);
+        this.shake = Math.max(this.shake, 6);
+        break;
+      case 'oath':
+        p.buffs.fury = st.powers.has('furiaEterna') ? 12 : 6;
+        this.onMessage('¡Juramento!', '#ffb050');
+        break;
+      case 'potion':
+        p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.6);
+        this.text(p.x, p.y - 30, `+${Math.round(p.maxHp * 0.6)}`, '#50ff70', 18);
+        this.effects.push({ kind: 'ring', x: p.x, y: p.y, r: 40, t: 0.4, max: 0.4, color: '#50ff70' });
+        break;
     }
   }
 
@@ -420,7 +549,7 @@ export class Rift {
   playerBlast(x, y, r, coef, color, area, freeze = 0) {
     for (const m of this.monsters) {
       if (dist2(m.x, m.y, x, y) < (r + m.r) ** 2) {
-        this.damageMonster(m, this.rollDamage(coef, m, area));
+        this.damageMonster(m, this.rollDamage(coef, m, area), { kb: 180, from: { x, y } });
         if (freeze && !m.guardian) m.frozen = Math.max(m.frozen, freeze);
         if (freeze && m.guardian) m.slow = Math.max(m.slow, freeze);
       }
@@ -436,18 +565,25 @@ export class Rift {
       if (st.powers.has('vacio')) d *= 1.6;
     }
     if (st.powers.has('escarcha') && m.frozen > 0) d *= 1.4;
-    if (p.buffs.fury > 0) d *= 1.5;
+    if (p.buffs.fury > 0) d *= this.cls === 'centinela' ? 1.3 : 1.5;
     if (p.buffs.ira > 0) d *= 5;
     const crit = Math.random() < st.crit / 100;
     if (crit) d *= 1 + st.critDmg / 100;
     return { amount: d, crit };
   }
 
-  damageMonster(m, { amount, crit }) {
+  damageMonster(m, { amount, crit }, opts = {}) {
     if (m.hp <= 0) return;
     if (m.shieldT > 0) { this.text(m.x, m.y - m.r, 'Inmune', '#f0f0a0', 12); return; }
     m.hp -= amount;
-    m.flash = 0.08;
+    m.flash = 0.1;
+    m.hitT = 0.15;
+    // Retroceso: empuje que se frena solo, menor para élites y casi nulo para el Heraldo.
+    const kb = (opts.kb ?? 60) * (m.guardian ? 0.1 : m.elite === 'rare' ? 0.4 : m.elite ? 0.6 : 1);
+    const from = opts.from || this.player;
+    const d = Math.hypot(m.x - from.x, m.y - from.y) || 1;
+    m.kx = (m.kx || 0) + ((m.x - from.x) / d) * kb;
+    m.ky = (m.ky || 0) + ((m.y - from.y) / d) * kb;
     m.aggro = true;
     this.text(m.x + rand(-8, 8), m.y - m.r - 6, fmt(amount), crit ? '#ffd23a' : '#ffffff', crit ? 17 : 13);
     if (m.hp <= 0) this.killMonster(m);
@@ -457,6 +593,8 @@ export class Rift {
     this.kills++;
     const xp = m.xp * scale.xp(this.L);
     this.xp += xp;
+    const look = this.spriteFor(m);
+    this.effects.push({ kind: 'corpse', set: look.set, scale: look.scale, x: m.x, y: m.y + m.r * 0.6, flip: this.player.x < m.x, t: 0.7, max: 0.7 });
     this.effects.push({ kind: 'poof', x: m.x, y: m.y, t: 0.4, color: m.color });
     if (this.state === 'running') {
       this.progress += m.progress;
@@ -508,6 +646,7 @@ export class Rift {
     if (p.dead || p.invuln > 0 || p.buffs.egida > 0 || this.state === 'complete') return;
     let d = amount * (1 - armorReduction(this.st.armor, this.L));
     if (this.st.powers.has('caparazon') && p.hp < p.maxHp * 0.5) d *= 0.65;
+    if (this.cls === 'centinela' && p.buffs.fury > 0) d *= 0.7;
     p.hp -= d;
     p.flash = 0.12;
     if (source && source.affixes && source.affixes.includes('vampirico')) {
@@ -530,7 +669,15 @@ export class Rift {
       if (d2p > 1500 * 1500) continue;
       active.push(m);
       m.flash = Math.max(0, m.flash - dt);
+      m.hitT = Math.max(0, (m.hitT || 0) - dt);
+      m.strikeT = Math.max(0, (m.strikeT || 0) - dt);
       m.slow = Math.max(0, m.slow - dt);
+      if (m.kx || m.ky) {
+        this.move(m, m.kx * dt, m.ky * dt);
+        const f = Math.exp(-dt * 12);
+        m.kx *= f; m.ky *= f;
+        if (Math.abs(m.kx) + Math.abs(m.ky) < 4) m.kx = m.ky = 0;
+      }
       if (m.frozen > 0) { m.frozen -= dt; continue; }
       if (!m.aggro && d2p < (TILE * 10) ** 2 && this.lineOfSight(m.x, m.y, p.x, p.y)) {
         m.aggro = true;
@@ -554,6 +701,7 @@ export class Rift {
           if (d < 140) this.move(m, ((m.x - p.x) / d) * spd * 0.7 * dt, ((m.y - p.y) / d) * spd * 0.7 * dt);
           if (m.atkT <= 0) {
             m.atkT = m.atkCd;
+            m.strikeT = 0.15;
             const a = Math.atan2(p.y - m.y, p.x - m.x);
             this.projectiles.push({ x: m.x, y: m.y, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, r: 6, dmg: m.dmg, life: 2, owner: 'enemy', src: m, color: '#e8e0a0' });
           }
@@ -594,6 +742,7 @@ export class Rift {
 
   monsterStrike(m) {
     const p = this.player;
+    m.strikeT = 0.15;
     if (m.def.kind === 'slam') {
       const r = 80;
       this.effects.push({ kind: 'ring', x: m.slamX, y: m.slamY, r, t: 0.3, max: 0.3, color: '#b070ff' });
@@ -663,6 +812,7 @@ export class Rift {
   }
   guardianStrike(g) {
     const p = this.player;
+    g.strikeT = 0.15;
     if (g.move === 'slam') {
       const r = 120;
       this.effects.push({ kind: 'ring', x: g.slamX, y: g.slamY, r, t: 0.4, max: 0.4, color: '#ff4030' });
@@ -695,7 +845,7 @@ export class Rift {
           if (m.hp <= 0 || pr.hit.has(m)) continue;
           if (dist2(pr.x, pr.y, m.x, m.y) < (pr.r + m.r) ** 2) {
             pr.hit.add(m);
-            this.damageMonster(m, this.rollDamage(pr.coef, m, false));
+            this.damageMonster(m, this.rollDamage(pr.coef, m, false), { kb: 70, from: { x: pr.x - pr.vx, y: pr.y - pr.vy } });
             if (!pr.pierce) { pr.life = 0; break; }
           }
         }
@@ -716,7 +866,7 @@ export class Rift {
         if (h.t <= 0) {
           if (h.owner === 'player') {
             for (const m of this.monsters) {
-              if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.damageMonster(m, this.rollDamage(h.coef, m, h.area));
+              if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.damageMonster(m, this.rollDamage(h.coef, m, h.area), { kb: 200, from: h });
             }
             this.shake = Math.max(this.shake, 5);
           } else if (h.dmg && dist2(p.x, p.y, h.x, h.y) < (h.r + p.r) ** 2) {
@@ -760,7 +910,7 @@ export class Rift {
 
   text(x, y, text, color, size) {
     if (this.texts.length > 120) this.texts.shift();
-    this.texts.push({ x, y, text, color, size, life: 0.8, vy: -45 });
+    this.texts.push({ x, y, text, color, size, life: 0.9, max: 0.9, vy: -70, vx: rand(-25, 25) });
   }
 
   reveal() {
@@ -780,10 +930,34 @@ export class Rift {
 
   // ---------- Render ----------
   // Dibuja un sprite escalado, anclado por los pies en (x, y).
-  drawSprite(ctx, set, frame, x, y, scale, flip, mode) {
-    const f = mode === 'white' ? set.white[frame] : mode === 'ice' ? set.ice[frame] : flip ? set.flipped[frame] : set.frames[frame];
+  drawSprite(ctx, set, frame, x, y, scale, flip, mode, sx = 1, sy = 1, rot = 0) {
+    const src = mode === 'white' ? set.white : mode === 'ice' ? set.ice : flip ? set.flipped : set.frames;
+    const f = src[frame];
     const w = set.w * scale, h = set.h * scale;
-    ctx.drawImage(f, Math.round(x - w / 2), Math.round(y - h), w, h);
+    if (sx === 1 && sy === 1 && !rot) {
+      if ((mode === 'white' || mode === 'ice') && flip) {
+        ctx.save(); ctx.translate(Math.round(x), 0); ctx.scale(-1, 1);
+        ctx.drawImage(f, Math.round(-w / 2), Math.round(y - h), w, h); ctx.restore();
+      } else ctx.drawImage(f, Math.round(x - w / 2), Math.round(y - h), w, h);
+      return;
+    }
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    if (rot) ctx.rotate(rot);
+    ctx.scale(sx * ((mode === 'white' || mode === 'ice') && flip ? -1 : 1), sy);
+    ctx.drawImage(f, -w / 2, -h, w, h);
+    ctx.restore();
+  }
+  spriteFor(m) {
+    const base = m.guardian ? 'guardian' : m.type;
+    let set = SPR[base];
+    if (!m.guardian && m.type !== 'swarm') {
+      if (m.elite === 'champion') set = SPR[base + '_marcado'];
+      else if (m.elite === 'rare') set = SPR[base + '_jefe'];
+    }
+    const defR = m.guardian ? 24 : m.def.radius;
+    const scale = Math.max(2, Math.round((m.guardian ? 4 : 3) * (m.r / defR) * 2) / 2);
+    return { set, scale };
   }
   shadow(ctx, x, y, r) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
@@ -795,7 +969,7 @@ export class Rift {
     ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
     ctx.imageSmoothingEnabled = false;
     const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
-    const camX = Math.round(p.x - W / 2 + sx), camY = Math.round(p.y - H / 2 + sy);
+    const camX = Math.round(this.camX - W / 2 + sx), camY = Math.round(this.camY - H / 2 + sy);
     this.cam = { x: camX, y: camY };
     ctx.fillStyle = '#07060a';
     ctx.fillRect(0, 0, W, H);
@@ -897,6 +1071,17 @@ export class Rift {
     ents.push(p);
     ents.sort((a, b) => a.y - b.y);
 
+    // Cadáveres debajo de los vivos
+    for (const e of this.effects) {
+      if (e.kind !== 'corpse') continue;
+      const k = 1 - e.t / e.max;
+      const fall = Math.min(1, k / 0.35);
+      ctx.save();
+      ctx.globalAlpha = k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45;
+      this.drawSprite(ctx, e.set, 0, e.x, e.y + k * 6, e.scale, e.flip, null, 1, 1, (e.flip ? -1 : 1) * fall * fall * (Math.PI / 2));
+      ctx.restore();
+    }
+
     for (const e of ents) {
       if (e === p) { this.renderPlayer(ctx, now); continue; }
       const m = e;
@@ -922,24 +1107,29 @@ export class Rift {
         ctx.globalAlpha = 1;
       }
       this.shadow(ctx, m.x, m.y + m.r * 0.55, m.r * 1.05);
-      // Sprite
-      const base = m.guardian ? 'guardian' : m.type;
-      let set = SPR[base];
-      if (!m.guardian && m.type !== 'swarm') {
-        if (m.elite === 'champion') set = SPR[base + '_marcado'];
-        else if (m.elite === 'rare') set = SPR[base + '_jefe'];
-      }
-      const moving = m.px !== undefined && (Math.abs(m.px - m.x) + Math.abs(m.py - m.y)) > 0.2;
+      // Sprite con animación procedimental: rebote al caminar, respiración, agacharse antes de golpear,
+      // estocada al golpear y aplastamiento al recibir daño.
+      const { set, scale } = this.spriteFor(m);
+      const moving = m.px !== undefined && (Math.abs(m.px - m.x) + Math.abs(m.py - m.y)) > 0.15 && !(m.kx || m.ky);
       m.px = m.x; m.py = m.y;
-      const frame = moving && m.frozen <= 0 ? Math.floor(now * 6 + m.seed) % set.frames.length : 0;
-      const defR = m.guardian ? 24 : m.def.radius;
-      const scale = Math.max(2, Math.round((m.guardian ? 4 : 3) * (m.r / defR) * 2) / 2);
+      const ph = now * (m.speed / 9) + m.seed;
+      const frame = moving && m.frozen <= 0 ? Math.floor(ph / 1.6) % set.frames.length : 0;
       const flip = p.x < m.x;
-      const feet = m.y + m.r * 0.6;
-      this.drawSprite(ctx, set, frame, m.x, feet, scale, flip);
-      if (m.flash > 0) { ctx.globalAlpha = 0.8; this.drawSprite(ctx, set, frame, m.x, feet, scale, flip, 'white'); ctx.globalAlpha = 1; }
-      else if (m.frozen > 0) { ctx.globalAlpha = 0.55; this.drawSprite(ctx, set, frame, m.x, feet, scale, flip, 'ice'); ctx.globalAlpha = 1; }
-      else if (m.windup > 0) { ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'lighter'; this.drawSprite(ctx, set, frame, m.x, feet, scale, flip, 'white'); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+      let fx = m.x, feet = m.y + m.r * 0.6, sx = 1, sy = 1, rot = 0;
+      if (m.frozen <= 0) {
+        if (moving) { feet -= Math.abs(Math.sin(ph)) * scale * 1.2; rot = Math.sin(ph) * 0.06; }
+        else { sy = 1 + Math.sin(now * 3 + m.seed) * 0.03; sx = 2 - sy; }
+        if (m.windup > 0) { sx *= 1.08; sy *= 0.9; rot = (flip ? 0.12 : -0.12); }
+        if (m.strikeT > 0) {
+          const k = m.strikeT / 0.15, ang = Math.atan2(p.y - m.y, p.x - m.x);
+          fx += Math.cos(ang) * 10 * k; feet += Math.sin(ang) * 10 * k; rot = (flip ? -0.15 : 0.15) * k;
+        }
+      }
+      if (m.hitT > 0) { const k = m.hitT / 0.15; sx *= 1 + 0.16 * k; sy *= 1 - 0.14 * k; }
+      this.drawSprite(ctx, set, frame, fx, feet, scale, flip, null, sx, sy, rot);
+      if (m.flash > 0) { ctx.globalAlpha = Math.min(1, m.flash * 9); this.drawSprite(ctx, set, frame, fx, feet, scale, flip, 'white', sx, sy, rot); ctx.globalAlpha = 1; }
+      else if (m.frozen > 0) { ctx.globalAlpha = 0.55; this.drawSprite(ctx, set, frame, fx, feet, scale, flip, 'ice', sx, sy, rot); ctx.globalAlpha = 1; }
+      else if (m.windup > 0) { ctx.globalAlpha = 0.25 + Math.sin(now * 30) * 0.15; ctx.globalCompositeOperation = 'lighter'; this.drawSprite(ctx, set, frame, fx, feet, scale, flip, 'white', sx, sy, rot); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
       const top = feet - set.h * scale;
       if (m.shieldT > 0) {
         ctx.strokeStyle = '#f0f0a0'; ctx.lineWidth = 3; ctx.globalAlpha = 0.8;
@@ -987,6 +1177,25 @@ export class Rift {
           const a = i * 1.05, r = (1 - e.t / 0.4) * 26;
           ctx.fillRect(Math.round(e.x + Math.cos(a) * r) - 3, Math.round(e.y + Math.sin(a) * r) - 3, 6, 6);
         }
+      } else if (e.kind === 'after') {
+        const set = SPR[this.cls === 'centinela' ? 'centinela' : 'player'];
+        ctx.globalAlpha = (e.t / e.max) * 0.5;
+        ctx.globalCompositeOperation = 'lighter';
+        this.drawSprite(ctx, set, 1, e.x, e.y + 12, 3, e.flip, 'ice');
+      } else if (e.kind === 'slash') {
+        // Arco de corte que barre de un lado al otro.
+        const k = 1 - e.t / e.max;
+        const sweep = Math.min(1, k * 1.6);
+        const a0 = e.a - (e.arc / 2) * e.dir, a1 = a0 + e.arc * sweep * e.dir;
+        ctx.globalAlpha = 1 - k * 0.8;
+        ctx.strokeStyle = e.color; ctx.lineCap = 'butt';
+        for (let i = 0; i < 3; i++) {
+          ctx.lineWidth = 10 - i * 3;
+          ctx.globalAlpha = (1 - k * 0.8) * (0.35 + i * 0.3);
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r - i * 6, Math.min(a0, a1), Math.max(a0, a1));
+          ctx.stroke();
+        }
       } else if (e.kind === 'zap' || e.kind === 'trail') {
         ctx.globalAlpha = Math.min(1, e.t * 5); ctx.strokeStyle = e.color; ctx.lineWidth = e.kind === 'zap' ? 3 : 8;
         ctx.beginPath(); ctx.moveTo(e.x, e.y);
@@ -1014,7 +1223,9 @@ export class Rift {
     ctx.textAlign = 'center';
     for (const t of this.texts) {
       ctx.globalAlpha = Math.min(1, t.life * 2.5);
-      ctx.font = `${t.size + 2}px "Pixelify Sans", system-ui`;
+      const age = t.max - t.life;
+      const pop = age < 0.1 ? 1 + (0.1 - age) * 6 : 1;
+      ctx.font = `${Math.round((t.size + 2) * pop)}px "Pixelify Sans", system-ui`;
       ctx.fillStyle = '#000'; ctx.fillText(t.text, t.x + 2, t.y + 2);
       ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y);
     }
@@ -1039,28 +1250,40 @@ export class Rift {
 
   renderPlayer(ctx, now) {
     const p = this.player;
+    const set = SPR[this.cls === 'centinela' ? 'centinela' : 'player'];
+    const flip = Math.cos(p.facing) < 0;
     if (p.dead) {
       ctx.save(); ctx.globalAlpha = 0.5;
-      this.drawSprite(ctx, SPR.player, 0, p.x, p.y + 10, 3, false, 'white');
+      this.drawSprite(ctx, set, 1, p.x, p.y + 12, 3, flip, null, 1, 1, flip ? -1.5 : 1.5);
       ctx.restore();
       return;
     }
     ctx.save();
     if (p.buffs.egida > 0) {
-      ctx.strokeStyle = '#f0e060'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#f0e060'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.lineDashOffset = -now * 30;
       ctx.beginPath(); ctx.arc(p.x, p.y - 10, 32, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
     if (p.buffs.ira > 0 || p.buffs.fury > 0) {
-      ctx.fillStyle = 'rgba(255,40,40,0.25)';
-      ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = this.cls === 'centinela' && p.buffs.fury > 0 ? 'rgba(255,170,60,0.28)' : 'rgba(255,40,40,0.25)';
+      const pr = 22 + Math.sin(now * 8) * 3;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, pr, pr * 0.4, 0, 0, Math.PI * 2); ctx.fill();
     }
     this.shadow(ctx, p.x, p.y + 9, 14);
-    const moving = p.px !== undefined && (Math.abs(p.px - p.x) + Math.abs(p.py - p.y)) > 0.2;
-    p.px = p.x; p.py = p.y;
-    const frame = moving ? [0, 1, 2, 1][Math.floor(now * 8) % 4] : 1;
-    const flip = Math.cos(p.facing) < 0;
-    ctx.globalAlpha = p.invuln > 0 ? 0.55 + Math.sin(now * 30) * 0.3 : 1;
-    this.drawSprite(ctx, SPR.player, frame, p.x, p.y + 12, 3, flip, p.flash > 0 ? 'white' : null);
+    // Animación: 4 pasos al caminar, rebote, respiración en reposo, retroceso al lanzar, estocada al tajar.
+    const frame = p.moving ? [0, 1, 2, 1][Math.floor(p.animT * 9) % 4] : 1;
+    let x = p.x, y = p.y + 12, sx = 1, sy = 1, rot = 0;
+    if (p.moving) { y -= Math.abs(Math.sin(p.animT * 9 * Math.PI / 2)) * 3; rot = Math.sin(p.animT * 9 * Math.PI / 2) * 0.04; }
+    else { sy = 1 + Math.sin(now * 2.5) * 0.025; sx = 2 - sy; }
+    if (p.castT > 0) { const k = p.castT / 0.2; x -= Math.cos(p.facing) * 4 * k; sy *= 1 + 0.06 * k; }
+    if (p.swingT > 0) {
+      const k = p.swingT / 0.22;
+      x += Math.cos(p.facing) * 7 * k; y += Math.sin(p.facing) * 4 * k;
+      rot += (flip ? -1 : 1) * 0.18 * k;
+    }
+    if (p.charge) { rot = (flip ? -1 : 1) * 0.25; sx = 1.1; sy = 0.92; }
+    ctx.globalAlpha = p.invuln > 0 && !p.charge ? 0.55 + Math.sin(now * 30) * 0.3 : 1;
+    this.drawSprite(ctx, set, frame, x, y, 3, flip, null, sx, sy, rot);
+    if (p.flash > 0) this.drawSprite(ctx, set, frame, x, y, 3, flip, 'white', sx, sy, rot);
     ctx.restore();
   }
 

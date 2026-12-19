@@ -1,5 +1,5 @@
 // Generación de objetos, afijos, poderes legendarios y cálculo de estadísticas.
-import { scale } from './config.js';
+import { scale, CLASSES } from './config.js';
 
 export const SLOTS = {
   arma: 'Arma', casco: 'Casco', pecho: 'Pechera', guantes: 'Guantes',
@@ -29,16 +29,21 @@ const AFFIXES = [
   { id: 'armor', label: (v) => `+${v} armadura`, min: 8, max: 16, scaled: true },
 ];
 
+// Poderes míticos: cada uno tiene una versión para cada clase.
 export const POWERS = {
-  torrente: 'Saeta de Umbra dispara 3 saetas en abanico.',
-  eco: 'Saeta de Umbra atraviesa a todos los enemigos.',
-  meteoroDoble: 'Lluvia de Ascuas cae una segunda vez.',
-  pasoSombrio: 'Paso del Velo deja una explosión de sombra en el origen.',
+  torrente: { arcanista: 'Saeta de Umbra dispara 3 saetas en abanico.', centinela: 'Tajo cubre un arco mucho más amplio y llega más lejos.' },
+  eco: { arcanista: 'Saeta de Umbra atraviesa a todos los enemigos.', centinela: 'Tajo lanza una onda de acero que atraviesa enemigos.' },
+  meteoroDoble: { arcanista: 'Lluvia de Ascuas cae una segunda vez.', centinela: 'Torbellino gira una segunda vez.' },
+  pasoSombrio: { arcanista: 'Paso del Velo deja una explosión de sombra en el origen.', centinela: 'Embestida termina con una explosión.' },
   vacio: 'Inflige un 60% más de daño a élites y al Heraldo.',
   caparazon: 'Recibes un 35% menos de daño con menos del 50% de vida.',
-  escarcha: 'Los enemigos congelados reciben un 40% más de daño.',
-  furiaEterna: 'Frenesí dura el doble y reduce los enfriamientos a la mitad.',
+  escarcha: 'Los enemigos congelados o aturdidos reciben un 40% más de daño.',
+  furiaEterna: { arcanista: 'Frenesí dura el doble y reduce los enfriamientos a la mitad.', centinela: 'Juramento dura el doble y reduce los enfriamientos a la mitad.' },
 };
+export function powerText(id, cls = 'arcanista') {
+  const v = POWERS[id];
+  return typeof v === 'string' ? v : v[cls];
+}
 
 const LEG_NAMES = {
   arma: ['Báculo del Abismo', 'Orbe de las Mil Grietas', 'Cetro de Umbra'],
@@ -126,6 +131,7 @@ export function computeStats(profile, equipped = profile.equipped) {
     min: 2, max: 3, dmg: 0, life: 0, crit: 5, critDmg: 50, aspd: 0, cdr: 0,
     area: 0, regen: 1, ms: 0, elite: 0, armor: 0, powers: new Set(),
   };
+  const C = CLASSES[profile.cls || 'arcanista'];
   for (const slot of Object.keys(SLOTS)) {
     const it = equipped[slot];
     if (!it) continue;
@@ -138,12 +144,13 @@ export function computeStats(profile, equipped = profile.equipped) {
   st.dmg += p.dmg * PARAGON.dmg.per;
   st.crit += Math.min(p.crit, PARAGON.crit.cap) * PARAGON.crit.per;
   st.critDmg += p.critDmg * PARAGON.critDmg.per;
-  st.maxHp = Math.round((100 + st.life) * (1 + (p.life * PARAGON.life.per) / 100) * (1 + 0.04 * (profile.level - 1)));
+  st.maxHp = Math.round(C.lifeMult * (100 + st.life) * (1 + (p.life * PARAGON.life.per) / 100) * (1 + 0.04 * (profile.level - 1)));
   st.crit = Math.min(st.crit, 75);
   st.cdr = Math.min(st.cdr, 50);
-  st.attacksPerSec = 2.5 * (1 + st.aspd / 100);
+  st.armor = Math.round(st.armor * C.armorMult + (C.armorMult > 1 ? 15 : 0));
+  st.attacksPerSec = C.baseAps * (1 + st.aspd / 100);
   const avg = (st.min + st.max) / 2;
-  st.dps = Math.round(avg * (1 + st.dmg / 100) * (1 + (st.crit / 100) * (st.critDmg / 100)) * st.attacksPerSec);
+  st.dps = Math.round(avg * C.basicCoef * (1 + st.dmg / 100) * (1 + (st.crit / 100) * (st.critDmg / 100)) * st.attacksPerSec);
   return st;
 }
 

@@ -99,11 +99,11 @@ canvas#game, #touch, #touch * { touch-action: none; -webkit-tap-highlight-color:
 .tbtn .key { left: 0; right: 0; bottom: -16px; text-align: center; font-size: 10px; }
 .tbtn { overflow: visible; }
 .tbtn .cd { border-radius: 50%; }
-.tb-meteor { width: 84px; height: 84px; right: 0; bottom: 0; }
-.tb-dash { width: 64px; height: 64px; right: 100px; bottom: 6px; }
-.tb-nova { width: 64px; height: 64px; right: 14px; bottom: 104px; }
-.tb-potion { width: 52px; height: 52px; right: 96px; bottom: 96px; }
-.tb-potion .key, .tb-nova .key, .tb-dash .key, .tb-meteor .key { bottom: -15px; }
+.tb-s1 { width: 84px; height: 84px; right: 0; bottom: 0; }
+.tb-s2 { width: 64px; height: 64px; right: 100px; bottom: 6px; }
+.tb-s3 { width: 64px; height: 64px; right: 14px; bottom: 104px; }
+.tb-s5 { width: 52px; height: 52px; right: 96px; bottom: 96px; }
+.tb-s5 .key, .tb-s3 .key, .tb-s2 .key, .tb-s1 .key { bottom: -15px; }
 #tpause { position: absolute; left: 12px; top: 12px; width: 44px; height: 44px; padding: 0; pointer-events: auto; font-family: var(--ui); font-weight: bold; }
 
 body.touch #skillbar { display: none; }
@@ -174,3 +174,9 @@ h1 { font-size: 34px; text-shadow: 3px 3px 0 #3a1a10; }
 #stick-knob { background: rgba(224,176,80,0.5); }
 #hub { background: radial-gradient(ellipse at center, #1e1230 0%, #08060b 75%); }
 .stat-row { border-bottom: 1px dashed #241c2e; }
+.class-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.class-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; opacity: 0.6; }
+.class-card img { width: 48px; image-rendering: pixelated; }
+.class-card b { font-size: 16px; color: #e0b050; }
+.class-card span { font-size: 11px; color: #a89a88; }
+.class-card.on { opacity: 1; background: #3a2c4a; box-shadow: inset 0 -3px 0 #17111f, 0 0 0 2px #e0b050; }

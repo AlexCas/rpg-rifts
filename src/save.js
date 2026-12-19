@@ -6,6 +6,7 @@ const KEY = 'rpg-rifts-profile-v1';
 export function newProfile() {
   return {
     version: 1,
+    cls: 'arcanista',
     maxLevel: 1,
     level: 1,
     xp: 0,
@@ -27,6 +28,7 @@ export function loadProfile() {
         // Migrar nombres de rareza de versiones anteriores.
         const ren = { legendario: 'mitico', ancestral: 'primigenio' };
         for (const it of [...p.inventory, ...Object.values(p.equipped)]) if (it && ren[it.rarity]) it.rarity = ren[it.rarity];
+        p.cls = p.cls || 'arcanista';
         return p;
       }
     }
