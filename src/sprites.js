@@ -1,0 +1,232 @@
+// Pixel art del juego, dibujado en el propio código.
+// Cada sprite es una lista de filas; cada letra es un color de su paleta y '.' es transparente.
+// Se construyen una vez en canvas pequeños (1 píxel = 1 píxel de arte) y se dibujan escalados sin suavizado.
+
+const K = '#0d0910'; // contorno común
+
+const ART = {
+  // Arcanista del linaje Velado: capucha, ojos que brillan, báculo con cristal.
+  player: {
+    pal: { k: K, p: '#33254f', P: '#55408a', q: '#6f58ad', s: '#120d1a', e: '#8ff0ff', g: '#c9a040', w: '#6b4a2a', y: '#7fe8ff', Y: '#e8fdff', h: '#b88a6a', b: '#2a1a14' },
+    frames: [
+      ['.....kkkk...ky.', '....kpPPPk.kYyk', '...kpPPqPPkkyk.', '...kpkkkkPk.kw.', '..kppkseskk.kw.', '..kppksssk..kw.', '..kpppkkkpk.kw.', '.kppPPPPPpkhkw.', '.kppgPqPPpkhkw.', '.kppgPPPPpk.kw.', '.kpppgPPppk.kw.', '..kppgPPpk..kw.', '..kpppPPppk.kw.', '..kpppppppk.kw.', '...kbbk.kbbk.k.', '...kkk...kkk...'],
+      ['.....kkkk...ky.', '....kpPPPk.kYyk', '...kpPPqPPkkyk.', '...kpkkkkPk.kw.', '..kppkseskk.kw.', '..kppksssk..kw.', '..kpppkkkpk.kw.', '.kppPPPPPpkhkw.', '.kppgPqPPpkhkw.', '.kppgPPPPpk.kw.', '.kpppgPPppk.kw.', '..kppgPPpk..kw.', '..kpppPPppk.kw.', '..kpppppppk.kw.', '....kbbkbbk..k.', '....kkkkkk.....'],
+      ['.....kkkk...ky.', '....kpPPPk.kYyk', '...kpPPqPPkkyk.', '...kpkkkkPk.kw.', '..kppkseskk.kw.', '..kppksssk..kw.', '..kpppkkkpk.kw.', '.kppPPPPPpkhkw.', '.kppgPqPPpkhkw.', '.kppgPPPPpk.kw.', '.kpppgPPppk.kw.', '..kppgPPpk..kw.', '..kpppPPppk.kw.', '..kpppppppk.kw.', '..kbbk...kbbkk.', '..kkk.....kkk..'],
+    ],
+  },
+  // Gnarlo: necrófago encorvado de piel ocre.
+  grunt: {
+    pal: { k: K, o: '#8a5a32', O: '#b07a44', d: '#4e3020', r: '#ff3a2a', w: '#e8dcc0', c: '#d8d0b8' },
+    frames: [
+      ['..............', '....kkkk......', '...kdoook.....', '..kdooOOok....', '..kdorOrOk....', '..kdooOOok....', '...kdwdwk.....', '..kdooooddk...', '.kdoooOOoodk..', 'kcdoooOOoodck.', 'kc.kdooooodkc.', '...kdooddok...', '...kdk..kdk...', '...kk....kk...'],
+      ['..............', '..............', '....kkkk......', '...kdoook.....', '..kdooOOok....', '..kdorOrOk....', '..kdooOOok....', '...kdwdwk.....', '..kdooooddk...', '.kdoooOOoodk..', 'kcdoooOOoodck.', 'kc.kdooddodkc.', '...kdk..kdk...', '....kk..kk....'],
+    ],
+  },
+  // Larva del pozo: gusano pálido.
+  swarm: {
+    pal: { k: K, l: '#7a9a4a', L: '#a8c868', d: '#4a6030', r: '#ff4040' },
+    frames: [
+      ['............', '...kkkkkk...', '..kllLLllk..', '.kllLLLLllkk', 'kllllllllrlk', 'kldldldllllk', '.kkkkkkkkkk.'],
+      ['............', '............', '..kkkkkkkk..', '.kllLLLLllkk', 'kllLLLLllrlk', 'kldldldllllk', '.kkkkkkkkkk.'],
+    ],
+  },
+  // Osario tirador: esqueleto con arco y ojos verdes.
+  archer: {
+    pal: { k: K, b: '#bdb497', B: '#e4dcc0', d: '#6e6650', g: '#6aff9a', w: '#7a5230', s: '#d0c8b0' },
+    frames: [
+      ['....kkkk....k.', '...kBBBBk..kw.', '..kBkBBkBk.k.w', '..kBgkkgBk.k.s', '...kBddBk..k.s', '....kbbk...k.s', '..kkbBBbkk.k.s', '.kbbkBBkbbbbbs', '.kb.kbbk...k.s', '....kBBk...k.s', '....kbbk...k.w', '...kbkkbk..kw.', '...kb..bk...k.', '..kbk..kbk....', '..kk....kk....'],
+      ['..............', '....kkkk....k.', '...kBBBBk..kw.', '..kBkBBkBk.k.w', '..kBgkkgBk.k.s', '...kBddBk..k.s', '....kbbk...k.s', '..kkbBBbkk.k.s', '.kbbkBBkbbbbbs', '.kb.kbbk...k.s', '....kBBk...k.w', '...kbkkbk..kw.', '...kb..bk...k.', '...kbk.kbk....', '...kk...kk....'],
+    ],
+  },
+  // Cornúpeta: bestia cornuda violácea.
+  brute: {
+    pal: { k: K, m: '#5a3478', M: '#7a4aa0', d: '#2e1a40', h: '#d8ccb0', y: '#ffd040', w: '#e8dcc0' },
+    frames: [
+      ['....h..........h....', '....hh........hh....', '.....hh.kkkk.hh.....', '......hkmmmmkh......', '.....kdmMMMMmdk.....', '.....kdmyMMymdk.....', '.....kdmMMMMmdk.....', '......kdwkkwdk......', '...kkkdmmmmmmdkkk...', '..kdmmmmMMMMmmmmdk..', '.kdmmmmMMMMMMmmmmdk.', '.kdmmkmMMMMMMmkmmdk.', '.kdmk.kmMMMMmk.kmdk.', '.kddk.kmmmmmmk.kddk.', '..kk..kdmmmmdk..kk..', '......kdmkkmdk......', '.....kdmk..kmdk.....', '.....kdmk..kmdk.....', '.....kkkk..kkkk.....'],
+      ['....................', '....h..........h....', '....hh........hh....', '.....hh.kkkk.hh.....', '......hkmmmmkh......', '.....kdmMMMMmdk.....', '.....kdmyMMymdk.....', '.....kdmMMMMmdk.....', '......kdwkkwdk......', '...kkkdmmmmmmdkkk...', '..kdmmmmMMMMmmmmdk..', '.kdmmmmMMMMMMmmmmdk.', '.kdmmkmMMMMMMmkmmdk.', '.kddk.kmMMMMmk.kddk.', '..kk..kmmmmmmk..kk..', '......kdmmmmdk......', '.....kdmk..kmdk.....', '.....kkkk..kkkk.....', '....................'],
+    ],
+  },
+  // Heraldo de la Grieta: coloso acorazado con corona de cuernos.
+  guardian: {
+    pal: { k: K, a: '#3a3440', A: '#5a5266', c: '#8a1a1a', C: '#c02828', y: '#ffe060', h: '#e8dcc0', g: '#c9a040', d: '#1a1418' },
+    frames: [
+      ['..h.....h......h.....h..', '..hh....hh....hh....hh..', '...hh...hkkkkkkh...hh...', '....hhkkgAAAAAAgkkhh....', '.....kaAAAAAAAAAAak.....', '.....kaAkkkkkkkkAak.....', '.....kakyykkkkyykak.....', '.....kaAkkkkkkkkAak.....', '......kaAAAAAAAAak......', '..kkkkkkaagaagaakkkkkk..', '.kAAakcccCCCCCCcccakAAk.', 'kAAAakcccCCggCCcccakAAAk', 'kaAAkkccCCCggCCCcckkAAak', 'kaak.kccCCCCCCCCcck.kaak', 'kaak.kcccCCCCCCccck.kaak', '.kk..kcccccccccccck..kk.', '.....kdccccaaccccdk.....', '.....kaaAk.kk.kAaak.....', '.....kaAak....kaAak.....', '....kaaAak....kaAaak....', '....kkkkk......kkkkk....'],
+      ['........................', '..h.....h......h.....h..', '..hh....hh....hh....hh..', '...hh...hkkkkkkh...hh...', '....hhkkgAAAAAAgkkhh....', '.....kaAAAAAAAAAAak.....', '.....kaAkkkkkkkkAak.....', '.....kakyykkkkyykak.....', '.....kaAkkkkkkkkAak.....', '......kaAAAAAAAAak......', '..kkkkkkaagaagaakkkkkk..', '.kAAakcccCCCCCCcccakAAk.', 'kAAAakcccCCggCCcccakAAAk', 'kaAAkkccCCCggCCCcckkAAak', 'kaak.kccCCCCCCCCcck.kaak', '.kk..kcccCCCCCCccck..kk.', '.....kdccccccccccdk.....', '.....kaaAk.kk.kAaak.....', '....kaaAak....kaAaak....', '....kkkkk......kkkkk....'],
+    ],
+  },
+  altar: {
+    pal: { k: K, s: '#3a3444', S: '#5a5266', d: '#221e2a' },
+    frames: [['.....kk.....', '....kCck....', '...kCCcck...', '...kCccck...', '....kCck....', '.....kk.....', '............', '..kkkkkkkk..', '..kSSSSSSk..', '...ksSSsk...', '...ksssdk...', '...ksssdk...', '..kSssssdk..', '.kSSsssssdk.', '.kkkkkkkkkk.']],
+  },
+  globe: {
+    pal: { k: K, r: '#b0102a', R: '#ff3050', w: '#ffd0d8' },
+    frames: [['..kkk..', '.kRwRk.', 'kRwRRrk', 'kRRRrrk', 'krRrrrk', '.krrrk.', '..kkk..']],
+  },
+  skull: { pal: { k: K, b: '#8a8270', B: '#b0a890' }, frames: [['.kkkk.', 'kBBBbk', 'kBkkBk', 'kbBBbk', '.kbbk.']] },
+  bones: { pal: { k: K, b: '#7a7262', B: '#a09880' }, frames: [['kk....kk', 'kBkkkkBk', 'kbBBBBbk', 'kk....kk']] },
+  torch: { pal: { k: K, w: '#5a3a20', f: '#ff8a2a', F: '#ffe080' }, frames: [['.Ff.', 'fFFf', '.ff.', 'kwwk', '.kw.', '.kw.']] },
+  candle: { pal: { k: K, c: '#c8b890', f: '#ffb040', F: '#fff0a0' }, frames: [['.F.', 'ff.', '.k.', 'kck', 'kck', 'kkk']] },
+};
+
+// Iconos de objetos (12x12). 't' y 'T' toman el color de la rareza.
+const ICONS = {
+  arma: ['..........kk', '.........kTk', '........kTtk', '.......kwkk.', '......kwk...', '.....kwk....', '....kwk.....', '...kwk......', '..kwk.......', '.kwk........', 'kwk.........', 'kk..........'],
+  casco: ['............', '...kkkkkk...', '..kmMMMMmk..', '.kmMttttMmk.', '.kmttttttmk.', '.kmkkkkkkmk.', '.kmk.TT.kmk.', '.kmk....kmk.', '.kmmk..kmmk.', '..kk....kk..'],
+  pecho: ['..kk....kk..', '.kmmkkkkmmk.', 'kmMtkttktMmk', 'kmMttTTttMmk', 'kmkttTTttkmk', 'kk.tttttt.kk', '...tTttTt...', '...tttttt...', '...kmmmmk...', '...kkkkkk...'],
+  guantes: ['............', '.kkk.kkk....', '.kmk.kmk....', '.kmkkkmkkk..', '.kmmmmmmmk..', '.kmMtttMmk..', '.kmttTttmk..', '..kttttttk..', '..kmmmmmk...', '..kkkkkkk...'],
+  botas: ['............', '...kkkk.....', '...kmmk.....', '...kttk.....', '...kTtk.....', '...kttk.....', '...kttkkkk..', '..kttttttmk.', '..kmmmmmmmk.', '..kkkkkkkk..'],
+  anillo: ['............', '.....kk.....', '....kTTk....', '...kkttkk...', '..kmk..kmk..', '.kmk....kmk.', '.kmk....kmk.', '..kmk..kmk..', '...kmmmmk...', '....kkkk....'],
+  amuleto: ['k..........k', '.k........k.', '..k......k..', '...k....k...', '....kkkk....', '...kTttTk...', '..kTtttttk..', '..kttTTttk..', '...kttttk...', '....kttk....', '.....kk.....'],
+};
+
+// Iconos de habilidades (12x12).
+const SKILL_ICONS = {
+  bolt: { pal: { k: K, a: '#5a3aa0', b: '#9a7aff', c: '#e8dcff' }, rows: ['............', '.......kkk..', '......kbbak.', '.....kbccbk.', '....kbcck...', '...kbcck....', '..kabck.....', '.kaabk......', '.kaak.......', '..kk........', '............'] },
+  meteor: { pal: { k: K, a: '#a02a10', b: '#ff7a2a', c: '#ffe080' }, rows: ['k...........', '.k..k.......', '..kk.k......', '...kkkkk....', '...kabbak...', '..kabbcbak..', '..kbbcccbk..', '..kabcccbk..', '..kabbcbak..', '...kaabak...', '....kkkk....'] },
+  dash: { pal: { k: K, a: '#5a3a90', b: '#c9a0ff', c: '#ffffff' }, rows: ['............', '...kkkkk....', '..kbbbbbk...', '.kbk...kbk..', '.kb..kk.bk..', '.kb.kck.bk..', '.kb.kbbbk...', '..kbk.......', '...kbbbbbk..', '....kkkkk...', '............'] },
+  nova: { pal: { k: K, a: '#2a6a9a', b: '#8ae0ff', c: '#ffffff' }, rows: ['.....kk.....', '..k..bb..k..', '...kbccbk...', '..kbbccbbk..', '.kbcbbbbcbk.', 'kbccbaabccbk', 'kbccbaabccbk', '.kbcbbbbcbk.', '..kbbccbbk..', '...kbccbk...', '..k..bb..k..', '.....kk.....'] },
+  fury: { pal: { k: K, a: '#801010', b: '#ff3a3a', c: '#ffc080' }, rows: ['.....k......', '....kbk..k..', '...kbbk.kbk.', '..kbbcbkbbk.', '..kbccbbbk..', '.kbbcccbbk..', '.kbcccccbk..', '.kbccaccbk..', '..kbaaacbk..', '...kbbbbk...', '....kkkk....'] },
+  potion: { pal: { k: K, a: '#900818', b: '#ff3050', c: '#ffc0c8', g: '#a8a0b0', w: '#6b4a2a' }, rows: ['....kkkk....', '....kwwk....', '....kggk....', '...kg..gk...', '..kgbbbbgk..', '.kgbbcbbbgk.', '.kgbcbbbbgk.', '.kgbbbbbagk.', '.kgabbbaagk.', '..kgaaaagk..', '...kkkkkk...'] },
+};
+export function skillIcon(id) {
+  const key = 'skill_' + id;
+  if (!iconCache[key]) iconCache[key] = build(SKILL_ICONS[id].rows, SKILL_ICONS[id].pal).toDataURL();
+  return iconCache[key];
+}
+
+function build(rows, pal) {
+  const w = Math.max(...rows.map((r) => r.length)), h = rows.length;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < rows[j].length; i++) {
+      const ch = rows[j][i];
+      if (ch === '.' || !pal[ch]) continue;
+      x.fillStyle = pal[ch];
+      x.fillRect(i, j, 1, 1);
+    }
+  }
+  return c;
+}
+function variant(src, fn) {
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const x = c.getContext('2d');
+  fn(x, src);
+  return c;
+}
+const flipX = (src) => variant(src, (x) => { x.translate(src.width, 0); x.scale(-1, 1); x.drawImage(src, 0, 0); });
+const tint = (src, color) => variant(src, (x) => { x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, src.width, src.height); });
+
+function makeSet(art, palOverride = {}) {
+  const pal = { ...art.pal, ...palOverride };
+  const frames = art.frames.map((f) => build(f, pal));
+  return {
+    w: frames[0].width, h: frames[0].height,
+    frames, flipped: frames.map(flipX),
+    white: frames.map((f) => tint(f, '#ffffff')),
+    ice: frames.map((f) => tint(f, '#9fe0ff')),
+  };
+}
+
+export const SPR = {};
+const iconCache = {};
+
+export function initSprites() {
+  for (const k of ['player', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'globe', 'skull', 'bones', 'torch', 'candle']) SPR[k] = makeSet(ART[k]);
+  // Variantes de color para élites.
+  SPR.grunt_marcado = makeSet(ART.grunt, { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' });
+  SPR.archer_marcado = makeSet(ART.archer, { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' });
+  SPR.brute_marcado = makeSet(ART.brute, { m: '#2c4a8a', M: '#4a6cba', d: '#16264a' });
+  SPR.grunt_jefe = makeSet(ART.grunt, { o: '#9a7a20', O: '#d0a830', d: '#5a4210' });
+  SPR.archer_jefe = makeSet(ART.archer, { b: '#d0b850', B: '#f0e080', d: '#806a20' });
+  SPR.brute_jefe = makeSet(ART.brute, { m: '#7a5a10', M: '#b08a20', d: '#40300a' });
+  SPR.altars = {};
+  for (const [key, col] of Object.entries({ ira: ['#ff4040', '#ffa0a0'], viento: ['#40d0ff', '#b0f0ff'], egida: ['#f0e060', '#fff8c0'], tormenta: ['#b070ff', '#e0c8ff'] })) {
+    SPR.altars[key] = makeSet(ART.altar, { c: col[0], C: col[1] });
+  }
+  SPR.tiles = makeTiles();
+  SPR.glow = makeGlow(110, '255,150,60');
+}
+
+// Icono de objeto como data URL, coloreado según la rareza.
+export function itemIcon(slot, color, light = '#ffffff') {
+  const key = slot + color;
+  if (!iconCache[key]) {
+    const c = build(ICONS[slot], { k: K, t: color, T: light, m: '#6a6070', M: '#9a90a0', w: '#6b4a2a' });
+    iconCache[key] = c.toDataURL();
+  }
+  return iconCache[key];
+}
+
+// ---------- Texturas de la cueva (20x20, se dibujan a 2x) ----------
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+}
+function makeTiles() {
+  const floor = [], face = [], top = [];
+  for (let v = 0; v < 6; v++) {
+    const r = rng(1000 + v * 77);
+    floor.push(variant({ width: 20, height: 20 }, (x) => {
+      x.fillStyle = '#17121c'; x.fillRect(0, 0, 20, 20);
+      // Losas irregulares
+      const cuts = [0, 6 + ((r() * 4) | 0), 20];
+      for (let a = 0; a < 2; a++) {
+        const y0 = cuts[a], y1 = cuts[a + 1];
+        let xx = -((r() * 8) | 0);
+        while (xx < 20) {
+          const w = 7 + ((r() * 7) | 0);
+          const base = 50 + ((r() * 10) | 0);
+          x.fillStyle = `rgb(${base},${base - 9},${base + 4})`;
+          x.fillRect(xx + 1, y0 + 1, w - 1, y1 - y0 - 1);
+          x.fillStyle = `rgb(${base + 9},${base},${base + 13})`;
+          x.fillRect(xx + 1, y0 + 1, w - 1, 1);
+          xx += w;
+        }
+      }
+      for (let i = 0; i < 10; i++) {
+        x.fillStyle = r() < 0.5 ? 'rgba(10,6,14,0.55)' : 'rgba(90,70,110,0.25)';
+        x.fillRect((r() * 20) | 0, (r() * 20) | 0, 1, 1);
+      }
+      if (v % 3 === 0) { // grieta
+        x.fillStyle = '#120d16';
+        let cx = 4 + ((r() * 10) | 0), cy = 3 + ((r() * 10) | 0);
+        for (let i = 0; i < 6; i++) { x.fillRect(cx, cy, 1, 1); cx += r() < 0.5 ? 1 : 0; cy += 1; }
+      }
+    }));
+    face.push(variant({ width: 20, height: 20 }, (x) => {
+      x.fillStyle = '#0c090f'; x.fillRect(0, 0, 20, 20);
+      for (let row = 0; row < 4; row++) {
+        const off = row % 2 ? -5 : 0;
+        for (let bx = off; bx < 20; bx += 10) {
+          const base = 34 + ((r() * 12) | 0) - row * 3;
+          x.fillStyle = `rgb(${base},${base - 8},${base + 6})`;
+          x.fillRect(bx + 1, row * 5 + 1, 9, 4);
+          x.fillStyle = `rgb(${base + 12},${base + 3},${base + 18})`;
+          x.fillRect(bx + 1, row * 5 + 1, 9, 1);
+        }
+      }
+      if (r() < 0.4) { x.fillStyle = 'rgba(60,90,50,0.5)'; x.fillRect((r() * 16) | 0, 12 + ((r() * 6) | 0), 3, 1); }
+      x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(0, 17, 20, 3);
+    }));
+    top.push(variant({ width: 20, height: 20 }, (x) => {
+      x.fillStyle = '#0b080d'; x.fillRect(0, 0, 20, 20);
+      for (let i = 0; i < 14; i++) {
+        x.fillStyle = r() < 0.6 ? '#14101a' : '#1c1622';
+        x.fillRect((r() * 19) | 0, (r() * 19) | 0, 2, 1);
+      }
+    }));
+  }
+  return { floor, face, top };
+}
+function makeGlow(r, rgb) {
+  const c = document.createElement('canvas');
+  c.width = c.height = r * 2;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(r, r, 0, r, r, r);
+  g.addColorStop(0, `rgba(${rgb},0.55)`); g.addColorStop(0.4, `rgba(${rgb},0.18)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  x.fillStyle = g; x.fillRect(0, 0, r * 2, r * 2);
+  return c;
+}

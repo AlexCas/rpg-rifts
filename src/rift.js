@@ -1,10 +1,11 @@
-// Simulación y renderizado de una Falla Mayor.
+// Simulación y renderizado de una grieta.
 import {
   TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED,
   scale, MONSTERS, ELITE_AFFIXES, PYLONS,
 } from './config.js';
 import { generateMap } from './map.js';
-import { rollItem, armorReduction, RARITY } from './loot.js';
+import { rollItem, armorReduction, RARITY, isMythic } from './loot.js';
+import { SPR } from './sprites.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -50,7 +51,7 @@ export class Rift {
     this.player = {
       x: start.x, y: start.y, r: 14, hp: stats.maxHp, maxHp: stats.maxHp,
       cd: { bolt: 0, meteor: 0, dash: 0, nova: 0, fury: 0, potion: 0 },
-      buffs: { poder: 0, velocidad: 0, escudo: 0, canalizacion: 0, fury: 0 },
+      buffs: { ira: 0, viento: 0, egida: 0, tormenta: 0, fury: 0 },
       invuln: 0, dead: false, respawn: 0, deaths: 0, flash: 0, conduitT: 0,
       facing: 0,
     };
@@ -225,7 +226,7 @@ export class Rift {
       type, def: d, x: pos.x, y: pos.y, r, hp, maxHp: hp, dmg, speed, progress, xp, atkCd,
       elite: opts.elite || null, affixes, aggro: false, atkT: rand(0, atkCd), windup: 0,
       slow: 0, frozen: 0, flash: 0, shieldT: 0, shieldCd: rand(3, 6), affT: rand(1, 4), trailT: 0,
-      name: opts.name || d.name, color: d.color, guardian: !!opts.guardian, phase: 0,
+      name: opts.name || d.name, color: d.color, guardian: !!opts.guardian, phase: 0, seed: Math.random() * 10,
     };
     if (opts.elite === 'rare') m.name = `${pick(['Gorth', 'Vex', 'Moloch', 'Ulgar', 'Sarnak'])} el ${pick(['Profano', 'Hambriento', 'Eterno', 'Cruel'])}`;
     this.monsters.push(m);
@@ -233,7 +234,7 @@ export class Rift {
   }
   spawnGuardian() {
     this.state = 'guardian';
-    // Los monstruos restantes huyen de la falla.
+    // Los monstruos restantes huyen de la grieta.
     for (const m of this.monsters) this.effects.push({ kind: 'poof', x: m.x, y: m.y, t: 0.5, color: '#555' });
     this.monsters = [];
     this.hazards = this.hazards.filter((h) => h.owner === 'player');
@@ -245,15 +246,15 @@ export class Rift {
     }
     pos = pos || this.scatter(this.player, TILE * 3);
     const L = this.L;
-    const name = pick(['Orlash', 'Saxtris', 'Perendi', 'Ember', 'Voracity', 'Rime']);
-    const g = this.spawnMonster('brute', pos, { guardian: true, name: `${name}, Guardián de la Falla` });
+    const name = pick(['Vorgath', 'Mirelda', 'Skarn', 'Ulvash', 'Tessmor', 'Ozzkar']);
+    const g = this.spawnMonster('brute', pos, { guardian: true, name: `${name}, Heraldo de la Grieta` });
     g.hp = g.maxHp = 40 * 38 * scale.hp(L);
     g.dmg = 14 * scale.dmg(L);
     g.r = 40; g.speed = 70; g.color = '#d9302a'; g.progress = 0; g.xp = 200; g.atkCd = 2.2;
     g.aggro = true;
     this.guardian = g;
     this.shake = 12;
-    this.onMessage('¡Ha aparecido el Guardián de la Falla!', '#ff5040');
+    this.onMessage('¡El Heraldo de la Grieta ha despertado!', '#ff5040');
   }
 
   // ---------- Bucle ----------
@@ -263,7 +264,7 @@ export class Rift {
       this.elapsed += dt;
       if (this.time <= 0 && !this.failed) {
         this.failed = true;
-        this.onMessage('Se acabó el tiempo. La falla ha fracasado.', '#ff5040');
+        this.onMessage('Se acabó el tiempo. La grieta se ha cerrado sobre ti.', '#ff5040');
       }
     } else if (this.endTimer > 0) {
       this.endTimer -= dt;
@@ -310,7 +311,7 @@ export class Rift {
     // Joystick analógico (táctil): su magnitud va de 0 a 1.
     if (inp.stick && (inp.stick.x || inp.stick.y)) { mx = inp.stick.x; my = inp.stick.y; }
     if (mx || my) {
-      const speed = 230 * (1 + st.ms / 100) * (p.buffs.velocidad > 0 ? 1.8 : 1);
+      const speed = 230 * (1 + st.ms / 100) * (p.buffs.viento > 0 ? 1.8 : 1);
       this.move(p, mx * speed * dt, my * speed * dt);
       p.moveDir = Math.atan2(my, mx);
     }
@@ -328,7 +329,7 @@ export class Rift {
       : inp.world;
     const cdr = 1 - st.cdr / 100;
     const furyCdr = p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
-    const aspd = st.attacksPerSec * (p.buffs.velocidad > 0 ? 1.4 : 1);
+    const aspd = st.attacksPerSec * (p.buffs.viento > 0 ? 1.4 : 1);
 
     if ((inp.mouse.left || (inp.auto && target)) && p.cd.bolt <= 0) {
       p.cd.bolt = 1 / aspd;
@@ -372,7 +373,7 @@ export class Rift {
     if ((inp.pressed.has('e') || inp.pressed.has('fury')) && p.cd.fury <= 0) {
       p.cd.fury = 20 * cdr;
       p.buffs.fury = st.powers.has('furiaEterna') ? 12 : 6;
-      this.onMessage('¡Furia!', '#ff5050');
+      this.onMessage('¡Frenesí!', '#ff5050');
     }
     if ((inp.pressed.has('r') || inp.pressed.has('potion')) && p.cd.potion <= 0) {
       p.cd.potion = 30;
@@ -386,11 +387,11 @@ export class Rift {
       py.used = true;
       const P = PYLONS[py.type];
       p.buffs[py.type] = P.duration;
-      this.onMessage(`Pilón de ${P.name}: ${P.desc}`, P.color);
+      this.onMessage(`Altar de ${P.name}: ${P.desc}`, P.color);
       this.effects.push({ kind: 'ring', x: py.x, y: py.y, r: 120, t: 0.6, max: 0.6, color: P.color });
     }
     // Canalización
-    if (p.buffs.canalizacion > 0) {
+    if (p.buffs.tormenta > 0) {
       p.conduitT -= dt;
       if (p.conduitT <= 0) {
         p.conduitT = 0.35;
@@ -436,7 +437,7 @@ export class Rift {
     }
     if (st.powers.has('escarcha') && m.frozen > 0) d *= 1.4;
     if (p.buffs.fury > 0) d *= 1.5;
-    if (p.buffs.poder > 0) d *= 5;
+    if (p.buffs.ira > 0) d *= 5;
     const crit = Math.random() < st.crit / 100;
     if (crit) d *= 1 + st.critDmg / 100;
     return { amount: d, crit };
@@ -487,7 +488,7 @@ export class Rift {
     this.hazards = [];
     this.projectiles = [];
     this.shake = 15;
-    this.onMessage(this.failed ? 'Guardián derrotado (fuera de tiempo)' : '¡Falla completada!', this.failed ? '#ffb070' : '#ffd23a');
+    this.onMessage(this.failed ? 'Heraldo derrotado (fuera de tiempo)' : '¡Grieta sellada!', this.failed ? '#ffb070' : '#ffd23a');
     this.endTimer = 3.0;
   }
   finish(completed) {
@@ -504,7 +505,7 @@ export class Rift {
 
   damagePlayer(amount, source) {
     const p = this.player;
-    if (p.dead || p.invuln > 0 || p.buffs.escudo > 0 || this.state === 'complete') return;
+    if (p.dead || p.invuln > 0 || p.buffs.egida > 0 || this.state === 'complete') return;
     let d = amount * (1 - armorReduction(this.st.armor, this.L));
     if (this.st.powers.has('caparazon') && p.hp < p.maxHp * 0.5) d *= 0.65;
     p.hp -= d;
@@ -778,9 +779,21 @@ export class Rift {
   }
 
   // ---------- Render ----------
+  // Dibuja un sprite escalado, anclado por los pies en (x, y).
+  drawSprite(ctx, set, frame, x, y, scale, flip, mode) {
+    const f = mode === 'white' ? set.white[frame] : mode === 'ice' ? set.ice[frame] : flip ? set.flipped[frame] : set.frames[frame];
+    const w = set.w * scale, h = set.h * scale;
+    ctx.drawImage(f, Math.round(x - w / 2), Math.round(y - h), w, h);
+  }
+  shadow(ctx, x, y, r) {
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
   render(ctx, W, H, minimap, zoom = 1) {
     const p = this.player;
     ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
+    ctx.imageSmoothingEnabled = false;
     const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
     const camX = Math.round(p.x - W / 2 + sx), camY = Math.round(p.y - H / 2 + sy);
     this.cam = { x: camX, y: camY };
@@ -788,104 +801,110 @@ export class Rift {
     ctx.fillRect(0, 0, W, H);
     ctx.save();
     ctx.translate(-camX, -camY);
+    const now = performance.now() / 1000;
+    const T = SPR.tiles;
 
-    // Baldosas
+    // Baldosas: suelo de losas, cara de ladrillo en muros con suelo debajo, roca oscura en el resto.
     const tx0 = Math.max(0, Math.floor(camX / TILE)), ty0 = Math.max(0, Math.floor(camY / TILE));
     const tx1 = Math.min(MAP_W - 1, Math.floor((camX + W) / TILE)), ty1 = Math.min(MAP_H - 1, Math.floor((camY + H) / TILE));
     const g = this.map.grid, sh = this.map.shade;
+    const torches = [];
     for (let ty = ty0; ty <= ty1; ty++) {
       for (let tx = tx0; tx <= tx1; tx++) {
         const i = ty * MAP_W + tx;
         const s = sh[i];
+        const X = tx * TILE, Y = ty * TILE;
         if (g[i]) {
           const floorBelow = ty + 1 < MAP_H && !g[i + MAP_W];
-          ctx.fillStyle = `rgb(${16 + (s & 7)},${13 + (s & 7)},${20 + (s & 7)})`;
-          ctx.fillRect(tx * TILE, ty * TILE, TILE, TILE);
           if (floorBelow) {
-            ctx.fillStyle = '#2c2433';
-            ctx.fillRect(tx * TILE, ty * TILE + TILE - 10, TILE, 10);
-            ctx.fillStyle = '#3d3247';
-            ctx.fillRect(tx * TILE, ty * TILE + TILE - 10, TILE, 2);
-          }
+            ctx.drawImage(T.face[s % 6], X, Y, TILE, TILE);
+            if (s % 11 === 0) torches.push([X + TILE / 2, Y + TILE / 2]);
+          } else ctx.drawImage(T.top[s % 6], X, Y, TILE, TILE);
         } else {
-          const v = 50 + (s % 5);
-          ctx.fillStyle = `rgb(${v},${v - 8},${v + 2})`;
-          ctx.fillRect(tx * TILE, ty * TILE, TILE, TILE);
-          if (s > 235) { ctx.fillStyle = 'rgba(120,60,160,0.12)'; ctx.fillRect(tx * TILE + 8, ty * TILE + 10, 14, 10); }
+          ctx.drawImage(T.floor[s % 6], X, Y, TILE, TILE);
+          if (ty > 0 && g[i - MAP_W]) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(X, Y, TILE, 8); }
+          if (s === 255) this.drawSprite(ctx, SPR.skull, 0, X + 20, Y + 28, 3, s & 1);
+          else if (s > 251) this.drawSprite(ctx, SPR.bones, 0, X + 20, Y + 26, 3, s & 1);
+          else if (s === 0) this.drawSprite(ctx, SPR.candle, 0, X + 20, Y + 30, 3, false);
         }
       }
     }
+    for (const [x, y] of torches) this.drawSprite(ctx, SPR.torch, 0, x, y + 6, 3, false);
 
     // Peligros en el suelo
     for (const h of this.hazards) {
       ctx.save();
       if (h.t > 0) {
         const k = 1 - h.t / h.max;
-        ctx.strokeStyle = h.color; ctx.lineWidth = 2; ctx.globalAlpha = 0.8;
+        ctx.strokeStyle = h.color; ctx.lineWidth = 3; ctx.globalAlpha = 0.85;
+        ctx.setLineDash([6, 6]);
         ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
         ctx.globalAlpha = 0.25; ctx.fillStyle = h.color;
         ctx.beginPath(); ctx.arc(h.x, h.y, h.r * k, 0, Math.PI * 2); ctx.fill();
         if (h.kind === 'meteor') {
-          ctx.globalAlpha = 1; ctx.fillStyle = '#ffd080';
-          ctx.beginPath(); ctx.arc(h.x - 80 * (1 - k), h.y - 240 * (1 - k), 12, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+          const mx = h.x - 80 * (1 - k), my = h.y - 240 * (1 - k);
+          ctx.fillStyle = '#ff8a2a'; ctx.fillRect(Math.round(mx) - 9, Math.round(my) - 9, 18, 18);
+          ctx.fillStyle = '#ffe080'; ctx.fillRect(Math.round(mx) - 5, Math.round(my) - 5, 10, 10);
         }
       } else if (h.life) {
-        ctx.globalAlpha = Math.min(0.55, h.life * 0.4); ctx.fillStyle = h.color;
-        ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = Math.min(0.6, h.life * 0.4); ctx.fillStyle = h.color;
+        const r = h.r;
+        ctx.fillRect(Math.round(h.x - r * 0.7), Math.round(h.y - r * 0.5), Math.round(r * 1.4), Math.round(r));
+        ctx.fillStyle = '#ffd060'; ctx.globalAlpha *= 0.6;
+        ctx.fillRect(Math.round(h.x - 3 + Math.sin(now * 9 + h.x) * 4), Math.round(h.y - 3), 6, 6);
       }
       ctx.restore();
     }
 
-    // Pilones
-    const now = performance.now() / 1000;
+    // Altares
     for (const py of this.pylons) {
-      const P = PYLONS[py.type];
+      const set = SPR.altars[py.type];
       ctx.save();
-      ctx.globalAlpha = py.used ? 0.25 : 1;
-      ctx.fillStyle = '#2a2530';
-      ctx.fillRect(py.x - 12, py.y - 10, 24, 22);
-      ctx.fillStyle = P.color;
-      ctx.shadowColor = P.color; ctx.shadowBlur = py.used ? 0 : 20;
-      ctx.beginPath();
-      ctx.moveTo(py.x, py.y - 34 - Math.sin(now * 3) * 3); ctx.lineTo(py.x + 9, py.y - 16); ctx.lineTo(py.x, py.y - 4); ctx.lineTo(py.x - 9, py.y - 16);
-      ctx.fill();
+      ctx.globalAlpha = py.used ? 0.35 : 1;
+      this.shadow(ctx, py.x, py.y + 2, 18);
+      this.drawSprite(ctx, set, 0, py.x, py.y + 4 - (py.used ? 0 : Math.round(Math.sin(now * 3) * 1) * 3), 4, false);
       ctx.restore();
     }
 
     // Botín en el suelo
     for (const d of this.drops) {
       if (d.kind === 'globe') {
-        ctx.fillStyle = '#e02040'; ctx.shadowColor = '#ff2050'; ctx.shadowBlur = 10;
-        ctx.beginPath(); ctx.arc(d.x, d.y - Math.sin(d.bob) * 2, 7, 0, Math.PI * 2); ctx.fill();
-        ctx.shadowBlur = 0;
+        this.drawSprite(ctx, SPR.globe, 0, d.x, d.y - Math.round(Math.sin(d.bob)) * 3, 3, false);
       } else {
         const R = RARITY[d.item.rarity];
-        if (d.item.rarity === 'legendario' || d.item.rarity === 'ancestral') {
+        if (isMythic(d.item.rarity)) {
           const grd = ctx.createLinearGradient(d.x, d.y - 160, d.x, d.y);
-          grd.addColorStop(0, 'rgba(255,140,26,0)'); grd.addColorStop(1, 'rgba(255,140,26,0.55)');
-          ctx.fillStyle = grd; ctx.fillRect(d.x - 7, d.y - 160, 14, 160);
+          grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, R.color + 'aa');
+          ctx.fillStyle = grd; ctx.fillRect(d.x - 6, d.y - 160, 12, 160);
         }
-        ctx.fillStyle = R.color;
-        ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(Math.PI / 4);
-        ctx.fillRect(-6, -6, 12, 12); ctx.restore();
-        ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = R.color;
-        ctx.fillText(d.item.name, d.x, d.y - 12);
+        ctx.fillStyle = '#000'; ctx.fillRect(d.x - 7, d.y - 7, 14, 14);
+        ctx.fillStyle = R.color; ctx.fillRect(d.x - 5, d.y - 5, 10, 10);
+        ctx.fillStyle = '#fff'; ctx.fillRect(d.x - 5, d.y - 5, 3, 3);
+        ctx.font = '12px "Pixelify Sans", system-ui'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#000'; ctx.fillText(d.item.name, d.x + 1, d.y - 11);
+        ctx.fillStyle = R.color; ctx.fillText(d.item.name, d.x, d.y - 12);
       }
     }
 
-    // Monstruos
+    // Entidades ordenadas por profundidad (y)
+    const ents = [];
     for (const m of this.monsters) {
-      if (m.x < camX - 80 || m.x > camX + W + 80 || m.y < camY - 80 || m.y > camY + H + 80) continue;
+      if (m.x < camX - 100 || m.x > camX + W + 100 || m.y < camY - 140 || m.y > camY + H + 100) continue;
+      ents.push(m);
+    }
+    ents.push(p);
+    ents.sort((a, b) => a.y - b.y);
+
+    for (const e of ents) {
+      if (e === p) { this.renderPlayer(ctx, now); continue; }
+      const m = e;
       ctx.save();
-      if (m.elite === 'champion' || m.elite === 'rare' || m.guardian) {
-        const c = m.guardian ? '#ff3020' : m.elite === 'rare' ? '#f2e04a' : '#6a8cff';
-        ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.globalAlpha = 0.7;
-        ctx.beginPath(); ctx.ellipse(m.x, m.y + m.r * 0.6, m.r * 1.2, m.r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
+      // Telegrafía de golpes
       if (m.windup > 0 && (m.def.kind === 'slam' || m.guardian)) {
         ctx.fillStyle = 'rgba(255,60,40,0.18)';
-        ctx.strokeStyle = 'rgba(255,80,50,0.7)';
+        ctx.strokeStyle = 'rgba(255,80,50,0.8)'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
         let r = 80, x = m.slamX, y = m.slamY;
         if (m.guardian) {
           if (m.move === 'slam') r = 120;
@@ -893,90 +912,83 @@ export class Rift {
           else { r = 0; }
         }
         if (r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+        ctx.setLineDash([]);
       }
-      ctx.fillStyle = m.flash > 0 ? '#ffffff' : m.frozen > 0 ? '#a8e4ff' : m.color;
-      if (m.guardian) { ctx.shadowColor = '#ff2010'; ctx.shadowBlur = 25; }
-      ctx.beginPath();
-      if (m.def.kind === 'ranged' && !m.guardian) {
-        ctx.moveTo(m.x, m.y - m.r); ctx.lineTo(m.x + m.r, m.y + m.r * 0.8); ctx.lineTo(m.x - m.r, m.y + m.r * 0.8); ctx.closePath();
-      } else if (m.type === 'swarm') {
-        ctx.ellipse(m.x, m.y, m.r * 1.2, m.r * 0.8, 0, 0, Math.PI * 2);
-      } else {
-        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      // Aura de élite
+      if (m.elite === 'champion' || m.elite === 'rare' || m.guardian) {
+        const c = m.guardian ? '#ff3020' : m.elite === 'rare' ? '#f2e04a' : '#6a8cff';
+        ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.globalAlpha = 0.6 + Math.sin(now * 5) * 0.2;
+        ctx.beginPath(); ctx.ellipse(m.x, m.y + m.r * 0.55, m.r * 1.25, m.r * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
       }
-      ctx.fill();
-      ctx.shadowBlur = 0;
-      // Ojos
-      const a = Math.atan2(p.y - m.y, p.x - m.x);
-      ctx.fillStyle = m.guardian ? '#ffee80' : '#1a0a0a';
-      ctx.beginPath();
-      ctx.arc(m.x + Math.cos(a - 0.4) * m.r * 0.55, m.y + Math.sin(a - 0.4) * m.r * 0.55, Math.max(2, m.r * 0.12), 0, Math.PI * 2);
-      ctx.arc(m.x + Math.cos(a + 0.4) * m.r * 0.55, m.y + Math.sin(a + 0.4) * m.r * 0.55, Math.max(2, m.r * 0.12), 0, Math.PI * 2);
-      ctx.fill();
+      this.shadow(ctx, m.x, m.y + m.r * 0.55, m.r * 1.05);
+      // Sprite
+      const base = m.guardian ? 'guardian' : m.type;
+      let set = SPR[base];
+      if (!m.guardian && m.type !== 'swarm') {
+        if (m.elite === 'champion') set = SPR[base + '_marcado'];
+        else if (m.elite === 'rare') set = SPR[base + '_jefe'];
+      }
+      const moving = m.px !== undefined && (Math.abs(m.px - m.x) + Math.abs(m.py - m.y)) > 0.2;
+      m.px = m.x; m.py = m.y;
+      const frame = moving && m.frozen <= 0 ? Math.floor(now * 6 + m.seed) % set.frames.length : 0;
+      const defR = m.guardian ? 24 : m.def.radius;
+      const scale = Math.max(2, Math.round((m.guardian ? 4 : 3) * (m.r / defR) * 2) / 2);
+      const flip = p.x < m.x;
+      const feet = m.y + m.r * 0.6;
+      this.drawSprite(ctx, set, frame, m.x, feet, scale, flip);
+      if (m.flash > 0) { ctx.globalAlpha = 0.8; this.drawSprite(ctx, set, frame, m.x, feet, scale, flip, 'white'); ctx.globalAlpha = 1; }
+      else if (m.frozen > 0) { ctx.globalAlpha = 0.55; this.drawSprite(ctx, set, frame, m.x, feet, scale, flip, 'ice'); ctx.globalAlpha = 1; }
+      else if (m.windup > 0) { ctx.globalAlpha = 0.35; ctx.globalCompositeOperation = 'lighter'; this.drawSprite(ctx, set, frame, m.x, feet, scale, flip, 'white'); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+      const top = feet - set.h * scale;
       if (m.shieldT > 0) {
         ctx.strokeStyle = '#f0f0a0'; ctx.lineWidth = 3; ctx.globalAlpha = 0.8;
-        ctx.beginPath(); ctx.arc(m.x, m.y, m.r + 6, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(m.x, (feet + top) / 2, (set.h * scale) / 2 + 4, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
       }
       if (m.hp < m.maxHp && !m.guardian) {
-        const w = m.r * 2.2;
-        ctx.fillStyle = '#000'; ctx.fillRect(m.x - w / 2, m.y - m.r - 10, w, 4);
-        ctx.fillStyle = m.elite ? '#f2c84a' : '#d03030'; ctx.fillRect(m.x - w / 2, m.y - m.r - 10, w * (m.hp / m.maxHp), 4);
+        const w = Math.max(24, m.r * 2.2);
+        ctx.fillStyle = '#000'; ctx.fillRect(Math.round(m.x - w / 2) - 1, Math.round(top - 8) - 1, w + 2, 6);
+        ctx.fillStyle = m.elite ? '#f2c84a' : '#d03030'; ctx.fillRect(Math.round(m.x - w / 2), Math.round(top - 8), Math.round(w * (m.hp / m.maxHp)), 4);
       }
       if (m.elite === 'rare' || m.elite === 'champion') {
-        ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
-        ctx.fillStyle = m.elite === 'rare' ? '#f2e04a' : '#8aa8ff';
-        const label = m.elite === 'rare' ? m.name : 'Campeón';
-        ctx.fillText(label, m.x, m.y - m.r - 26);
-        ctx.font = '10px system-ui'; ctx.fillStyle = '#ccc';
-        ctx.fillText(m.affixes.map((k) => ELITE_AFFIXES[k].name).join(' · '), m.x, m.y - m.r - 14);
+        ctx.textAlign = 'center';
+        ctx.font = '13px "Pixelify Sans", system-ui';
+        const label = m.elite === 'rare' ? m.name : 'Marcado';
+        ctx.fillStyle = '#000'; ctx.fillText(label, m.x + 1, top - 23);
+        ctx.fillStyle = m.elite === 'rare' ? '#f2e04a' : '#8aa8ff'; ctx.fillText(label, m.x, top - 24);
+        ctx.font = '11px "Pixelify Sans", system-ui';
+        const aff = m.affixes.map((k) => ELITE_AFFIXES[k].name).join(' · ');
+        ctx.fillStyle = '#000'; ctx.fillText(aff, m.x + 1, top - 11);
+        ctx.fillStyle = '#d8d0c0'; ctx.fillText(aff, m.x, top - 12);
       }
       ctx.restore();
     }
 
-    // Jugador
-    if (!p.dead) {
-      ctx.save();
-      if (p.buffs.escudo > 0) {
-        ctx.strokeStyle = '#f0e060'; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 8, 0, Math.PI * 2); ctx.stroke();
-      }
-      if (p.buffs.poder > 0 || p.buffs.fury > 0) { ctx.shadowColor = '#ff3030'; ctx.shadowBlur = 25; }
-      else { ctx.shadowColor = '#7fb0ff'; ctx.shadowBlur = 18; }
-      ctx.globalAlpha = p.invuln > 0 ? 0.6 + Math.sin(now * 30) * 0.3 : 1;
-      ctx.fillStyle = p.flash > 0 ? '#ff8080' : '#d9e6ff';
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#4a6cff';
-      ctx.beginPath(); ctx.arc(p.x + Math.cos(p.facing) * 10, p.y + Math.sin(p.facing) * 10, 5, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    } else {
-      ctx.fillStyle = 'rgba(200,40,40,0.5)';
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-    }
-
-    // Proyectiles
+    // Proyectiles (cuadrados con brillo)
     for (const pr of this.projectiles) {
-      ctx.fillStyle = pr.color;
-      ctx.shadowColor = pr.color; ctx.shadowBlur = 10;
-      ctx.beginPath(); ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2); ctx.fill();
+      const r = Math.round(pr.r);
+      ctx.globalAlpha = 0.35; ctx.fillStyle = pr.color;
+      ctx.fillRect(Math.round(pr.x - pr.vx * 0.02) - r, Math.round(pr.y - pr.vy * 0.02) - r, r * 2, r * 2);
+      ctx.globalAlpha = 1;
+      ctx.fillRect(Math.round(pr.x) - r, Math.round(pr.y) - r, r * 2, r * 2);
+      ctx.fillStyle = '#fff'; ctx.fillRect(Math.round(pr.x) - 2, Math.round(pr.y) - 2, 4, 4);
     }
-    ctx.shadowBlur = 0;
 
     // Efectos
     for (const e of this.effects) {
       ctx.save();
       if (e.kind === 'ring') {
         const k = 1 - e.t / e.max;
-        ctx.globalAlpha = 1 - k; ctx.strokeStyle = e.color; ctx.lineWidth = 4;
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = e.color; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.6 + 0.4 * k), 0, Math.PI * 2); ctx.stroke();
       } else if (e.kind === 'poof') {
         ctx.globalAlpha = e.t / 0.4; ctx.fillStyle = e.color;
-        for (let i = 0; i < 5; i++) {
-          const a = i * 1.26, r = (1 - e.t / 0.4) * 22;
-          ctx.fillRect(e.x + Math.cos(a) * r - 2, e.y + Math.sin(a) * r - 2, 4, 4);
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.05, r = (1 - e.t / 0.4) * 26;
+          ctx.fillRect(Math.round(e.x + Math.cos(a) * r) - 3, Math.round(e.y + Math.sin(a) * r) - 3, 6, 6);
         }
       } else if (e.kind === 'zap' || e.kind === 'trail') {
-        ctx.globalAlpha = Math.min(1, e.t * 5); ctx.strokeStyle = e.color; ctx.lineWidth = e.kind === 'zap' ? 2 : 6;
+        ctx.globalAlpha = Math.min(1, e.t * 5); ctx.strokeStyle = e.color; ctx.lineWidth = e.kind === 'zap' ? 3 : 8;
         ctx.beginPath(); ctx.moveTo(e.x, e.y);
         if (e.kind === 'zap') {
           for (let i = 1; i < 5; i++) ctx.lineTo(e.x + (e.x2 - e.x) * i / 5 + rand(-8, 8), e.y + (e.y2 - e.y) * i / 5 + rand(-8, 8));
@@ -986,23 +998,35 @@ export class Rift {
       ctx.restore();
     }
 
+    // Luz: antorchas, jugador, proyectiles
+    ctx.globalCompositeOperation = 'lighter';
+    const G = SPR.glow;
+    for (const [x, y] of torches) {
+      ctx.globalAlpha = 0.75 + Math.sin(now * 13 + x) * 0.12;
+      ctx.drawImage(G, x - G.width / 2, y - G.height / 2);
+    }
+    ctx.globalAlpha = 0.5;
+    ctx.drawImage(G, p.x - G.width, p.y - G.height, G.width * 2, G.height * 2);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+
     // Textos flotantes
     ctx.textAlign = 'center';
     for (const t of this.texts) {
       ctx.globalAlpha = Math.min(1, t.life * 2.5);
-      ctx.font = `bold ${t.size}px system-ui`;
-      ctx.fillStyle = '#000'; ctx.fillText(t.text, t.x + 1, t.y + 1);
+      ctx.font = `${t.size + 2}px "Pixelify Sans", system-ui`;
+      ctx.fillStyle = '#000'; ctx.fillText(t.text, t.x + 2, t.y + 2);
       ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y);
     }
     ctx.globalAlpha = 1;
     ctx.restore();
 
     // Viñeta
-    if (!this.vignette || this.vignette.width !== W || this.vignette.height !== H) {
-      const c = document.createElement('canvas'); c.width = W; c.height = H;
+    if (!this.vignette || this.vignette.width !== Math.round(W) || this.vignette.height !== Math.round(H)) {
+      const c = document.createElement('canvas'); c.width = Math.round(W); c.height = Math.round(H);
       const vctx = c.getContext('2d');
-      const grd = vctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.7);
-      grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,0.85)');
+      const grd = vctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.22, W / 2, H / 2, Math.max(W, H) * 0.68);
+      grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,0.9)');
       vctx.fillStyle = grd; vctx.fillRect(0, 0, W, H);
       this.vignette = c;
     }
@@ -1011,6 +1035,33 @@ export class Rift {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.renderMinimap(minimap);
+  }
+
+  renderPlayer(ctx, now) {
+    const p = this.player;
+    if (p.dead) {
+      ctx.save(); ctx.globalAlpha = 0.5;
+      this.drawSprite(ctx, SPR.player, 0, p.x, p.y + 10, 3, false, 'white');
+      ctx.restore();
+      return;
+    }
+    ctx.save();
+    if (p.buffs.egida > 0) {
+      ctx.strokeStyle = '#f0e060'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.arc(p.x, p.y - 10, 32, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (p.buffs.ira > 0 || p.buffs.fury > 0) {
+      ctx.fillStyle = 'rgba(255,40,40,0.25)';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    this.shadow(ctx, p.x, p.y + 9, 14);
+    const moving = p.px !== undefined && (Math.abs(p.px - p.x) + Math.abs(p.py - p.y)) > 0.2;
+    p.px = p.x; p.py = p.y;
+    const frame = moving ? [0, 1, 2, 1][Math.floor(now * 8) % 4] : 1;
+    const flip = Math.cos(p.facing) < 0;
+    ctx.globalAlpha = p.invuln > 0 ? 0.55 + Math.sin(now * 30) * 0.3 : 1;
+    this.drawSprite(ctx, SPR.player, frame, p.x, p.y + 12, 3, flip, p.flash > 0 ? 'white' : null);
+    ctx.restore();
   }
 
   renderMinimap(mm) {

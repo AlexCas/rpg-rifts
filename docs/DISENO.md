@@ -1,70 +1,84 @@
-# Fallas Mayores: documento de exploración
+# Grietas de Umbra: documento de diseño
 
-Prototipo web de un ARPG que simula el bucle de las *Greater Rifts* de Diablo 3: entrar a una falla con nivel elegido, llenar una barra de progreso matando monstruos contra reloj, derrotar al Guardián y desbloquear niveles más altos con equipo cada vez mejor.
+ARPG web de descensos contra reloj: entrar a una grieta de la profundidad elegida, llenar una barra de progreso destruyendo criaturas, derrotar al Heraldo y desbloquear profundidades mayores con equipo cada vez mejor. El bucle se inspira en los modos de mazmorra contra reloj de los ARPG clásicos, pero el mundo, los nombres y el arte son propios.
 
-## Qué hace que las Greater Rifts funcionen
+## Mundo
 
-| Pilar | Cómo lo resuelve D3 | Cómo lo resuelve este prototipo |
-|---|---|---|
-| Dificultad elegida por el jugador | Nivel de GR 1–150, cada nivel sube vida y daño de los monstruos | Selector de nivel en la ciudad. Vida de monstruos `x1.17^(L-1)`, daño `x1.075^(L-1)` (`src/config.js`) |
-| Presión de tiempo | 15 minutos | 5 minutos (`RIFT_TIME`), para iterar rápido |
-| Barra de progreso | Cada monstruo aporta un % según su tipo; élites aportan más | `progress` por tipo de monstruo; campeones x3, raros 10 puntos; hay ~165% repartido por el mapa |
-| Guardián | Jefe que aparece al 100% | Jefe con cuatro patrones (golpe en área, anillo de proyectiles, embestida, invocación) |
-| Recompensa por velocidad | Más mejoras de gema cuanto más tiempo sobra | Sobra >50% del tiempo: +3 niveles; >25%: +2; si no, +1 |
-| Muerte con coste | El tiempo de reaparición crece con cada muerte | 5 s por muerte, hasta 30 s, y el reloj sigue corriendo |
-| Pilones | Poder, velocidad, escudo, canalización | Los cuatro, con duraciones parecidas |
-| Élites con afijos | Campeones (azules) y raros (amarillos) con afijos combinables | Rápido, Fortificado, Fundido, Gélido, Vampírico, Explosivo, Escudado. 1 afijo en GR1, 2 desde GR8, 3 desde GR20 |
-| Mapa distinto cada vez | Mapas aleatorios de varios tilesets | Cuevas generadas con autómata celular + campo de flujo para que los monstruos naveguen |
-| El muro | La vida de los monstruos crece más rápido que el equipo | El equipo escala `x1.12` por nivel frente a `x1.17` de la vida. Se empuja con afijos multiplicativos (crítico, velocidad, daño a élites) y poderes legendarios |
-| Progresión infinita | Paragon | Cada nivel de experiencia da un punto Paragon (Daño, Vitalidad, Precisión, Letalidad) |
+- **El Velo**: la frontera entre el mundo y el Umbra, un plano de sombra. Cuando se desgarra se abren **grietas** que escupen criaturas.
+- **Los Velados**: humanos que cruzaron el Velo y volvieron cambiados; pueden entrar en las grietas sin perderse. El personaje jugable es una **arcanista** de este linaje.
+- **El campamento**: base de los Velados sobre las grietas.
+- **Heraldo de la Grieta**: el coloso que custodia cada grieta (Vorgath, Mirelda, Skarn, Ulvash, Tessmor, Ozzkar).
+- **Ascensión**: progresión infinita; cada rango da un punto en Furia, Vitalidad, Precisión o Letalidad.
+
+## Glosario de nombres propios
+
+| Concepto | Nombre en el juego |
+|---|---|
+| Modo principal / nivel | Grieta · Profundidad N |
+| Jefe final | Heraldo de la Grieta |
+| Progresión infinita | Rangos y puntos de Ascensión |
+| Potenciadores temporales | Altares de Ira, Viento, Égida y Tormenta |
+| Rarezas | Común, Encantado, Excepcional, Mítico, Primigenio |
+| Élites | Marcados (grupo de 4) y Jefes de manada con nombre y secuaces |
+| Afijos de élite | Veloz, Pétreo, Ascua, Escarcha, Sanguíneo, Volátil, Égida |
+| Criaturas | Gnarlo, Larva del pozo, Osario tirador, Cornúpeta |
+| Habilidades | Saeta de Umbra, Lluvia de Ascuas, Paso del Velo, Anillo Gélido, Frenesí, Tónico |
+| Curación en el suelo | Esencias de vida |
+
+## Dirección de arte
+
+Pixel art "chunky" y legible (sprites de 12 a 24 px escalados x3 o x4 sin suavizado), con paleta oscura: piedra violácea, negro azulado, luz cálida de antorchas y acentos saturados solo en lo importante (ojos, cristales, botín, peligros). Contorno casi negro en todos los sprites para que se lean sobre el suelo. Las élites se distinguen por paleta (azul los Marcados, oro los Jefes) además del aura. La interfaz usa la fuente Pixelify Sans, marcos cuadrados con bordes dobles y barras con textura de franjas.
+
+Todo el arte se genera en `src/sprites.js` a partir de filas de caracteres, así que se puede iterar sin herramientas externas o sustituir más adelante por hojas de sprites PNG.
 
 ## Bucle actual
 
-1. **Ciudad**: estadísticas, puntos Paragon, equipo, inventario con comparación de DPS/vida, selector de nivel.
-2. **Falla**: cueva procedural, packs normales y élites, pilones, orbes de vida, botín en el suelo con haz para legendarios.
-3. **Guardián** al 100%: los monstruos restantes desaparecen y el jefe aparece cerca.
-4. **Resultados**: tiempo, muertes, experiencia, objetos y niveles desbloqueados. Todo se guarda en `localStorage`.
+1. **Campamento**: estadísticas, puntos de Ascensión, equipo, inventario con comparación de DPS/vida, selector de profundidad.
+2. **Grieta**: cueva procedural, packs normales y élites, altares, esencias de vida, botín en el suelo con haz de luz para míticos.
+3. **Heraldo** al 100%: los monstruos restantes desaparecen y el jefe aparece cerca.
+4. **Resultados**: tiempo, muertes, experiencia, objetos y profundidades desbloqueadas. Todo se guarda en `localStorage`.
 
 ## Personaje y combate
 
-Un solo personaje (estilo hechicero) con seis habilidades fijas: proyectil arcano, meteoro, teletransporte, nova gélida, furia y poción. El daño se calcula como en D3: daño del arma × coeficiente de la habilidad × (1 + %daño) × crítico × multiplicadores (élites, furia, pilón de poder).
+Un solo personaje (la arcanista) con seis habilidades fijas: Saeta de Umbra, Lluvia de Ascuas, Paso del Velo, Anillo Gélido, Frenesí y Tónico. El daño se calcula así: daño del arma × coeficiente de la habilidad × (1 + %daño) × crítico × multiplicadores (élites, Frenesí, altar de Ira).
 
-Poderes legendarios incluidos, que cambian cómo se juega: torrente (3 proyectiles), eco (atraviesa), meteoro doble, paso sombrío, vacío (+60% a élites), caparazón, escarcha, furia eterna.
+Poderes míticos incluidos, que cambian cómo se juega: torrente (3 proyectiles), eco (atraviesa), lluvia doble, paso sombrío, vacío (+60% a élites y al Heraldo), caparazón, escarcha, frenesí eterno.
 
 ## Versión para celular
 
-En táctil se quita todo lo que exige precisión con el ratón: el proyectil dispara solo al enemigo visible más cercano, el meteoro cae sobre ese mismo objetivo y el teletransporte sigue al joystick para esquivar. Furia se elimina para dejar solo cuatro botones. El jugador decide únicamente dónde moverse y cuándo usar habilidades, como en los ARPG móviles (Diablo Immortal y similares).
+En táctil se quita todo lo que exige precisión con el ratón: la Saeta de Umbra dispara sola a la criatura visible más cercana, la Lluvia de Ascuas cae sobre ese mismo objetivo y el Paso del Velo sigue al joystick para esquivar. Frenesí se elimina para dejar solo cuatro botones. El jugador decide únicamente dónde moverse y cuándo usar habilidades, como en la mayoría de los ARPG móviles.
 
 ## Balance observado (bot automático, equipo inicial, sin esquivar)
 
 | Nivel | Resultado |
 |---|---|
-| GR1 | Completada en ~2:45 con 3 muertes |
-| GR5 | 100% en ~4:00, el Guardián lo derrota antes del tiempo |
-| GR10+ | No pasa del 20%: hace falta equipo y Paragon |
+| Profundidad 1 | Completada en ~2:45 con 3 muertes |
+| Profundidad 5 | 100% en ~4:00, el Heraldo lo derrota antes del tiempo |
+| Profundidad 10+ | No pasa del 20%: hace falta equipo y Ascensión |
 
 Un jugador humano que esquiva rinde bastante mejor, pero el muro aparece donde debería.
 
 ## Ideas para seguir
 
-- **Más clases** o al menos elegir habilidades con runas, que es lo que da identidad a las builds en D3.
-- **Gemas legendarias** que se suben al terminar una falla (el sistema de recompensa original), en lugar de desbloquear niveles directamente.
-- **Sets** de 2/4/6 piezas con bonificaciones multiplicativas grandes: es lo que de verdad empuja niveles altos en D3.
-- **Kadala / Cubo de Kanai**: gastar fragmentos al desechar para comprar objetos o extraer poderes legendarios.
+- **Más clases** y variantes de cada habilidad (glifos) para dar identidad a las builds.
+- **Fragmentos de Umbra** que se mejoran al sellar una grieta, como recompensa alternativa a desbloquear profundidades.
+- **Conjuntos** de 2/4/6 piezas con bonificaciones multiplicativas grandes para dar identidad a las builds.
+- **Forja del Velo**: desechar objetos da materiales para comprar objetos al azar o extraer poderes míticos.
 - **Tablas de clasificación** por nivel y tiempo (requiere un backend pequeño).
-- **Sprites y audio**: ahora todo se dibuja con formas en canvas.
-- **Densidad y tilesets**: varios tipos de mapa con distinta densidad, que en D3 decide si una falla "es buena".
+- **Audio** y animaciones de ataque y muerte para cada criatura.
+- **Densidad y tilesets**: varios tipos de mapa con distinta densidad,.
 - **Temporadas**: reiniciar el progreso con un bono temático.
 
 ## Estructura del código
 
 ```
-index.html      HUD, ciudad y menús (HTML/CSS)
+index.html      HUD, campamento y menús (HTML/CSS)
 style.css
-src/config.js   constantes, escalado, monstruos, afijos, pilones, habilidades
+src/config.js   constantes, escalado, monstruos, afijos, altares, habilidades
 src/map.js      generación de cuevas
 src/loot.js     objetos, afijos, poderes, cálculo de estadísticas
-src/rift.js     simulación y render de la falla (jugador, IA, jefe, peligros)
+src/rift.js     simulación y render de la grieta (jugador, IA, Heraldo, peligros)
+src/sprites.js  pixel art: sprites, iconos y texturas
 src/save.js     perfil y experiencia en localStorage
 src/main.js     entrada, bucle principal, HUD y ciudad
 ```

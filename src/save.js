@@ -23,7 +23,12 @@ export function loadProfile() {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const p = JSON.parse(raw);
-      if (p && p.version === 1) return p;
+      if (p && p.version === 1) {
+        // Migrar nombres de rareza de versiones anteriores.
+        const ren = { legendario: 'mitico', ancestral: 'primigenio' };
+        for (const it of [...p.inventory, ...Object.values(p.equipped)]) if (it && ren[it.rarity]) it.rarity = ren[it.rarity];
+        return p;
+      }
     }
   } catch (e) { /* perfil corrupto: empezar de cero */ }
   return newProfile();

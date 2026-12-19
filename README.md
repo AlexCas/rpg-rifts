@@ -1,6 +1,6 @@
-# Fallas Mayores
+# Grietas de Umbra
 
-Prototipo de ARPG en el navegador inspirado en las *Greater Rifts* de Diablo 3: elige un nivel, llena la barra de progreso antes de que acabe el reloj, derrota al Guardián, consigue botín y sube de nivel.
+ARPG de acción en pixel art oscuro para navegador y celular. Eres un arcanista del linaje Velado que desciende a las grietas que se abren bajo el campamento: eliges la profundidad, llenas la barra de progreso destruyendo criaturas antes de que la grieta se cierre, derrotas al Heraldo y bajas más hondo con mejor botín.
 
 ## Jugar
 
@@ -19,20 +19,24 @@ y abrir <http://localhost:8000>.
 | Tecla | Acción |
 |---|---|
 | W A S D | Moverse |
-| Clic izquierdo (mantener) | Proyectil arcano |
-| Clic derecho | Meteoro |
-| Espacio | Teletransporte |
-| Q | Nova gélida (congela) |
-| E | Furia (+50% daño) |
-| R | Poción |
+| Clic izquierdo (mantener) | Saeta de Umbra |
+| Clic derecho | Lluvia de Ascuas |
+| Espacio | Paso del Velo |
+| Q | Anillo Gélido (congela) |
+| E | Frenesí (+50% daño) |
+| R | Tónico |
 | Esc | Pausa / abandonar |
 
 ### Celular
 
-En pantallas táctiles el juego cambia solo a un modo simplificado: joystick virtual en la mitad izquierda, ataque y apuntado automáticos contra el enemigo visible más cercano, y cuatro botones grandes (meteoro, teletransporte en la dirección del joystick, nova gélida y poción). La cámara se aleja un poco y la ciudad se apila en una columna. Para probar este modo en escritorio, abre `?touch=1`.
+En pantallas táctiles el juego cambia solo a un modo simplificado: joystick virtual en la mitad izquierda, ataque y apuntado automáticos contra la criatura visible más cercana, y cuatro botones grandes (Lluvia de Ascuas, Paso del Velo en la dirección del joystick, Anillo Gélido y Tónico). Para probar este modo en escritorio, abre `?touch=1`.
 
-En la ciudad: clic en un objeto para ver detalles y compararlo, doble clic para equiparlo.
+En el campamento: toca un objeto para ver detalles y compararlo; doble clic para equiparlo.
+
+## Arte
+
+Todo el pixel art (personaje, criaturas, Heraldo, altares, iconos y texturas de la cueva) está dibujado en el código, en `src/sprites.js`, como filas de caracteres con su paleta. Para cambiar un sprite basta con editar sus filas.
 
 ## Diseño
 
-Ver [docs/DISENO.md](docs/DISENO.md) para cómo se traducen las mecánicas de las Greater Rifts, el balance observado y las ideas para seguir.
+Ver [docs/DISENO.md](docs/DISENO.md).

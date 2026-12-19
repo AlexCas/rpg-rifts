@@ -8,10 +8,10 @@ export const SLOTS = {
 
 export const RARITY = {
   comun: { name: 'Común', color: '#cfcfcf', affixes: 0, mult: 0.8 },
-  magico: { name: 'Mágico', color: '#6a8cff', affixes: 2, mult: 1 },
-  raro: { name: 'Raro', color: '#f2e04a', affixes: 4, mult: 1.1 },
-  legendario: { name: 'Legendario', color: '#ff8c1a', affixes: 5, mult: 1.25 },
-  ancestral: { name: 'Ancestral', color: '#ff8c1a', affixes: 5, mult: 1.6 },
+  magico: { name: 'Encantado', color: '#6a8cff', affixes: 2, mult: 1 },
+  raro: { name: 'Excepcional', color: '#f2e04a', affixes: 4, mult: 1.1 },
+  mitico: { name: 'Mítico', color: '#e05cff', affixes: 5, mult: 1.25 },
+  primigenio: { name: 'Primigenio', color: '#ff4d5e', affixes: 5, mult: 1.6 },
 };
 
 // scaled: el valor crece con el nivel del objeto.
@@ -30,23 +30,23 @@ const AFFIXES = [
 ];
 
 export const POWERS = {
-  torrente: 'Proyectil arcano dispara 3 proyectiles en abanico.',
-  eco: 'Proyectil arcano atraviesa a todos los enemigos.',
-  meteoroDoble: 'Meteoro cae una segunda vez.',
-  pasoSombrio: 'Teletransporte deja una explosión arcana en el origen.',
-  vacio: 'Inflige un 60% más de daño a élites y al Guardián.',
+  torrente: 'Saeta de Umbra dispara 3 saetas en abanico.',
+  eco: 'Saeta de Umbra atraviesa a todos los enemigos.',
+  meteoroDoble: 'Lluvia de Ascuas cae una segunda vez.',
+  pasoSombrio: 'Paso del Velo deja una explosión de sombra en el origen.',
+  vacio: 'Inflige un 60% más de daño a élites y al Heraldo.',
   caparazon: 'Recibes un 35% menos de daño con menos del 50% de vida.',
   escarcha: 'Los enemigos congelados reciben un 40% más de daño.',
-  furiaEterna: 'Furia dura el doble y reduce sus enfriamientos a la mitad.',
+  furiaEterna: 'Frenesí dura el doble y reduce los enfriamientos a la mitad.',
 };
 
 const LEG_NAMES = {
-  arma: ['Báculo del Abismo', 'Orbe de las Mil Grietas', 'Cetro del Nephalem'],
+  arma: ['Báculo del Abismo', 'Orbe de las Mil Grietas', 'Cetro de Umbra'],
   casco: ['Corona de Cenizas', 'Yelmo del Vigía'],
-  pecho: ['Coraza del Tormento', 'Manto de la Falla'],
+  pecho: ['Coraza del Tormento', 'Manto del Velo'],
   guantes: ['Garras del Vacío', 'Manoplas Cautivas'],
   botas: ['Pasos del Errante', 'Grebas del Eco'],
-  anillo: ['Anillo del Ojo Abierto', 'Sello del Guardián', 'Círculo Infinito'],
+  anillo: ['Anillo del Ojo Abierto', 'Sello del Heraldo', 'Círculo Infinito'],
   amuleto: ['Talismán de la Escarcha', 'Colgante del Juramento'],
 };
 const PREFIX = ['Brutal', 'Sombrío', 'Ardiente', 'Gélido', 'Feroz', 'Arcano', 'Antiguo', 'Maldito'];
@@ -59,10 +59,12 @@ const pick = (a) => a[(Math.random() * a.length) | 0];
 const rnd = (min, max) => min + Math.random() * (max - min);
 let uid = Date.now();
 
+export const isMythic = (r) => r === 'mitico' || r === 'primigenio';
+
 export function rollRarity(bonus = 0) {
   const r = Math.random();
   const leg = 0.07 + bonus;
-  if (r < leg) return Math.random() < 0.12 ? 'ancestral' : 'legendario';
+  if (r < leg) return Math.random() < 0.12 ? 'primigenio' : 'mitico';
   if (r < leg + 0.3) return 'raro';
   return 'magico';
 }
@@ -81,13 +83,13 @@ export function makeItem(slot, ilvl, rarity) {
   const pool = AFFIXES.slice();
   for (let i = 0; i < R.affixes && pool.length; i++) {
     const a = pool.splice((Math.random() * pool.length) | 0, 1)[0];
-    let v = rnd(a.min, a.max) * (rarity === 'ancestral' ? 1.3 : 1);
+    let v = rnd(a.min, a.max) * (rarity === 'primigenio' ? 1.3 : 1);
     if (a.scaled) v *= s;
     const d = a.dec ?? 0;
     v = Math.max(d ? 0.1 : 1, Number(v.toFixed(d)));
     item.affixes.push({ id: a.id, v });
   }
-  if (rarity === 'legendario' || rarity === 'ancestral') {
+  if (isMythic(rarity)) {
     item.power = pick(Object.keys(POWERS));
     item.name = pick(LEG_NAMES[slot]);
   } else if (rarity === 'comun') {
@@ -113,7 +115,7 @@ export function starterGear() {
 }
 
 export const PARAGON = {
-  dmg: { name: 'Daño', per: 1, desc: '+1% daño' },
+  dmg: { name: 'Furia', per: 1, desc: '+1% daño' },
   life: { name: 'Vitalidad', per: 2, desc: '+2% vida' },
   crit: { name: 'Precisión', per: 0.2, desc: '+0.2% crítico (máx. 50 puntos)', cap: 50 },
   critDmg: { name: 'Letalidad', per: 1, desc: '+1% daño crítico' },
