@@ -1,0 +1,393 @@
+// Punto de entrada: entrada, bucle principal, HUD y la ciudad (hub).
+import { RIFT_TIME, PROGRESS_GOAL, SKILLS, PYLONS, scale } from './config.js';
+import { Rift, fmt } from './rift.js';
+import { SLOTS, RARITY, POWERS, PARAGON, computeStats, affixLabel } from './loot.js';
+import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel } from './save.js';
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('game');
+const ctx = canvas.getContext('2d');
+const minimap = $('minimap');
+
+let profile = loadProfile();
+let rift = null;
+let paused = false;
+let selectedLevel = Math.max(1, profile.maxLevel);
+let selected = null; // { from: 'inv'|'eq', key }
+const INV_MAX = 40;
+
+// ---------- Entrada ----------
+const input = {
+  keys: new Set(), pressed: new Set(),
+  mouse: { x: 0, y: 0, left: false, right: false },
+  world: { x: 0, y: 0 },
+};
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
+  if (k === 'escape' && rift && !rift.ended) { togglePause(); return; }
+  if (!input.keys.has(k)) input.pressed.add(k);
+  input.keys.add(k);
+});
+addEventListener('keyup', (e) => input.keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => { input.keys.clear(); input.mouse.left = input.mouse.right = false; });
+canvas.addEventListener('mousemove', (e) => { input.mouse.x = e.clientX; input.mouse.y = e.clientY; });
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button === 0) input.mouse.left = true;
+  if (e.button === 2) input.mouse.right = true;
+});
+addEventListener('mouseup', (e) => {
+  if (e.button === 0) input.mouse.left = false;
+  if (e.button === 2) input.mouse.right = false;
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+function resize() {
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+}
+addEventListener('resize', resize);
+resize();
+
+// ---------- Falla ----------
+function startRift(level) {
+  const stats = computeStats(profile);
+  $('hub').classList.add('hidden');
+  $('results').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  $('messages').innerHTML = '';
+  $('loot-feed').innerHTML = '';
+  buildSkillbar();
+  rift = new Rift({
+    level, stats, input,
+    onEnd: endRift,
+    onLoot: (it) => lootLine(it),
+    onMessage: (t, c) => message(t, c),
+  });
+  paused = false;
+  message(`Falla Mayor ${level}`, '#c9a0ff');
+}
+
+function endRift(r) {
+  profile.runs++;
+  const gained = addXp(profile, r.xp);
+  let unlocked = 0;
+  if (r.completed && !r.failed) {
+    const frac = r.timeLeft / RIFT_TIME;
+    unlocked = frac > 0.5 ? 3 : frac > 0.25 ? 2 : 1;
+    profile.maxLevel = Math.max(profile.maxLevel, r.level + unlocked);
+    const best = profile.best[r.level];
+    if (!best || r.elapsed < best) profile.best[r.level] = Math.round(r.elapsed);
+    selectedLevel = Math.min(profile.maxLevel, r.level + unlocked);
+  }
+  let lost = 0;
+  for (const it of r.loot) {
+    if (profile.inventory.length < INV_MAX) profile.inventory.push(it); else lost++;
+  }
+  saveProfile(profile);
+
+  const title = !r.completed ? 'Falla abandonada' : r.failed ? 'Falla fracasada' : '¡Falla completada!';
+  const legs = r.loot.filter((i) => i.rarity === 'legendario' || i.rarity === 'ancestral').length;
+  $('results-body').innerHTML = `
+    <h2>${title}</h2>
+    <div class="results-row"><span>Nivel</span><b>Falla Mayor ${r.level}</b></div>
+    <div class="results-row"><span>Tiempo</span><b>${clock(r.elapsed)}${r.completed && !r.failed ? ` (sobraron ${clock(r.timeLeft)})` : ''}</b></div>
+    <div class="results-row"><span>Enemigos eliminados</span><b>${r.kills}</b></div>
+    <div class="results-row"><span>Muertes</span><b>${r.deaths}</b></div>
+    <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} nivel${gained > 1 ? 'es' : ''} Paragon!` : ''}</b></div>
+    <div class="results-row"><span>Objetos</span><b>${r.loot.length}${legs ? ` (${legs} legendario${legs > 1 ? 's' : ''})` : ''}</b></div>
+    ${unlocked ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">Desbloqueado hasta Falla Mayor ${profile.maxLevel} (+${unlocked})</div>` : ''}
+    ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
+    <button id="btn-town" class="primary">Volver a la ciudad</button>`;
+  $('results').classList.remove('hidden');
+  $('btn-town').onclick = () => {
+    rift = null;
+    $('results').classList.add('hidden');
+    $('hud').classList.add('hidden');
+    showHub();
+  };
+}
+
+function togglePause() {
+  paused = !paused;
+  $('pause').classList.toggle('hidden', !paused);
+  input.mouse.left = input.mouse.right = false;
+}
+$('btn-resume').onclick = togglePause;
+$('btn-abandon').onclick = () => {
+  paused = false;
+  $('pause').classList.add('hidden');
+  rift.finish(false);
+};
+
+// ---------- HUD ----------
+function buildSkillbar() {
+  $('skillbar').innerHTML = SKILLS.map((s) => `
+    <div class="skill" id="sk-${s.id}">
+      <div class="icon" style="background:radial-gradient(circle at 35% 35%, #fff, ${s.color} 45%, #000 100%)"></div>
+      <div class="cd"></div><div class="cdt"></div><div class="key">${s.key}</div>
+    </div>`).join('');
+}
+function message(text, color = '#fff') {
+  const el = document.createElement('div');
+  el.className = 'msg'; el.textContent = text; el.style.color = color;
+  $('messages').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+function lootLine(it) {
+  const el = document.createElement('div');
+  el.className = 'loot-line';
+  el.style.color = RARITY[it.rarity].color;
+  el.textContent = `${RARITY[it.rarity].name}: ${it.name}`;
+  $('loot-feed').appendChild(el);
+  setTimeout(() => el.remove(), 5000);
+}
+const clock = (s) => {
+  s = Math.max(0, Math.ceil(s));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+
+function updateHud() {
+  const r = rift, p = r.player;
+  $('hud-level').textContent = `Falla Mayor ${r.L}`;
+  const t = $('hud-timer');
+  t.textContent = r.failed ? 'FRACASADA' : clock(r.time);
+  t.classList.toggle('low', r.time < 60);
+  const pct = Math.min(100, (r.progress / PROGRESS_GOAL) * 100);
+  $('hud-progress-fill').style.width = pct + '%';
+  $('hud-progress-text').textContent = r.state === 'running' ? `${pct.toFixed(1)}%` : r.state === 'guardian' ? 'Derrota al Guardián' : 'Completada';
+  const bb = $('boss-bar');
+  if (r.guardian) {
+    bb.classList.remove('hidden');
+    $('boss-fill').style.width = (Math.max(0, r.guardian.hp) / r.guardian.maxHp) * 100 + '%';
+    $('boss-name').textContent = r.guardian.name;
+  } else bb.classList.add('hidden');
+  $('life-fill').style.height = (p.hp / p.maxHp) * 100 + '%';
+  $('life-text').textContent = p.dead ? `${Math.ceil(p.respawn)}s` : fmt(p.hp);
+  const st = r.st;
+  const cdr = 1 - st.cdr / 100;
+  const furyCdr = p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
+  const maxCd = { bolt: 0, meteor: 4 * cdr * furyCdr, dash: 3 * cdr * furyCdr, nova: 8 * cdr * furyCdr, fury: 20 * cdr, potion: 30 };
+  for (const s of SKILLS) {
+    const el = $('sk-' + s.id);
+    const left = p.cd[s.id], max = maxCd[s.id];
+    el.querySelector('.cd').style.height = max && left > 0 ? Math.min(100, (left / max) * 100) + '%' : '0%';
+    el.querySelector('.cdt').textContent = max && left > 0.05 ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '';
+  }
+  const buffs = [];
+  for (const k of Object.keys(PYLONS)) if (p.buffs[k] > 0) buffs.push(`<div class="buff" style="border-color:${PYLONS[k].color}">${PYLONS[k].name} ${Math.ceil(p.buffs[k])}s</div>`);
+  if (p.buffs.fury > 0) buffs.push(`<div class="buff" style="border-color:#ff5050">Furia ${Math.ceil(p.buffs.fury)}s</div>`);
+  $('buffs').innerHTML = buffs.join('');
+  const pendingXp = profile.xp + r.xp;
+  $('xp-fill').style.width = Math.min(100, (pendingXp / xpForLevel(profile.level)) * 100) + '%';
+}
+
+// ---------- Ciudad ----------
+function showHub() {
+  $('hub').classList.remove('hidden');
+  renderHub();
+}
+
+function statRow(label, value) {
+  return `<div class="stat-row"><span>${label}</span><b>${value}</b></div>`;
+}
+
+function renderHub() {
+  const st = computeStats(profile);
+  // Columna izquierda: personaje
+  const pts = profile.unspent;
+  $('hub-left').innerHTML = `
+    <h2>Nephalem</h2>
+    <div class="muted">Nivel Paragon ${profile.level} · XP ${fmt(profile.xp)}/${fmt(xpForLevel(profile.level))}</div>
+    <h3>Daño por segundo (proyectil)</h3>
+    <div class="big-dps">${fmt(st.dps)}</div>
+    <h3>Estadísticas</h3>
+    ${statRow('Daño del arma', `${st.min}–${st.max}`)}
+    ${statRow('Daño adicional', `+${st.dmg.toFixed(0)}%`)}
+    ${statRow('Prob. de crítico', `${st.crit.toFixed(1)}%`)}
+    ${statRow('Daño crítico', `+${st.critDmg.toFixed(0)}%`)}
+    ${statRow('Ataques por segundo', st.attacksPerSec.toFixed(2))}
+    ${statRow('Reducción de enfriamiento', `${st.cdr.toFixed(0)}%`)}
+    ${statRow('Daño de área', `+${st.area.toFixed(0)}%`)}
+    ${statRow('Daño a élites', `+${st.elite.toFixed(0)}%`)}
+    ${statRow('Vida', fmt(st.maxHp))}
+    ${statRow('Armadura', fmt(st.armor))}
+    ${statRow('Vida por segundo', st.regen.toFixed(1))}
+    ${statRow('Velocidad de movimiento', `+${st.ms.toFixed(0)}%`)}
+    <h3>Puntos Paragon ${pts ? `<span style="color:#ffd23a">(${pts} sin asignar)</span>` : ''}</h3>
+    ${Object.entries(PARAGON).map(([k, d]) => `
+      <div class="paragon-row" title="${d.desc}">
+        <span class="n">${d.name} <span class="muted">${d.desc}</span></span>
+        <b>${profile.paragon[k]}</b>
+        <button data-para="${k}" ${!pts || (d.cap && profile.paragon[k] >= d.cap) ? 'disabled' : ''}>+</button>
+      </div>`).join('')}
+    ${st.powers.size ? `<h3>Poderes legendarios activos</h3>${[...st.powers].map((p) => `<div class="muted" style="color:#ff9c3a">• ${POWERS[p]}</div>`).join('')}` : ''}
+    <h3></h3><button id="btn-reset" class="danger" style="font-size:12px;padding:4px 10px">Borrar progreso</button>
+  `;
+  for (const b of document.querySelectorAll('[data-para]')) {
+    b.onclick = () => { profile.paragon[b.dataset.para]++; profile.unspent--; saveProfile(profile); renderHub(); };
+  }
+  // Confirmación en dos clics (confirm() no está disponible en todos los entornos).
+  $('btn-reset').onclick = (e) => {
+    const b = e.currentTarget;
+    if (b.dataset.armed) { profile = resetProfile(); selectedLevel = 1; selected = null; renderHub(); return; }
+    b.dataset.armed = '1';
+    b.textContent = '¿Seguro? Clic otra vez para borrar';
+    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Borrar progreso'; } }, 3000);
+  };
+
+  // Centro: selección de falla
+  const L = selectedLevel;
+  const best = profile.best[L];
+  $('hub-center').innerHTML = `
+    <h1 class="center">Fallas Mayores</h1>
+    <div class="gr-info center">Elige el nivel de la falla. Llena la barra de progreso matando monstruos, derrota al Guardián antes de que acabe el tiempo y desbloquea niveles más altos.</div>
+    <div class="gr-select">
+      <button id="gr-down" ${L <= 1 ? 'disabled' : ''}>−</button>
+      <div class="lvl">${L}</div>
+      <button id="gr-up" ${L >= profile.maxLevel ? 'disabled' : ''}>+</button>
+    </div>
+    <div class="gr-info center">
+      Vida de monstruos: <b>x${scale.hp(L).toFixed(1)}</b> · Daño de monstruos: <b>x${scale.dmg(L).toFixed(1)}</b><br>
+      Nivel máximo desbloqueado: <b>${profile.maxLevel}</b>${best ? ` · Mejor tiempo: <b>${clock(best)}</b>` : ''}<br>
+      Tiempo límite: <b>${clock(RIFT_TIME)}</b>
+    </div>
+    <div class="center" style="margin-top:18px"><button id="btn-start" class="primary">Abrir la falla</button></div>
+    <div class="keys">
+      <kbd>W A S D</kbd> moverse · <kbd>Clic izq.</kbd> proyectil arcano · <kbd>Clic der.</kbd> meteoro<br>
+      <kbd>Espacio</kbd> teletransporte · <kbd>Q</kbd> nova gélida · <kbd>E</kbd> furia · <kbd>R</kbd> poción · <kbd>Esc</kbd> pausa<br>
+      Los <b style="color:#b070ff">pilones</b> dan potenciadores temporales. Los orbes rojos curan. Completar con más del 50% de tiempo sobrante desbloquea +3 niveles; con más del 25%, +2.
+    </div>`;
+  $('gr-down').onclick = () => { selectedLevel = Math.max(1, L - 1); renderHub(); };
+  $('gr-up').onclick = () => { selectedLevel = Math.min(profile.maxLevel, L + 1); renderHub(); };
+  $('btn-start').onclick = () => startRift(selectedLevel);
+
+  // Derecha: equipo e inventario
+  const eqCells = Object.entries(SLOTS).map(([slot, label]) => {
+    const it = profile.equipped[slot];
+    const sel = selected && selected.from === 'eq' && selected.key === slot;
+    if (!it) return `<div class="slot ${sel ? 'selected' : ''}" data-eq="${slot}">${label}</div>`;
+    const c = RARITY[it.rarity].color;
+    return `<div class="slot filled ${sel ? 'selected' : ''}" data-eq="${slot}" style="border-color:${c}" title="${it.name}"><div class="gem" style="background:${c}"></div><span class="lbl">${label}</span></div>`;
+  }).join('');
+  const invCells = [];
+  for (let i = 0; i < INV_MAX; i++) {
+    const it = profile.inventory[i];
+    if (!it) { invCells.push('<div class="slot"></div>'); continue; }
+    const c = RARITY[it.rarity].color;
+    const sel = selected && selected.from === 'inv' && selected.key === it.id;
+    invCells.push(`<div class="slot filled ${sel ? 'selected' : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><div class="gem" style="background:${c};width:45%;height:45%"></div><span class="lbl">${SLOTS[it.slot].slice(0, 5)}</span></div>`);
+  }
+  $('hub-right').innerHTML = `
+    <h2>Equipo</h2>
+    <div class="equip-grid">${eqCells}</div>
+    <h3>Inventario (${profile.inventory.length}/${INV_MAX})
+      <button id="btn-salvage-all" style="float:right;font-size:11px;padding:2px 8px">Desechar comunes, mágicos y raros</button></h3>
+    <div class="inv-grid">${invCells.join('')}</div>
+    <div id="item-detail">${renderSelected(st)}</div>`;
+  for (const el of document.querySelectorAll('[data-eq]')) {
+    el.onclick = () => { selected = profile.equipped[el.dataset.eq] ? { from: 'eq', key: el.dataset.eq } : null; renderHub(); };
+  }
+  for (const el of document.querySelectorAll('[data-inv]')) {
+    el.onclick = () => { selected = { from: 'inv', key: Number(el.dataset.inv) }; renderHub(); };
+    el.ondblclick = () => equip(Number(el.dataset.inv));
+  }
+  $('btn-salvage-all').onclick = () => {
+    profile.inventory = profile.inventory.filter((i) => i.rarity === 'legendario' || i.rarity === 'ancestral');
+    selected = null; saveProfile(profile); renderHub();
+  };
+  const be = $('btn-equip'); if (be) be.onclick = () => equip(selected.key);
+  const bs = $('btn-salvage'); if (bs) bs.onclick = () => {
+    profile.inventory = profile.inventory.filter((i) => i.id !== selected.key);
+    selected = null; saveProfile(profile); renderHub();
+  };
+}
+
+function itemCard(it, extra = '') {
+  const R = RARITY[it.rarity];
+  let main = '';
+  if (it.slot === 'arma') main = `<div class="main">${it.min}–${it.max} daño</div>`;
+  else if (it.baseArmor) main = `<div class="main">${it.baseArmor} armadura</div>`;
+  return `<div class="item-card">
+    <div class="name" style="color:${R.color}">${it.name}</div>
+    <div class="sub">${R.name} · ${SLOTS[it.slot]} · Nivel de objeto ${it.ilvl}</div>
+    ${main}
+    ${it.affixes.map((a) => `<div class="aff">${affixLabel(a)}</div>`).join('')}
+    ${it.power ? `<div class="power">${POWERS[it.power]}</div>` : ''}
+    ${extra}
+  </div>`;
+}
+
+function renderSelected(st) {
+  if (!selected) return '<div class="muted" style="margin-top:10px">Haz clic en un objeto para ver detalles. Doble clic para equiparlo.</div>';
+  if (selected.from === 'eq') {
+    const it = profile.equipped[selected.key];
+    return it ? itemCard(it, '<div class="muted">Equipado</div>') : '';
+  }
+  const it = profile.inventory.find((i) => i.id === selected.key);
+  if (!it) return '';
+  const eq = { ...profile.equipped, [it.slot]: it };
+  const st2 = computeStats(profile, eq);
+  const delta = (a, b, label) => {
+    const d = b - a;
+    if (Math.abs(d) < 0.5) return '';
+    return `<div class="${d > 0 ? 'delta-up' : 'delta-down'}">${d > 0 ? '▲ +' : '▼ '}${fmt(Math.abs(d)) === '0' ? d.toFixed(1) : (d > 0 ? '' : '-') + fmt(Math.abs(d))} ${label}</div>`;
+  };
+  const cmp = `<div style="margin-top:8px">${delta(st.dps, st2.dps, 'daño por segundo')}${delta(st.maxHp, st2.maxHp, 'vida')}${delta(st.armor, st2.armor, 'armadura')}</div>`;
+  const cur = profile.equipped[it.slot];
+  return itemCard(it, cmp + `<div class="actions"><button id="btn-equip">Equipar</button><button id="btn-salvage" class="danger">Desechar</button></div>`)
+    + (cur ? `<div class="muted" style="margin-top:8px">Equipado actualmente:</div>${itemCard(cur)}` : '');
+}
+
+function equip(id) {
+  const idx = profile.inventory.findIndex((i) => i.id === id);
+  if (idx < 0) return;
+  const it = profile.inventory[idx];
+  const cur = profile.equipped[it.slot];
+  profile.equipped[it.slot] = it;
+  profile.inventory.splice(idx, 1);
+  if (cur) profile.inventory.splice(idx, 0, cur);
+  selected = { from: 'eq', key: it.slot };
+  saveProfile(profile);
+  renderHub();
+}
+
+// ---------- Bucle ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (rift) {
+    if (rift.cam) {
+      input.world.x = input.mouse.x + rift.cam.x;
+      input.world.y = input.mouse.y + rift.cam.y;
+    }
+    if (!paused && !rift.ended) rift.update(dt);
+    rift.render(ctx, canvas.width, canvas.height, minimap);
+    updateHud();
+  } else {
+    drawTitleBackdrop(now / 1000);
+  }
+  input.pressed.clear();
+  requestAnimationFrame(frame);
+}
+
+function drawTitleBackdrop(t) {
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#07060a'; ctx.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2;
+  for (let i = 0; i < 6; i++) {
+    const r = 120 + i * 70 + Math.sin(t + i) * 10;
+    ctx.strokeStyle = `rgba(150,90,255,${0.12 - i * 0.015})`;
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.6, t * 0.1 * (i % 2 ? 1 : -1), 0, Math.PI * 2); ctx.stroke();
+  }
+}
+
+// Acceso de depuración desde la consola.
+window.__game = {
+  get rift() { return rift; }, get profile() { return profile; }, startRift, renderHub,
+};
+
+showHub();
+requestAnimationFrame(frame);

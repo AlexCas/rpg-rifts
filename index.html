@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fallas Mayores</title>
+<meta name="claude:search" content="Prototipo jugable de un ARPG de acción en el navegador inspirado en las Greater Rifts de Diablo 3. El jugador elige un nivel de falla, recorre una cueva oscura generada al azar matando monstruos para llenar una barra de progreso contra reloj y derrota a un jefe guardián. Incluye botín con rarezas, poderes legendarios, pilones y puntos Paragon.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- HUD durante la falla -->
+<div id="hud" class="hidden">
+  <div id="hud-top">
+    <div id="hud-level">Falla Mayor 1</div>
+    <div id="hud-timer">5:00</div>
+    <div id="hud-progress"><div id="hud-progress-fill"></div><span id="hud-progress-text">0%</span></div>
+  </div>
+  <div id="boss-bar" class="hidden"><div id="boss-fill"></div><span id="boss-name"></span></div>
+  <canvas id="minimap" width="180" height="180"></canvas>
+  <div id="buffs"></div>
+  <div id="messages"></div>
+  <div id="hud-bottom">
+    <div id="life-orb"><div id="life-fill"></div><span id="life-text"></span></div>
+    <div id="skillbar"></div>
+    <div id="xp-bar"><div id="xp-fill"></div></div>
+  </div>
+  <div id="loot-feed"></div>
+</div>
+
+<!-- Menú de pausa -->
+<div id="pause" class="overlay hidden">
+  <div class="panel small">
+    <h2>Pausa</h2>
+    <button id="btn-resume">Continuar</button>
+    <button id="btn-abandon" class="danger">Abandonar falla</button>
+  </div>
+</div>
+
+<!-- Resultados -->
+<div id="results" class="overlay hidden">
+  <div class="panel small" id="results-body"></div>
+</div>
+
+<!-- Ciudad / hub -->
+<div id="hub" class="overlay">
+  <div class="hub-grid">
+    <section class="panel" id="hub-left"></section>
+    <section class="panel" id="hub-center"></section>
+    <section class="panel" id="hub-right"></section>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
