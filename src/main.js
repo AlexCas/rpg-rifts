@@ -21,6 +21,8 @@ let selectedLevel = Math.max(1, profile.maxLevel);
 let selected = null; // { from: 'inv'|'eq', key }
 let tab = 'equipo'; // equipo | herrero | encantador
 let camp = null;
+let smithTab = 'mejorar'; // mejorar | tienda
+const sellSel = new Set(); // ids marcados para vender
 let panel = null; // panel abierto del campamento
 const INV_MAX = 40;
 
@@ -278,7 +280,9 @@ const PANEL_TITLES = {
 function openPanel(mode) {
   panel = mode;
   if (mode === 'equipo' || mode === 'herrero' || mode === 'encantador') tab = mode;
+  if (mode === 'herrero') smithTab = 'mejorar';
   selected = null;
+  sellSel.clear();
   input.keys.clear(); input.stick.x = input.stick.y = 0;
   $('hub').classList.remove('hidden');
   renderHub();
@@ -411,41 +415,56 @@ function renderHub() {
     const it = profile.inventory[i];
     if (!it) { invCells.push('<div class="slot"></div>'); continue; }
     const c = RARITY[it.rarity].color;
-    const sel = selected && selected.from === 'inv' && selected.key === it.id;
-    invCells.push(`<div class="slot filled ${sel ? 'selected' : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(it.slot, c, it.cls)}" alt=""></div>`);
+    const shop = tab === 'herrero' && smithTab === 'tienda';
+    const sel = shop ? sellSel.has(it.id) : selected && selected.from === 'inv' && selected.key === it.id;
+    invCells.push(`<div class="slot filled ${sel ? (shop ? 'marked' : 'selected') : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(it.slot, c, it.cls)}" alt="">${shop && sel ? '<span class="check">✓</span>' : ''}</div>`);
   }
+  const shop = tab === 'herrero' && smithTab === 'tienda';
+  const sellItems = profile.inventory.filter((i) => sellSel.has(i.id));
+  const sellTotal = sellItems.reduce((t, i) => t + salvageValue(i), 0);
   $('hub-right').innerHTML = `
-    <div class="tabs"><span class="gold">${fmt(profile.gold || 0)} oro</span></div>
-    ${tab === 'herrero' ? '<div class="muted tab-help">El herrero mejora un objeto hasta +10: cada nivel da +10% al daño del arma y a la armadura, y +5% a sus atributos.</div>' : ''}
+    <div class="tabs">
+      ${tab === 'herrero' ? `<button class="tab ${smithTab === 'mejorar' ? 'on' : ''}" data-stab="mejorar">Mejorar</button><button class="tab ${smithTab === 'tienda' ? 'on' : ''}" data-stab="tienda">Tienda</button>` : ''}
+      <span class="gold">${fmt(profile.gold || 0)} oro</span></div>
+    ${tab === 'herrero' && !shop ? '<div class="muted tab-help">El herrero mejora un objeto hasta +10: cada nivel da +10% al daño del arma y a la armadura, y +5% a sus atributos.</div>' : ''}
+    ${shop ? '<div class="muted tab-help">Marca los objetos del inventario que quieras vender y el herrero te los compra. El precio depende de la rareza, el nivel y las mejoras.</div>' : ''}
     ${tab === 'encantador' ? '<div class="muted tab-help">El encantador cambia un atributo del objeto por otro al azar que no tenga. Cada encantamiento en el mismo objeto cuesta más.</div>' : ''}
-    <h3>Equipado</h3>
-    <div class="equip-grid">${eqCells}</div>
-    <h3>Inventario (${profile.inventory.length}/${INV_MAX})
-      ${tab === 'equipo' ? '<button id="btn-salvage-all" style="float:right;font-size:11px;padding:2px 8px">Desechar todo menos míticos</button>' : ''}</h3>
+    ${shop ? '' : `<h3>Equipado</h3>
+    <div class="equip-grid">${eqCells}</div>`}
+    <h3>Inventario (${profile.inventory.length}/${INV_MAX})</h3>
+    ${shop ? `<div class="shop-bar">
+      <button id="sell-pick">Marcar todo menos míticos</button>
+      <button id="sell-clear" ${sellSel.size ? '' : 'disabled'}>Desmarcar</button></div>` : ''}
     <div class="inv-grid">${invCells.join('')}</div>
-    <div id="item-detail">${renderSelected(st)}</div>`;
+    ${shop ? `<div class="sell-box">
+      <div>${sellItems.length ? `${sellItems.length} objeto${sellItems.length > 1 ? 's' : ''} marcado${sellItems.length > 1 ? 's' : ''}${sellItems.some((i) => isMythic(i.rarity)) ? ' <span style="color:#e05cff">(incluye míticos)</span>' : ''}` : 'Toca objetos para marcarlos.'}</div>
+      <button id="btn-sell" class="smith" ${sellItems.length ? '' : 'disabled'}>Vender · ${fmt(sellTotal)} oro</button></div>`
+    : `<div id="item-detail">${renderSelected(st)}</div>`}`;
+  for (const el of document.querySelectorAll('[data-stab]')) el.onclick = () => { smithTab = el.dataset.stab; selected = null; sellSel.clear(); renderHub(); };
+  const sp = $('sell-pick'); if (sp) sp.onclick = () => { for (const i of profile.inventory) if (!isMythic(i.rarity)) sellSel.add(i.id); renderHub(); };
+  const sc = $('sell-clear'); if (sc) sc.onclick = () => { sellSel.clear(); renderHub(); };
+  const bsl = $('btn-sell'); if (bsl) bsl.onclick = () => {
+    const out = profile.inventory.filter((i) => sellSel.has(i.id));
+    const gain = out.reduce((t, i) => t + salvageValue(i), 0);
+    profile.gold += gain;
+    profile.inventory = profile.inventory.filter((i) => !sellSel.has(i.id));
+    sellSel.clear(); saveProfile(); renderHub();
+    if (gain) flashGold(gain);
+  };
   for (const el of document.querySelectorAll('[data-tab]')) el.onclick = () => { tab = el.dataset.tab; renderHub(); };
   for (const el of document.querySelectorAll('[data-eq]')) {
     el.onclick = () => { selected = profile.equipped[el.dataset.eq] ? { from: 'eq', key: el.dataset.eq } : null; renderHub(); };
   }
   for (const el of document.querySelectorAll('[data-inv]')) {
-    el.onclick = () => { selected = { from: 'inv', key: Number(el.dataset.inv) }; renderHub(); };
+    el.onclick = () => {
+      const id = Number(el.dataset.inv);
+      if (tab === 'herrero' && smithTab === 'tienda') { if (sellSel.has(id)) sellSel.delete(id); else sellSel.add(id); }
+      else selected = { from: 'inv', key: id };
+      renderHub();
+    };
     el.ondblclick = () => { if (tab === 'equipo') equip(Number(el.dataset.inv)); };
   }
-  const bsa = $('btn-salvage-all');
-  if (bsa) bsa.onclick = () => {
-    const out = profile.inventory.filter((i) => !isMythic(i.rarity));
-    profile.gold += out.reduce((t, i) => t + salvageValue(i), 0);
-    profile.inventory = profile.inventory.filter((i) => isMythic(i.rarity));
-    selected = null; saveProfile(); renderHub();
-  };
   const be = $('btn-equip'); if (be) be.onclick = () => equip(selected.key);
-  const bs = $('btn-salvage'); if (bs) bs.onclick = () => {
-    const it = profile.inventory.find((i) => i.id === selected.key);
-    if (it) profile.gold += salvageValue(it);
-    profile.inventory = profile.inventory.filter((i) => i.id !== selected.key);
-    selected = null; saveProfile(); renderHub();
-  };
   const bu = $('btn-upgrade'); if (bu) bu.onclick = () => {
     const it = selectedItem(); const cost = upgradeCost(it);
     if (profile.gold < cost || !upgradeItem(it)) return;
@@ -467,6 +486,13 @@ function renderHub() {
   updateCampUI();
 }
 let lastEnch = null;
+
+function flashGold(n) {
+  const el = document.createElement('div');
+  el.className = 'gold-pop'; el.textContent = `+${fmt(n)} oro`;
+  $('hub').appendChild(el);
+  setTimeout(() => el.remove(), 1400);
+}
 
 function selectedItem() {
   if (!selected) return null;
@@ -524,7 +550,7 @@ function renderSelected(st) {
   };
   const cmp = `<div style="margin-top:8px">${delta(st.dps, st2.dps, 'daño por segundo')}${delta(st.maxHp, st2.maxHp, 'vida')}${delta(st.armor, st2.armor, 'armadura')}</div>`;
   const cur = profile.equipped[it.slot];
-  return itemCard(it, cmp + `<div class="actions"><button id="btn-equip">Equipar</button><button id="btn-salvage" class="danger">Desechar (+${fmt(salvageValue(it))} oro)</button></div>`)
+  return itemCard(it, cmp + `<div class="actions"><button id="btn-equip">Equipar</button></div><div class="muted" style="margin-top:6px">Para vender objetos, visita la tienda del herrero.</div>`)
     + (cur ? `<div class="muted" style="margin-top:8px">Equipado actualmente:</div>${itemCard(cur)}` : '');
 }
 
