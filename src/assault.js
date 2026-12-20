@@ -117,7 +117,7 @@ export class Assault extends Rift {
     g.hp = g.maxHp = g.bar * A.bars;
     g.dmg = g.baseDmg = 20 * scale.dmg(L);
     g.r = A.r; g.speed = A.speed; g.color = A.color; g.progress = 0; g.xp = 60 * A.bars; g.atkCd = 1.9;
-    g.aggro = true; g.atkT = 2.5; g.mech = null; g.done = {}; g.lastMove = null;
+    g.aggro = true; g.atkT = 2.5; g.fearCd = 8; g.mech = null; g.done = {}; g.lastMove = null;
     this.guardian = g;
     this.boss = g;
     this.shake = 12;
@@ -216,6 +216,7 @@ export class Assault extends Rift {
 
   updateGuardian(g, dt, d) {
     const p = this.player;
+    if (g.fearCd > 0) g.fearCd -= dt;
     if (g.mech) { this.updateMech(g, dt); if (g.mech && (!FIGHTING[g.mech.kind] || g.mech.phase === 'move')) return; }
     const anchored = !!g.mech && g.mech.kind === 'colores'; // en la barra 3 de Azrakhar se queda en el centro
     if (g.volley) { this.updateVolley(g, dt); return; }
@@ -248,6 +249,9 @@ export class Assault extends Rift {
       const moves = anchored ? this.A.anchoredMoves : this.A.moves;
       let mv = pick(moves);
       if (mv === g.lastMove) mv = pick(moves);
+      // El miedo (Morthis) tiene su propio enfriamiento para no encadenarlo contra las clases a melee.
+      if (mv === 'fear' && g.fearCd > 0) mv = pick(moves.filter((m) => m !== 'fear' && m !== g.lastMove));
+      if (mv === 'fear') g.fearCd = FEAR_CD;
       // En frenesí embiste mucho más a menudo.
       if (g.frenzy && Math.random() < 0.6) mv = 'charge';
       g.move = g.lastMove = mv;
@@ -288,11 +292,11 @@ export class Assault extends Rift {
       g.cvx = Math.cos(g.aimA) * 930; g.cvy = Math.sin(g.aimA) * 930; g.charging = this.chargeLen(g) / 930; g.chargeHit = false;
       this.shake = Math.max(this.shake, 6);
     } else if (g.move === 'claws' || g.move === 'claws2') {
-      // Doble zarpazo en cono hacia el jugador; el segundo vuelve a apuntar.
+      // Doble zarpazo en cono hacia el jugador; el segundo repite la dirección del primero.
       g.swingAt = this.elapsed; this.slashFx('claw', g, CLAW_R, g.move === 'claws' ? 1 : -1, 0.26, { kind: 'slash', x: g.x, y: g.y - 20, a: g.aimA, arc: CLAW_ARC, r: CLAW_R, t: 0.22, max: 0.22, dir: g.move === 'claws' ? 1 : -1, color: '#ff70c0' });
       if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (CLAW_R + p.r) ** 2 && Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), g.aimA)) < CLAW_ARC / 2) this.damagePlayer(g.dmg * 1.4, g, true);
       this.shake = Math.max(this.shake, 4);
-      if (g.move === 'claws') { g.move = 'claws2'; g.aimA = Math.atan2(p.y - g.y, p.x - g.x); g.windup = 0.45; }
+      if (g.move === 'claws') { g.move = 'claws2'; g.windup = 0.45; }
     } else if (g.move === 'blink') {
       // Reaparece a la espalda del jugador y golpea en un área.
       const back = p.facing + Math.PI, pos = this.clampIn(p.x + Math.cos(back) * 90, p.y + Math.sin(back) * 90, g.r);
@@ -321,7 +325,8 @@ export class Assault extends Rift {
       if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (REAP_R + p.r) ** 2 && Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), g.aimA)) < REAP_ARC / 2) this.damagePlayer(g.dmg * 1.5, g, true);
       this.move(g, Math.cos(g.aimA) * 70, Math.sin(g.aimA) * 70);
       this.shake = Math.max(this.shake, 5);
-      if (g.move === 'reap') { g.move = 'reap2'; g.aimA = Math.atan2(p.y - g.y, p.x - g.x); g.windup = 0.45; }
+      // El segundo guadañazo repite la dirección del primero aunque el jugador se mueva.
+      if (g.move === 'reap') { g.move = 'reap2'; g.windup = 0.45; }
     } else if (g.move === 'pools') {
       this.markPlayer();
     } else if (g.move === 'wall') {
@@ -1303,6 +1308,7 @@ const SIMON_TIME = 5; // segundos entre explosiones de los conos (barra 5)
 const REAP_R = 200, REAP_ARC = 1.9; // guadañazos
 const WALL_W = 170, WALL_LEN = 520; // muro de proyectiles (medio ancho, alcance)
 const FEAR_R = 280; // área del ojo
+const FEAR_CD = 14; // segundos mínimos entre dos miedos de Morthis
 const MARK_TIME = 2, POISON_R = 70, POISON_LIFE = 10; // marca roja y pozo de veneno
 const FARO_STEP = Math.PI / 9, FARO_LOCK = 0.21; // giro por golpe (20°) y tolerancia para fijarse
 const CAGE_PULL = 45; // velocidad con la que arrastra cada jaula
