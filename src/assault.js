@@ -43,7 +43,7 @@ export const ANCIENTS = {
     },
   },
   necro: {
-    name: 'Morthis', title: 'el Segador Velado', slot: 'pecho', spr: 'necro', r: 42, speed: 80, color: '#2a3a2a', teleport: true,
+    name: 'Morthis', title: 'el Segador Velado', slot: 'pecho', spr: 'necro', floats: true, sprScaleArt: 2.75, r: 42, speed: 80, color: '#2a3a2a', teleport: true,
     bars: 12, thresholds: [['jaulas', 10], ['faros', 7], ['luz', 5], ['oscuridad', 1]],
     moves: ['reap', 'pools', 'wall', 'fear'],
     desc: 'Nigromante encapuchado que cosecha las almas perdidas en el Velo. Su guadaña es más antigua que el propio campamento.',
@@ -289,7 +289,7 @@ export class Assault extends Rift {
       this.shake = Math.max(this.shake, 6);
     } else if (g.move === 'claws' || g.move === 'claws2') {
       // Doble zarpazo en cono hacia el jugador; el segundo vuelve a apuntar.
-      this.slashFx('claw', g, CLAW_R, g.move === 'claws' ? 1 : -1, 0.26, { kind: 'slash', x: g.x, y: g.y - 20, a: g.aimA, arc: CLAW_ARC, r: CLAW_R, t: 0.22, max: 0.22, dir: g.move === 'claws' ? 1 : -1, color: '#ff70c0' });
+      g.swingAt = this.elapsed; this.slashFx('claw', g, CLAW_R, g.move === 'claws' ? 1 : -1, 0.26, { kind: 'slash', x: g.x, y: g.y - 20, a: g.aimA, arc: CLAW_ARC, r: CLAW_R, t: 0.22, max: 0.22, dir: g.move === 'claws' ? 1 : -1, color: '#ff70c0' });
       if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (CLAW_R + p.r) ** 2 && Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), g.aimA)) < CLAW_ARC / 2) this.damagePlayer(g.dmg * 1.4, g, true);
       this.shake = Math.max(this.shake, 4);
       if (g.move === 'claws') { g.move = 'claws2'; g.aimA = Math.atan2(p.y - g.y, p.x - g.x); g.windup = 0.45; }
@@ -305,7 +305,7 @@ export class Assault extends Rift {
       this.shake = Math.max(this.shake, 7);
     } else if (g.move === 'bolts') {
       // Rayos que caen en varias áreas: una sobre el jugador y el resto por la arena.
-      const cols = [[9, '#a040ff'], [4, '#ff80e0'], [2, '#ffffff']];
+      const cols = [[9, '#d01a4a'], [4, '#ff80a0'], [2, '#ffffff']];
       for (let i = 0; i < 7; i++) {
         let x, y;
         if (i === 0) { x = p.x; y = p.y; } else {
@@ -313,11 +313,11 @@ export class Assault extends Rift {
           x = CX + Math.cos(a) * d; y = CY + Math.sin(a) * d;
         }
         const t = 1.0 + i * 0.09;
-        this.hazards.push({ owner: 'enemy', x, y, r: 70, t, max: t, dmg: g.dmg * 1.8, color: '#c050ff', kind: 'blast', bolt: cols, fx: 'vburst', boltFx: 'vbolt' });
+        this.hazards.push({ owner: 'enemy', x, y, r: 70, t, max: t, dmg: g.dmg * 1.8, color: '#ff3a6a', kind: 'blast', bolt: cols, fx: 'vburst', boltFx: 'vbolt' });
       }
     } else if (g.move === 'reap' || g.move === 'reap2') {
       // Dos guadañazos avanzando hacia el jugador.
-      this.slashFx('reap', g, REAP_R, g.move === 'reap' ? 1 : -1, 0.3, { kind: 'slash', x: g.x, y: g.y - 20, a: g.aimA, arc: REAP_ARC, r: REAP_R, t: 0.25, max: 0.25, dir: g.move === 'reap' ? 1 : -1, color: '#9dffb0' });
+      g.swingAt = this.elapsed; this.slashFx('reap', g, REAP_R, g.move === 'reap' ? 1 : -1, 0.3, { kind: 'slash', x: g.x, y: g.y - 20, a: g.aimA, arc: REAP_ARC, r: REAP_R, t: 0.25, max: 0.25, dir: g.move === 'reap' ? 1 : -1, color: '#9dffb0' });
       if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (REAP_R + p.r) ** 2 && Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), g.aimA)) < REAP_ARC / 2) this.damagePlayer(g.dmg * 1.5, g, true);
       this.move(g, Math.cos(g.aimA) * 70, Math.sin(g.aimA) * 70);
       this.shake = Math.max(this.shake, 5);
@@ -438,7 +438,7 @@ export class Assault extends Rift {
       if (g.windup > 0) {
         g.windup -= dt;
         if (g.windup <= 0) {
-          this.slashFx('darkreap', g, DARK_R, 1, 0.32, { kind: 'slash', x: g.x, y: g.y - 20, a: g.aimA, arc: DARK_ARC, r: DARK_R, t: 0.3, max: 0.3, dir: 1, color: '#9dffb0' });
+          g.swingAt = this.elapsed; this.slashFx('darkreap', g, DARK_R, 1, 0.32, { kind: 'slash', x: g.x, y: g.y - 20, a: g.aimA, arc: DARK_ARC, r: DARK_R, t: 0.3, max: 0.3, dir: 1, color: '#9dffb0' });
           if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (DARK_R + p.r) ** 2 && Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), g.aimA)) < DARK_ARC / 2) this.damagePlayer(g.dmg * 2, g, true);
           this.shake = Math.max(this.shake, 6);
         }
@@ -463,24 +463,33 @@ export class Assault extends Rift {
     if (M.cur >= M.cages.length) this.endMech(g);
   }
 
-  // Animaciones propias del jefe (Azrakhar): reposo, vuelo, brazos en alto y embestida de perfil.
+  // Animaciones propias de cada antiguo (pintadas con Codixel): reposo, vuelo, conjuro, golpe y embestida.
   spriteFor(m, now = 0, moving = false) {
     const g = this.boss, A = m === g && SPR.banim && SPR.banim[this.A.spr];
     if (!A) return super.spriteFor(m);
-    const M = g.mech, t = this.elapsed;
-    const pick = (set, fps) => ({ set, scale: BOSS_SCALE, frame: Math.floor(t * fps) % set.frames.length });
+    const M = g.mech, t = this.elapsed, sc = this.A.sprScaleArt || BOSS_SCALE;
+    const pick = (set, fps) => ({ set, scale: sc, frame: Math.floor(t * fps) % set.frames.length });
+    // Embestida de perfil, mirando hacia donde va.
     if (A.charge && (g.charging > 0 || (g.windup > 0 && g.move === 'charge'))) {
       const a = g.charging > 0 ? Math.atan2(g.cvy, g.cvx) : g.aimA;
       return { ...pick(A.charge, g.charging > 0 ? 14 : 4), flip: Math.cos(a) < 0 };
     }
-    const casting = (g.windup > 0 && ['blast', 'nova', 'volley'].includes(g.move)) || g.volley || g.windupMech > 0 || (M && M.phase === 'run' && (M.kind === 'colores' || M.kind === 'pilares'));
-    if (A.cast && casting) {
-      const k = g.windup > 0 ? 1 + (Math.floor(t * 10) % 2) : 1 + (Math.floor(t * 4) % 2);
-      return { set: A.cast, scale: BOSS_SCALE, frame: g.windup > 0 && g.windup > 0.25 && g.move !== 'blast' ? 0 : k, hover: 0 };
+    // Golpe cuerpo a cuerpo (garras de Nyxara, guadaña de Morthis): preparar y soltar.
+    const melee = A.claw || A.reap;
+    const swinging = g.swingAt !== undefined && t - g.swingAt < 0.35;
+    if (melee && ((g.windup > 0 && MELEE[g.move]) || swinging)) {
+      const n = melee.frames.length;
+      const frame = swinging && !(g.windup > 0 && MELEE[g.move]) ? Math.min(n - 1, 1 + Math.floor(((t - g.swingAt) / 0.35) * (n - 1))) : 0;
+      return { set: melee, scale: sc, frame, flip: Math.cos(g.aimA) < 0 };
     }
-    const flying = M && M.phase === 'move' || (M && M.kind === 'giro' && M.phase === 'run');
-    if (A.fly && (flying || moving)) return { ...pick(A.fly, flying ? 12 : 9), hover: 10 + Math.sin(t * 9) * 4 };
-    return pick(A.idle, 5);
+    const casting = (g.windup > 0 && CAST[g.move]) || g.volley || g.windupMech > 0 || (M && M.phase === 'run' && CAST_MECH[M.kind]);
+    if (A.cast && casting) {
+      const k = 1 + (Math.floor(t * (g.windup > 0 ? 10 : 4)) % (A.cast.frames.length - 1));
+      return { set: A.cast, scale: sc, frame: g.windup > 0.25 && g.move !== 'blast' ? 0 : k };
+    }
+    const flying = (M && M.phase === 'move') || (M && M.kind === 'giro' && M.phase === 'run');
+    if (A.fly && (flying || moving)) return { ...pick(A.fly, flying ? 12 : 9), hover: this.A.floats ? 6 + Math.sin(t * 3) * 3 : 10 + Math.sin(t * 9) * 4 };
+    return { ...pick(A.idle, 5), hover: this.A.floats ? 4 + Math.sin(t * 2.5) * 3 : 0 };
   }
 
   // ---------- Efectos (sprites de Codixel; si no cargan, formas simples) ----------
@@ -1245,6 +1254,9 @@ export class Assault extends Rift {
 // Tamaños de las telegrafías (deben coincidir con los ataques).
 const NOVA_R = 270;
 const BOSS_SCALE = 3; // escala de los jefes con animaciones de Codixel
+const MELEE = { claws: true, claws2: true, reap: true, reap2: true, darkcone: true };
+const CAST = { blast: true, nova: true, volley: true, bolts: true, pools: true, wall: true, fear: true, blink: false };
+const CAST_MECH = { colores: true, pilares: true, patron: true, guia: true, simon: true, jaulas: true, faros: true, luz: true };
 const VOLLEY_LEN = 470, VOLLEY_W = 78;
 const CHARGE_LEN = 420;
 const SPIN_LAP = 8; // segundos por vuelta del cono
