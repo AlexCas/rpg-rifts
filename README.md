@@ -47,7 +47,7 @@ En el campamento: toca un objeto para ver detalles y compararlo; doble clic para
 
 ## Asalto a los antiguos
 
-Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo: jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con al menos un **primigenio**: los primigenios solo caen aquí, ya no en las grietas.
+Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo (la descripción no explica las mecánicas: se descubren peleando): jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con al menos un **primigenio**: los primigenios solo caen aquí, ya no en las grietas.
 
 El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, más 3. Tienen 10 barras de vida, cada una igual a la vida de un Heraldo de ese nivel, y una mecánica al bajar a ciertas barras. El código está en `src/assault.js`.
 

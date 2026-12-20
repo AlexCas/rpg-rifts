@@ -688,7 +688,6 @@ function renderAssault() {
         <b>${A.name}, ${A.title}</b>
         <div class="anc-drop"><img class="icon-img small" src="${itemIcon(slot, RARITY.primigenio.color, profile.cls)}" alt=""> Suelta: <b style="color:${RARITY.primigenio.color}">${SLOTS[slot]}</b> de todas las rarezas, con al menos un primigenio</div>
         <div class="muted">${A.desc}</div>
-        <div class="anc-mech">${A.mechanics.map(([k, v]) => `<div><b>${k}</b> ${v}</div>`).join('')}</div>
         <div class="muted">${A.bars} barras de vida${kills[id] ? ` · Derrotado ${kills[id]} ${kills[id] > 1 ? 'veces' : 'vez'}` : ''}</div>
         <button class="primary" data-ancient="${id}">Desafiar</button>
       </div></div>`;

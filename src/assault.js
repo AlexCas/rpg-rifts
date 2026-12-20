@@ -27,31 +27,20 @@ export const ANCIENTS = {
     name: 'Azrakhar', title: 'el Ala Carmesí', slot: 'casco', spr: 'demonio', r: 46, speed: 85, color: '#a01818',
     bars: 10, thresholds: [['pilares', 7], ['giro', 5], ['colores', 3]],
     moves: ['blast', 'nova', 'volley', 'charge'], anchoredMoves: ['blast', 'nova', 'volley'],
-    desc: 'Demonio alado de sangre antigua. Llama a sus magos, gira con fuego a su alrededor y solo cede ante el color de su resplandor.',
+    desc: 'Demonio alado de sangre antigua, señor de un culto olvidado. Sus cuernos coronaron a reyes muertos hace siglos.',
     primalNames: ['Cuernos de Azrakhar', 'Yelmo del Ala Carmesí', 'Corona del Antiguo Alado'],
-    mechanics: [
-      ['Barra 7', 'Pilares: acaba con los magos y destruye los pilares que lo curan.'],
-      ['Barra 5', 'Giro: quédate en el cono verde mientras rota.'],
-      ['Barra 3', 'Resplandor: toca el área de su color para poder herirlo.'],
-    ],
   },
   sucubo: {
     name: 'Nyxara', title: 'la Súcubo del Velo', slot: 'arma', spr: 'sucubo', r: 40, speed: 105, color: '#a05070',
     bars: 12, thresholds: [['patron', 10], ['guia', 7], ['simon', 5], ['frenesi', 2]],
     moves: ['charge', 'claws', 'blink', 'bolts'],
-    desc: 'Súcubo de alas violetas que se desvanece y reaparece a tu espalda. Pone a prueba tu memoria y castiga cada error con la muerte.',
+    desc: 'Súcubo de alas violetas que habita entre los pliegues del Velo. Nadie que haya oído su voz recuerda cómo volvió.',
     primalNames: {
       arcanista: ['Báculo de Nyxara', 'Cetro del Deseo Velado'],
       centinela: ['Mandoble de la Súcubo', 'Hoja del Ala Violeta'],
       gunner: ['Rifle del Beso Abisal', 'Trueno de Nyxara'],
       monje: ['Puños de Nyxara', 'Nudilleras del Ala Violeta'],
     },
-    mechanics: [
-      ['Barra 10', 'Patrón: memoriza sus estallidos y atrapa los orbes del mago en ese orden.'],
-      ['Barra 7', 'Orbes: guía el orbe que te persigue hasta el pilar de su color, sin dejar que te toque.'],
-      ['Barra 5', 'Conos: recuerda los conos que se iluminan y párate en ellos en el mismo orden.'],
-      ['Barra 2', 'Frenesí: haz que sus embestidas rompan los tres pilares.'],
-    ],
   },
 };
 // Orden de las ranuras en el menú del portal.
