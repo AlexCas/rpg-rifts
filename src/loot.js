@@ -85,7 +85,8 @@ export const isMythic = (r) => r === 'mitico' || r === 'primigenio';
 export function rollRarity(bonus = 0) {
   const r = Math.random();
   const leg = 0.07 + bonus;
-  if (r < leg) return Math.random() < 0.12 ? 'primigenio' : 'mitico';
+  // Los primigenios ya no caen en las grietas: solo en el Asalto a los antiguos (ver assaultLoot).
+  if (r < leg) return 'mitico';
   if (r < leg + 0.3) return 'raro';
   return 'magico';
 }
@@ -129,6 +130,18 @@ export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
 
 export function rollItem(ilvl, rarityBonus = 0, cls = 'arcanista') {
   return makeItem(pick(Object.keys(SLOTS)), ilvl, rollRarity(rarityBonus), cls);
+}
+
+// Botín del Asalto a los antiguos: solo objetos de la ranura del antiguo, de todas las rarezas,
+// con al menos un primigenio garantizado (y una pequeña probabilidad de un segundo).
+export function assaultLoot(slot, ilvl, cls = 'arcanista', primalNames = null) {
+  const rarities = ['primigenio', 'comun', 'magico', 'raro', 'mitico', rollRarity(0.15), rollRarity(0.15)];
+  if (Math.random() < 0.08) rarities.push('primigenio');
+  return rarities.map((r) => {
+    const it = makeItem(slot, ilvl, r, cls);
+    if (r === 'primigenio' && primalNames) it.name = pick(primalNames);
+    return it;
+  });
 }
 
 // ---------- Herrero, encantador y oro ----------

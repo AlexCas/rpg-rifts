@@ -26,7 +26,7 @@ export class Rift {
     this.onLoot = onLoot;
     this.onMessage = onMessage;
 
-    this.map = generateMap();
+    this.map = this.makeMap();
     this.time = RIFT_TIME;
     this.elapsed = 0;
     this.progress = 0;
@@ -53,7 +53,7 @@ export class Rift {
     this.minimapBase = null;
 
     // Jugador
-    const start = this.randomFloor();
+    const start = this.startPos();
     this.player = {
       x: start.x, y: start.y, r: 14, hp: stats.maxHp, maxHp: stats.maxHp,
       cd: Object.fromEntries(CLASSES[cls].skills.map((k) => [k.id, 0])),
@@ -67,6 +67,25 @@ export class Rift {
     this.populate(start);
     this.computeFlow();
   }
+
+  // Puntos de extensión (el Asalto a los antiguos los sustituye).
+  makeMap() { return generateMap(); }
+  startPos() { return this.randomFloor(); }
+  // Reloj de la grieta: cuenta atrás y, al terminar, salida tras unos segundos.
+  updateClock(dt) {
+    if (this.state !== 'complete') {
+      this.time -= dt;
+      this.elapsed += dt;
+      if (this.time <= 0 && !this.failed) this.closeRift();
+    } else if (this.endTimer > 0) {
+      this.endTimer -= dt;
+      if (this.endTimer <= 0) this.finish(true);
+    }
+  }
+  // Si el jugador puede dañar a la criatura (el apuntado automático ignora las que no).
+  targetable(m) { return !m.invuln; }
+  renderUnder() {}
+  renderOver() {}
 
   // Rango de un talento del personaje.
   tal(id) { return (this.st.talents && this.st.talents[id]) || 0; }
@@ -274,14 +293,7 @@ export class Rift {
 
   // ---------- Bucle ----------
   update(dt) {
-    if (this.state !== 'complete') {
-      this.time -= dt;
-      this.elapsed += dt;
-      if (this.time <= 0 && !this.failed) this.closeRift();
-    } else if (this.endTimer > 0) {
-      this.endTimer -= dt;
-      if (this.endTimer <= 0) this.finish(true);
-    }
+    this.updateClock(dt);
     this.flowT -= dt;
     if (this.flowT <= 0) { this.computeFlow(); this.flowT = 0.35; }
     this.updatePlayer(dt);
@@ -296,7 +308,9 @@ export class Rift {
     this.shake = Math.max(0, this.shake - dt * 30);
     // Cámara que sigue al jugador con suavidad y se adelanta un poco hacia donde mira.
     const p = this.player, look = this.input.auto ? 30 : 50;
-    const tx = p.x + Math.cos(p.facing) * look, ty = p.y + Math.sin(p.facing) * look * 0.6;
+    let tx = p.x + Math.cos(p.facing) * look, ty = p.y + Math.sin(p.facing) * look * 0.6;
+    // En la arena del Asalto la cámara se inclina hacia el centro para ver al jefe y sus mecánicas.
+    if (this.arena) { tx += (this.arena.x - tx) * 0.35; ty += (this.arena.y - ty) * 0.35; }
     const k = 1 - Math.exp(-dt * 7);
     this.camX += (tx - this.camX) * k; this.camY += (ty - this.camY) * k;
     this.reveal();
@@ -777,7 +791,7 @@ export class Rift {
     let best = null, bd = range * range;
     for (const m of this.monsters) {
       const d = dist2(m.x, m.y, p.x, p.y);
-      if (d < bd && this.lineOfSight(p.x, p.y, m.x, m.y)) { bd = d; best = m; }
+      if (d < bd && this.targetable(m) && this.lineOfSight(p.x, p.y, m.x, m.y)) { bd = d; best = m; }
     }
     return best;
   }
@@ -866,6 +880,7 @@ export class Rift {
   damageMonster(m, { amount, crit, kind }, opts = {}) {
     if (m.hp <= 0) return;
     if (m.shieldT > 0) { this.text(m.x, m.y - m.r, 'Inmune', '#f0f0a0', 12); return; }
+    if (m.invuln) { if (Math.random() < 0.3) this.text(m.x, m.y - m.r, 'Invulnerable', '#c0b0ff', 12); return; }
     m.hp -= amount;
     // Robo de vida cuerpo a cuerpo.
     if (kind === 'melee' && this.st.leech > 0 && !this.player.dead) {
@@ -978,6 +993,7 @@ export class Rift {
     this.onEnd({
       completed, failed: this.failed, died: !!this.died, level: this.L, elapsed: this.elapsed, timeLeft: Math.max(0, this.time),
       kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold,
+      assault: this.assaultId || null,
     });
   }
 
@@ -1068,6 +1084,8 @@ export class Rift {
           if (m.hp <= 0) continue;
         }
       }
+      // Pilares y magos del Asalto: no se mueven ni atacan por su cuenta.
+      if (m.fixed) { m.kx = m.ky = 0; continue; }
       if (m.kx || m.ky) {
         this.move(m, m.kx * dt, m.ky * dt);
         const f = Math.exp(-dt * 12);
@@ -1154,6 +1172,7 @@ export class Rift {
       const a = active[i];
       for (let j = i + 1; j < active.length; j++) {
         const b = active[j];
+        if (a.fixed || b.fixed) continue;
         const dx = b.x - a.x, dy = b.y - a.y;
         const rr = a.r + b.r;
         const d2 = dx * dx + dy * dy;
@@ -1531,6 +1550,7 @@ export class Rift {
     ctx.restore();
   }
   spriteFor(m) {
+    if (m.sprScale) return { set: SPR[m.spr], scale: m.sprScale };
     const base = m.spr;
     let set = SPR[base];
     if (!m.guardian && m.type !== 'swarm') {
@@ -1546,21 +1566,10 @@ export class Rift {
     ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
   }
 
-  render(ctx, W, H, minimap, zoom = 1) {
-    const p = this.player;
-    ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
-    const camX = Math.round(this.camX - W / 2 + sx), camY = Math.round(this.camY - H / 2 + sy);
-    this.cam = { x: camX, y: camY };
-    ctx.fillStyle = '#07060a';
-    ctx.fillRect(0, 0, W, H);
-    ctx.save();
-    ctx.translate(-camX, -camY);
-    const now = performance.now() / 1000;
+  // Baldosas visibles; devuelve las posiciones de las antorchas.
+  renderFloor(ctx, camX, camY, W, H, now) {
     const T = SPR.tiles;
-
-    // Baldosas: suelo de losas, cara de ladrillo en muros con suelo debajo, roca oscura en el resto.
+    // Suelo de losas, cara de ladrillo en muros con suelo debajo, roca oscura en el resto.
     const tx0 = Math.max(0, Math.floor(camX / TILE)), ty0 = Math.max(0, Math.floor(camY / TILE));
     const tx1 = Math.min(MAP_W - 1, Math.floor((camX + W) / TILE)), ty1 = Math.min(MAP_H - 1, Math.floor((camY + H) / TILE));
     const g = this.map.grid, sh = this.map.shade;
@@ -1585,7 +1594,25 @@ export class Rift {
         }
       }
     }
-    for (const [x, y] of torches) this.drawSprite(ctx, SPR.torch, 0, x, y + 6, 3, false);
+    return torches;
+  }
+
+  render(ctx, W, H, minimap, zoom = 1) {
+    const p = this.player;
+    ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    const sx = (Math.random() - 0.5) * this.shake, sy = (Math.random() - 0.5) * this.shake;
+    const camX = Math.round(this.camX - W / 2 + sx), camY = Math.round(this.camY - H / 2 + sy);
+    this.cam = { x: camX, y: camY };
+    ctx.fillStyle = '#07060a';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(-camX, -camY);
+    const now = performance.now() / 1000;
+
+    const torches = this.renderFloor(ctx, camX, camY, W, H, now);
+    this.renderUnder(ctx, now);
+    if (!this.arena) for (const [x, y] of torches) this.drawSprite(ctx, SPR.torch, 0, x, y + 6, 3, false);
 
     // Peligros en el suelo
     for (const h of this.hazards) {
@@ -1947,9 +1974,11 @@ export class Rift {
       ctx.restore();
     }
 
+    this.renderOver(ctx, now);
+
     // Luz: antorchas, jugador, proyectiles
     ctx.globalCompositeOperation = 'lighter';
-    const G = SPR.glow;
+    const G = (this.arena && SPR.glowCold) || SPR.glow;
     for (const [x, y] of torches) {
       ctx.globalAlpha = 0.75 + Math.sin(now * 13 + x) * 0.12;
       ctx.drawImage(G, x - G.width / 2, y - G.height / 2);

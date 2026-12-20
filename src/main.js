@@ -1,6 +1,7 @@
 // Punto de entrada: entrada, bucle principal, HUD y el campamento (hub).
 import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE } from './config.js';
 import { Rift, fmt } from './rift.js';
+import { Assault, ANCIENTS, ANCIENT_SLOTS, BARS } from './assault.js';
 import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
   effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
@@ -130,7 +131,7 @@ zone.addEventListener('touchcancel', endT);
 $('tpause').addEventListener('click', () => { if (rift && !rift.ended) togglePause(); });
 
 // ---------- Grieta ----------
-function startRift(level) {
+function startRift(level, ancient = null) {
   const stats = computeStats(profile);
   closePanel();
   $('camp-ui').classList.add('hidden');
@@ -143,19 +144,25 @@ function startRift(level) {
   $('touch').classList.toggle('hidden', !touchMode);
   stickEnd();
   if (touchMode) buildTouch();
-  rift = new Rift({
+  const opts = {
     level, stats, input, cls: profile.cls,
     // ?bestiario=osario|colmena|abismo fuerza un bestiario (para probar); si no, cada grieta elige uno al azar.
     bestiary: params.get('bestiario'),
+    ancient,
     onEnd: endRift,
     onLoot: (it) => lootLine(it),
     onMessage: (t, c) => message(t, c),
-  });
+  };
+  rift = ancient ? new Assault(opts) : new Rift(opts);
   paused = false;
-  message(`Grieta · Profundidad ${level} · ${rift.bestiary.name}`, '#c9a0ff');
+  $('btn-abandon').textContent = ancient ? 'Abandonar asalto' : 'Abandonar grieta';
+  $('hud-progress').classList.toggle('segmented', !!ancient);
+  if (ancient) message(`Asalto a los antiguos · Nivel ${level}`, '#a8b8ff');
+  else message(`Grieta · Profundidad ${level} · ${rift.bestiary.name}`, '#c9a0ff');
 }
 
 function endRift(r) {
+  if (r.assault) { endAssault(r); return; }
   profile.runs++;
   const gained = addXp(profile, r.xp);
   profile.gold = (profile.gold || 0) + (r.gold || 0);
@@ -201,6 +208,50 @@ function endRift(r) {
     $('touch').classList.add('hidden');
     showHub();
   };
+}
+
+// Final del Asalto a los antiguos: no desbloquea profundidades; solo experiencia, oro y botín.
+function endAssault(r) {
+  const gained = addXp(profile, r.xp);
+  profile.gold = (profile.gold || 0) + (r.gold || 0);
+  let lost = 0;
+  for (const it of r.loot) {
+    if (profile.inventory.length < INV_MAX) profile.inventory.push(it); else lost++;
+  }
+  const won = r.completed && !r.failed;
+  if (won) profile.ancients = { ...(profile.ancients || {}), [r.assault]: (profile.ancients?.[r.assault] || 0) + 1 };
+  saveProfile();
+  const A = ANCIENTS[r.assault];
+  const title = !r.completed ? 'Asalto abandonado' : r.died ? 'Has caído' : `¡${A.name} ha caído!`;
+  const primals = r.loot.filter((i) => i.rarity === 'primigenio').length;
+  $('results-body').innerHTML = `
+    <h2>${title}</h2>
+    <div class="results-row"><span>Antiguo</span><b>${A.name}, ${A.title}</b></div>
+    <div class="results-row"><span>Nivel</span><b>${r.level}</b></div>
+    <div class="results-row"><span>Tiempo</span><b>${clock(r.elapsed)}</b></div>
+    <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
+    <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
+    <div class="results-row"><span>Objetos</span><b>${r.loot.length}${primals ? ` <span style="color:${RARITY.primigenio.color}">(${primals} primigenio${primals > 1 ? 's' : ''})</span>` : ''}</b></div>
+    ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
+    ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
+    <div class="results-actions">
+      <button id="btn-next" class="primary">Repetir asalto</button>
+      <button id="btn-town">Volver al campamento</button>
+    </div>`;
+  $('results').classList.remove('hidden');
+  $('btn-next').onclick = () => { rift = null; startRift(assaultLevel(), r.assault); };
+  $('btn-town').onclick = () => {
+    rift = null;
+    $('results').classList.add('hidden');
+    $('hud').classList.add('hidden');
+    $('touch').classList.add('hidden');
+    showHub();
+  };
+}
+// Nivel de los antiguos: la mayor profundidad que el personaje ha sellado.
+function assaultLevel() {
+  const sealed = Object.keys(profile.best || {}).map(Number).filter((n) => n > 0);
+  return Math.max(1, ...sealed);
 }
 
 function togglePause() {
@@ -251,19 +302,37 @@ const clock = (s) => {
 
 function updateHud() {
   const r = rift, p = r.player;
-  $('hud-level').textContent = `Grieta · Profundidad ${r.L}`;
   const t = $('hud-timer');
+  const bb = $('boss-bar');
+  if (r.assaultId) {
+    // Asalto: sin reloj; la barra de progreso muestra la vida total del antiguo en 10 barras.
+    const g = r.boss;
+    $('hud-level').textContent = `Asalto a los antiguos · Nivel ${r.L}`;
+    t.textContent = clock(r.elapsed);
+    t.classList.remove('low');
+    const left = r.barsLeft();
+    $('hud-progress-fill').style.width = (g ? Math.max(0, g.hp) / g.maxHp * 100 : 0) + '%';
+    const mech = g && g.mech ? { pilares: 'Pilares', giro: 'Giro', colores: 'Resplandor' }[g.mech.kind] : '';
+    $('hud-progress-text').textContent = r.state === 'complete' ? (r.died ? 'Derrota' : 'Victoria') : `Barra ${left} de ${BARS}${mech ? ` · ${mech}` : ''}`;
+    if (r.guardian && g) {
+      bb.classList.remove('hidden');
+      const cur = Math.max(0, g.hp - (left - 1) * g.bar);
+      $('boss-fill').style.width = (left ? cur / g.bar : 0) * 100 + '%';
+      $('boss-name').textContent = `${g.name} · ×${left}`;
+    } else bb.classList.add('hidden');
+  } else {
+  $('hud-level').textContent = `Grieta · Profundidad ${r.L}`;
   t.textContent = r.failed ? 'CERRADA' : clock(r.time);
   t.classList.toggle('low', r.time < 60);
   const pct = Math.min(100, (r.progress / PROGRESS_GOAL) * 100);
   $('hud-progress-fill').style.width = pct + '%';
   $('hud-progress-text').textContent = r.state === 'running' ? `${pct.toFixed(1)}%` : r.state === 'guardian' ? `Derrota a ${r.guardian ? r.guardian.name.split(',')[0] : 'el jefe'}` : 'Sellada';
-  const bb = $('boss-bar');
   if (r.guardian) {
     bb.classList.remove('hidden');
     $('boss-fill').style.width = (Math.max(0, r.guardian.hp) / r.guardian.maxHp) * 100 + '%';
     $('boss-name').textContent = r.guardian.name;
   } else bb.classList.add('hidden');
+  }
   $('life-fill').style.height = (p.hp / p.maxHp) * 100 + '%';
   $('life-text').textContent = p.dead ? '0' : fmt(p.hp);
   const st = r.st;
@@ -277,6 +346,7 @@ function updateHud() {
   }
   const buffs = [];
   for (const k of Object.keys(PYLONS)) if (p.buffs[k] > 0) buffs.push(`<div class="buff" style="border-color:${PYLONS[k].color}">Altar de ${PYLONS[k].name} ${Math.ceil(p.buffs[k])}s</div>`);
+  if (p.colorBuff) buffs.push(`<div class="buff" style="border-color:${p.colorBuff === 'azul' ? '#4a9aff' : '#ff3a3a'}">Marca ${p.colorBuff === 'azul' ? 'azul' : 'roja'}</div>`);
   if (p.buffs.fury > 0) buffs.push(`<div class="buff" style="border-color:#ff5050">${r.C.skills[4].name} ${Math.ceil(p.buffs.fury)}s</div>`);
   $('buffs').innerHTML = buffs.join('');
   const pendingXp = profile.xp + r.xp;
@@ -294,7 +364,7 @@ function showHub() {
 
 const PANEL_TITLES = {
   equipo: 'Inventario y equipo', stats: 'Personaje', clase: 'Clase',
-  herrero: 'Herrero', encantador: 'Encantadora', grieta: 'Grieta del Velo',
+  herrero: 'Herrero', encantador: 'Encantadora', grieta: 'Grieta del Velo', asalto: 'Asalto a los antiguos',
 };
 function openPanel(mode) {
   panel = mode;
@@ -328,7 +398,7 @@ function updateCampUI() {
   if (hint !== lastHint) { $('camp-hint').innerHTML = hint; lastHint = hint; }
   const act = $('camp-act');
   act.classList.toggle('hidden', !(touchMode && n));
-  if (n) act.textContent = n.id === 'grieta' ? 'Entrar' : `Hablar: ${n.name}`;
+  if (n) act.textContent = n.id === 'grieta' || n.id === 'asalto' ? 'Entrar' : `Hablar: ${n.name}`;
 }
 
 const freeTalents = () => talentPoints(profile) - spentPoints(profile);
@@ -486,6 +556,7 @@ function renderHub() {
   $('gr-down').onclick = () => { selectedLevel = Math.max(1, L - 1); renderHub(); };
   $('gr-up').onclick = () => { selectedLevel = Math.min(profile.maxLevel, L + 1); renderHub(); };
   $('btn-start').onclick = () => startRift(selectedLevel);
+  if (panel === 'asalto') renderAssault();
 
   // Derecha: equipo e inventario
   const eqCells = Object.entries(SLOTS).map(([slot, label]) => {
@@ -590,13 +661,43 @@ function renderHub() {
     };
   }
   // Mostrar sólo la sección del panel abierto.
-  const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center' }[panel] || 'hub-right';
+  const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center', asalto: 'hub-center' }[panel] || 'hub-right';
   for (const id of ['hub-left', 'hub-class', 'hub-center', 'hub-right']) $(id).classList.toggle('hidden', id !== show);
   document.querySelector('#hub .modal').dataset.panel = panel || '';
   $('panel-title').textContent = panel === 'clase' && firstRun ? 'Elige tu clase' : PANEL_TITLES[panel] || '';
   updateCampUI();
 }
 let lastEnch = null;
+
+// Portal del Asalto a los antiguos: elegir antiguo. Cada uno suelta una ranura; los que faltan, "Próximamente".
+function renderAssault() {
+  const L = assaultLevel();
+  const kills = profile.ancients || {};
+  const cards = ANCIENT_SLOTS.map((slot) => {
+    const id = Object.keys(ANCIENTS).find((k) => ANCIENTS[k].slot === slot);
+    if (!id) {
+      return `<div class="ancient-card soon">
+        <div class="anc-pic"><img class="icon-img" src="${itemIcon(slot, RARITY.primigenio.color, profile.cls)}" alt=""></div>
+        <div><b>???</b><div class="muted">Suelta: ${SLOTS[slot]} · Próximamente</div></div></div>`;
+    }
+    const A = ANCIENTS[id];
+    return `<div class="ancient-card">
+      <div class="anc-pic"><img src="${spriteURL(A.spr)}" alt=""></div>
+      <div>
+        <b>${A.name}, ${A.title}</b>
+        <div class="anc-drop"><img class="icon-img small" src="${itemIcon(slot, RARITY.primigenio.color, profile.cls)}" alt=""> Suelta: <b style="color:${RARITY.primigenio.color}">${SLOTS[slot]}</b> de todas las rarezas, con al menos un primigenio</div>
+        <div class="muted">${A.desc}</div>
+        <div class="anc-mech">${A.mechanics.map(([k, v]) => `<div><b>${k}</b> ${v}</div>`).join('')}</div>
+        <div class="muted">${BARS} barras de vida${kills[id] ? ` · Derrotado ${kills[id]} ${kills[id] > 1 ? 'veces' : 'vez'}` : ''}</div>
+        <button class="primary" data-ancient="${id}">Desafiar</button>
+      </div></div>`;
+  }).join('');
+  $('hub-center').innerHTML = `
+    <div class="gr-info center">Tras el portal esperan los antiguos, más grandes y más crueles que los Heraldos. Solo ellos guardan los objetos <b style="color:${RARITY.primigenio.color}">primigenios</b>.</div>
+    <div class="gr-info center" style="margin:6px 0 10px">Nivel de los antiguos: <b>${L}</b> <span class="muted">(tu mayor profundidad sellada)</span> · Sin límite de tiempo</div>
+    <div class="ancient-list">${cards}</div>`;
+  for (const b of document.querySelectorAll('[data-ancient]')) b.onclick = () => startRift(L, b.dataset.ancient);
+}
 
 function flashGold(n) {
   const el = document.createElement('div');
@@ -745,6 +846,7 @@ function drawTitleBackdrop(t) {
 // Acceso de depuración desde la consola.
 window.__game = {
   get rift() { return rift; }, get profile() { return profile; }, get camp() { return camp; }, startRift, renderHub, openPanel, closePanel,
+  startAssault: (id = 'demonio', level = assaultLevel()) => startRift(level, id),
 };
 
 initSprites();

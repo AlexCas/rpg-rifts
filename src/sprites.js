@@ -163,6 +163,30 @@ export const ART = {
       ['........................', '.......hk......kh.......', '.......hhk....khh.......', '........hkkkkkkh........', '......kkAAAAAAAAkk......', '.....kAAAAAAAAAAAAk.....', '....kAAeeAAAAAAeeAAk....', '....kAAAeAAAAAAeAAAk....', '....kaAAAAAAAAAAAAak....', '....kakwkwkwkwkwkwak....', '....kakddddddddddkak....', '....kakwkwkwkwkwkwak....', '.f...kaAAAAAAAAAAak...f.', 'fFf..kaAAsssssAAAak..fFf', 'FFFffkaAssssssssAakffFFF', 'fFFkkkaAssssssssAakkkFFf', '.fk..kaAAssssssAAak..kf.', '..bbbkkaaaaaaaaaakkbbb..', '.bbBBbbkkkkkkkkkkbbBBbb.', 'BbbBBbbBBbbbBBbbBBbbbBBb', '.bbbbbbbbbbbbbbbbbbbbbb.'],
     ],
   },
+  // ----- Asalto a los antiguos -----
+  // Azrakhar, el Ala Carmesí: demonio alado de piel rojo oscuro, cuernos de hueso y ojos de brasa.
+  demonio: {
+    pal: { k: K, r: '#5a0e12', R: '#8a1a1e', h: '#c0452e', w: '#2e0a14', W: '#5e1424', b: '#e0d0b0', B: '#a8987a', e: '#ffb020', E: '#fff4a0', d: '#2a0608', c: '#e8e0d0' },
+    frames: [
+      ['k...........b........b...........k', 'kk...........b......b...........kk', 'kWk..........bb....bb..........kWk', 'kWWk.........bBB..BBb.........kWWk', 'kWwWk.......kkbBkkBbkk.......kWwWk', 'kWwwWk......krrRRRRrrk......kWwwWk', 'kWwwwWk.....krRRRRRRrk.....kWwwwWk', 'kWwwwwWk....krEeRReErk....kWwwwwWk', 'kWwwwwwWk...krRRRRRRrk...kWwwwwwWk', 'kWwwwwwwWk...krdccdrk...kWwwwwwwWk', 'kWwwwwwwwWkkkkrrddrrkkkkWwwwwwwwWk', 'kWwwkwwwwkRRhRRrRRrRRhRRkwwwwkwwWk', 'kWwk.kwwwkRhRRRrRRrRRRhRkwwwk.kwWk', 'kWk...kwwkRhRRRrrrrRRRhRkwwk...kWk', 'kk.....kkkRhRRrrrrrrRRhRkkk.....kk', 'k.......kcRRRRrrddrrRRRRck.......k', '.......kcckRRrrddddrrRRkcck.......', '........kk.kRrrddddrrRk.kk........', '..........kRrrkk..kkrrRk..........', '..........kRrrk....krrRk..........', '.........kRrrrk....krrrRk.........', '.........kcckck....kckcck.........'],
+      ['..........b............b..........', '...........b..........b...........', '...........bb........bb...........', '............bBB....BBb............', '............kkbBkkBbkk............', '............krrRRRRrrk............', '..kkkk......krRRRRRRrk......kkkk..', '.kWWWWkk....krEeRReErk....kkWWWWk.', 'kWwwwwWWkk..krRRRRRRrk..kkWWwwwwWk', 'kWwwwwwwwWk..krdccdrk..kWwwwwwwwWk', 'kWwwwwwwwwWkkkrrddrrkkkWwwwwwwwwWk', 'kWwwwwwwwwwkRhRRrrRRhRkwwwwwwwwwWk', 'kWwwwwwwwwkRhRRRrrRRRhRkwwwwwwwwWk', 'kWwkwwkwwkRRhRRRrrRRRhRRkwwkwwkwWk', 'kWk.kk.kkkRhRRrrrrrrRRhRkkk.kk.kWk', 'kk......kcRRRRrrddrrRRRRck......kk', '.......kcckRRrrddddrrRRkcck.......', '........kk.kRrrddddrrRk.kk........', '..........kRrrkk..kkrrRk..........', '..........kRrrk....krrRk..........', '.........kRrrrk....krrrRk.........', '.........kcckck....kckcck.........'],
+    ],
+  },
+  // Mago del culto: encapuchado que canaliza un rayo frío hacia su pilar.
+  mago: {
+    pal: { k: K, P: '#3a2a6a', p: '#24184a', e: '#7fe8ff', b: '#7fe8ff', B: '#d8fcff', g: '#8a70d0' },
+    frames: [
+      ['....kkkk....', '...kPPPPk...', '..kPppppPk..', '..kPkkkkPk..', '..kpkeekpk..', '..kPkkkkPk..', '.kkPPppPPkk.', 'kbkPpPPpPkbk', 'kBkpPPPPpkBk', '.kkpPPPPpkk.', '..kpPPgPpk..', '..kpPPgPpk..', '.kppPPgPPpk.', '.kpPPPgPPpk.', 'kppPPPPPPppk', 'kkkkkkkkkkkk'],
+      ['....kkkk....', '...kPPPPk...', '..kPppppPk..', '..kPkkkkPk..', '..kpkeekpk..', '..kPkkkkPk..', '.kkPPppPPkk.', 'BkkPpPPpPkkB', 'bBkpPPPPpkBb', '.kkpPPPPpkk.', '..kpPPgPpk..', '..kpPPgPpk..', '.kppPPgPPpk.', '.kpPPPgPPpk.', 'kppPPPPPPppk', 'kkkkkkkkkkkk'],
+    ],
+  },
+  // Pilar de sangre antigua: obelisco con un cristal que cura al jefe mientras su mago vive.
+  pilar: {
+    pal: { k: K, C: '#9fdcff', c: '#4a7ad0', S: '#4a4a6a', s: '#2e2e48', d: '#1a1a2c', r: '#8a6ad8' },
+    frames: [
+      ['.....kk.....', '....kCCk....', '...kCcCck...', '...kCcCck...', '....kCck....', '.....kk.....', '..kkkkkkkk..', '..kSSSSSsk..', '...kSrsSk...', '...kSssSk...', '...kSrsSk...', '...kSssdk...', '...kSrsdk...', '...kSssdk...', '...kSrsdk...', '...kSssdk...', '...kSrsdk...', '...kSssdk...', '..kSSsssdk..', '.kSSsssssdk.', 'kSSSsssssddk', 'kkkkkkkkkkkk'],
+    ],
+  },
   // ----- Campamento -----
   herrero: {
     pal: { k: K, s: '#b07a5a', S: '#d09a78', b: '#8a5a2a', B: '#c08040', a: '#4a3020', A: '#6a4a30', h: '#7a7a8a', H: '#b0b0c0', w: '#5a3a20', e: '#1a1010', p: '#3a2a2a' },
@@ -310,7 +334,7 @@ export const sprName = (cls) => (cls === 'arcanista' || !cls ? 'player' : cls);
 const iconCache = {};
 
 // Sprites base y variantes de color (élites y altares). El generador de arte (tools/build-art.mjs) usa la misma lista.
-export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
+export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
 export const VARIANTS = {
   grunt_marcado: ['grunt', { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' }],
   archer_marcado: ['archer', { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' }],
@@ -343,6 +367,8 @@ export function initSprites() {
   SPR.tiles = makeTiles();
   SPR.camp = makeCampTiles();
   SPR.glow = makeGlow(110, '255,150,60');
+  SPR.arena = makeArenaTiles();
+  SPR.glowCold = makeGlow(110, '110,140,255');
 }
 
 // Arte generado con Codixel (tools/build-art.mjs): contorno selectivo, animaciones con huesos y efectos.
@@ -471,6 +497,57 @@ function makeGlow(r, rgb) {
   g.addColorStop(0, `rgba(${rgb},0.55)`); g.addColorStop(0.4, `rgba(${rgb},0.18)`); g.addColorStop(1, `rgba(${rgb},0)`);
   x.fillStyle = g; x.fillRect(0, 0, r * 2, r * 2);
   return c;
+}
+
+// Arena del Asalto a los antiguos: losas frías de piedra azulada con vetas violetas.
+function makeArenaTiles() {
+  const floor = [], face = [], top = [];
+  for (let v = 0; v < 6; v++) {
+    const r = rng(3000 + v * 53);
+    floor.push(variant({ width: 20, height: 20 }, (x) => {
+      x.fillStyle = '#0d0e1c'; x.fillRect(0, 0, 20, 20);
+      for (let a = 0; a < 2; a++) {
+        for (let b = 0; b < 2; b++) {
+          const base = 34 + ((r() * 9) | 0);
+          x.fillStyle = `rgb(${base - 6},${base - 2},${base + 18})`;
+          x.fillRect(a * 10 + 1, b * 10 + 1, 9, 9);
+          x.fillStyle = `rgb(${base + 4},${base + 8},${base + 30})`;
+          x.fillRect(a * 10 + 1, b * 10 + 1, 9, 1);
+        }
+      }
+      for (let i = 0; i < 9; i++) {
+        x.fillStyle = r() < 0.5 ? 'rgba(6,6,16,0.6)' : 'rgba(110,90,200,0.22)';
+        x.fillRect((r() * 20) | 0, (r() * 20) | 0, 1, 1);
+      }
+      if (v % 2 === 0) { // veta violeta
+        x.fillStyle = 'rgba(140,90,230,0.35)';
+        let cx = 3 + ((r() * 12) | 0), cy = 2 + ((r() * 8) | 0);
+        for (let i = 0; i < 7; i++) { x.fillRect(cx, cy, 1, 1); cx += r() < 0.5 ? 1 : -1; cy += 1; }
+      }
+    }));
+    face.push(variant({ width: 20, height: 20 }, (x) => {
+      x.fillStyle = '#07080f'; x.fillRect(0, 0, 20, 20);
+      for (let row = 0; row < 4; row++) {
+        const off = row % 2 ? -5 : 0;
+        for (let bx = off; bx < 20; bx += 10) {
+          const base = 22 + ((r() * 10) | 0) - row * 2;
+          x.fillStyle = `rgb(${base},${base + 2},${base + 20})`;
+          x.fillRect(bx + 1, row * 5 + 1, 9, 4);
+          x.fillStyle = `rgb(${base + 10},${base + 12},${base + 34})`;
+          x.fillRect(bx + 1, row * 5 + 1, 9, 1);
+        }
+      }
+      x.fillStyle = 'rgba(0,0,0,0.4)'; x.fillRect(0, 17, 20, 3);
+    }));
+    top.push(variant({ width: 20, height: 20 }, (x) => {
+      x.fillStyle = '#05050b'; x.fillRect(0, 0, 20, 20);
+      for (let i = 0; i < 12; i++) {
+        x.fillStyle = r() < 0.6 ? '#0b0b18' : '#121226';
+        x.fillRect((r() * 19) | 0, (r() * 19) | 0, 2, 1);
+      }
+    }));
+  }
+  return { floor, face, top };
 }
 
 // Suelo del campamento: hierba nocturna y caminos de tierra.
