@@ -19,6 +19,7 @@ export function newCharacter(cls) {
     best: {}, // profundidad -> segundos
     runs: 0,
     gold: 0,
+    talents: {}, // id de talento -> rango
   };
 }
 
@@ -51,7 +52,7 @@ function readRoot() {
         return { version: 2, balance: 2, active: cls, chars: { [cls]: ch } };
       }
       if (p && p.version === 2 && p.chars) {
-        for (const ch of Object.values(p.chars)) ch.gold = ch.gold || 0;
+        for (const ch of Object.values(p.chars)) { ch.gold = ch.gold || 0; ch.talents = ch.talents || {}; }
         return p;
       }
     }

@@ -1,5 +1,6 @@
 // Generación de objetos, afijos, poderes legendarios y cálculo de estadísticas.
 import { scale, CLASSES } from './config.js';
+import { tr } from './talents.js';
 
 export const SLOTS = {
   arma: 'Arma', casco: 'Casco', pecho: 'Pechera', guantes: 'Guantes',
@@ -27,7 +28,12 @@ const AFFIXES = [
   { id: 'ms', label: (v) => `+${v}% velocidad de movimiento`, min: 3, max: 7 },
   { id: 'elite', label: (v) => `+${v}% daño a élites`, min: 6, max: 15 },
   { id: 'armor', label: (v) => `+${v} armadura`, min: 8, max: 16, scaled: true },
+  // Atributos de rol: valen mucho para una clase y poco para la otra.
+  { id: 'proj', label: (v) => `+${v}% daño de proyectiles`, min: 5, max: 12, role: 'arcanista' },
+  { id: 'leech', label: (v) => `${v}% del daño cuerpo a cuerpo se convierte en vida`, min: 0.5, max: 1.5, dec: 1, role: 'centinela' },
 ];
+// Clase a la que favorece un atributo (o null si sirve a todas).
+export const affixRole = (a) => AFFIXES.find((x) => x.id === a.id).role || null;
 
 // Poderes míticos: cada uno tiene una versión para cada clase.
 export const POWERS = {
@@ -176,8 +182,10 @@ export const PARAGON = {
 export function computeStats(profile, equipped = profile.equipped) {
   const st = {
     min: 2, max: 3, dmg: 0, life: 0, crit: 5, critDmg: 50, aspd: 0, cdr: 0,
-    area: 0, regen: 1, ms: 0, elite: 0, armor: 0, powers: new Set(),
+    area: 0, regen: 1, ms: 0, elite: 0, armor: 0, proj: 0, leech: 0, dr: 0, powers: new Set(),
   };
+  const T = profile.talents || {};
+  st.talents = T;
   const C = CLASSES[profile.cls || 'arcanista'];
   for (const slot of Object.keys(SLOTS)) {
     const it = equipped[slot];
@@ -188,16 +196,25 @@ export function computeStats(profile, equipped = profile.equipped) {
     if (it.power) st.powers.add(it.power);
   }
   const p = profile.paragon;
+  // Talentos pasivos que cambian estadísticas.
+  st.aspd += 5 * tr(T, 'v1') + 5 * tr(T, 's2') + 20 * tr(T, 'r6');
+  st.critDmg += 10 * tr(T, 'v4');
+  st.ms += 4 * tr(T, 'r4');
+  st.elite += 8 * tr(T, 'r5');
+  st.dr = 5 * tr(T, 'v5') + 4 * tr(T, 'b5');
+  st.dmgMult = tr(T, 'r6') ? 1.3 : 1;
   st.dmg += p.dmg * PARAGON.dmg.per;
   st.crit += Math.min(p.crit, PARAGON.crit.cap) * PARAGON.crit.per;
   st.critDmg += p.critDmg * PARAGON.critDmg.per;
-  st.maxHp = Math.round(C.lifeMult * (100 + st.life) * (1 + (p.life * PARAGON.life.per) / 100) * (1 + 0.04 * (profile.level - 1)));
+  st.maxHp = Math.round(C.lifeMult * (100 + st.life) * (1 + (p.life * PARAGON.life.per + 6 * tr(T, 'b2')) / 100) * (1 + 0.04 * (profile.level - 1)));
   st.crit = Math.min(st.crit, 75);
   st.cdr = Math.min(st.cdr, 50);
-  st.armor = Math.round(st.armor * C.armorMult + (C.armorMult > 1 ? 15 : 0));
+  st.armor = Math.round((st.armor * C.armorMult + (C.armorMult > 1 ? 15 : 0)) * (1 + 0.1 * tr(T, 'b1')) * (tr(T, 'r6') ? 0.7 : 1));
   st.attacksPerSec = C.baseAps * (1 + st.aspd / 100);
   const avg = (st.min + st.max) / 2;
-  st.dps = Math.round(avg * C.basicCoef * (1 + st.dmg / 100) * (1 + (st.crit / 100) * (st.critDmg / 100)) * st.attacksPerSec);
+  // El ataque básico del Arcanista (Saeta) es un proyectil; el del Centinela (Tajo) es cuerpo a cuerpo.
+  const projMult = profile.cls === 'centinela' ? 1 : 1 + st.proj / 100;
+  st.dps = Math.round(avg * C.basicCoef * st.dmgMult * projMult * (1 + st.dmg / 100) * (1 + (st.crit / 100) * (st.critDmg / 100)) * st.attacksPerSec);
   return st;
 }
 

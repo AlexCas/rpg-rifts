@@ -57,12 +57,15 @@ export class Rift {
       castT: 0, swingT: 0, charge: null, animT: 0,
       buffs: { ira: 0, viento: 0, egida: 0, tormenta: 0, fury: 0 },
       invuln: 0, dead: false, respawn: 0, deaths: 0, flash: 0, conduitT: 0,
-      facing: 0,
+      facing: 0, shield: 0, shieldT: 0, slashN: 0, dashWindow: 0, dashCdLeft: 0,
     };
     this.camX = start.x; this.camY = start.y;
     this.populate(start);
     this.computeFlow();
   }
+
+  // Rango de un talento del personaje.
+  tal(id) { return (this.st.talents && this.st.talents[id]) || 0; }
 
   // ---------- Mapa ----------
   isWall(tx, ty) {
@@ -298,8 +301,9 @@ export class Rift {
     if (i === 0) return 0;
     if (i === 5) return sk.cd;
     const cdr = 1 - st.cdr / 100;
+    const talCd = { nova: 0.7 * this.tal('e4'), dash: 0.3 * this.tal('v2'), shout: 0.8 * this.tal('b4') }[sk.id] || 0;
     const eternal = i !== 4 && p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
-    return sk.cd * cdr * eternal;
+    return Math.max(0.3, sk.cd - talCd) * cdr * eternal;
   }
 
   updatePlayer(dt) {
@@ -310,6 +314,12 @@ export class Rift {
     p.flash = Math.max(0, p.flash - dt);
     p.castT = Math.max(0, p.castT - dt);
     p.swingT = Math.max(0, p.swingT - dt);
+    if (p.shieldT > 0) { p.shieldT -= dt; if (p.shieldT <= 0) p.shield = 0; }
+    // Doble paso (v3): si no se usa el segundo paso a tiempo, vuelve el enfriamiento que quedaba.
+    if (p.dashWindow > 0) {
+      p.dashWindow -= dt; p.dashCdLeft -= dt;
+      if (p.dashWindow <= 0) p.cd.dash = Math.max(p.cd.dash, p.dashCdLeft);
+    }
     if (p.dead) {
       p.respawn -= dt;
       if (p.respawn <= 0) {
@@ -330,7 +340,8 @@ export class Rift {
       for (const m of this.monsters) {
         if (c.hit.has(m) || dist2(m.x, m.y, p.x, p.y) > (m.r + p.r + 26) ** 2) continue;
         c.hit.add(m);
-        this.damageMonster(m, this.rollDamage(2.4, m, true), { kb: 260, from: p });
+        this.damageMonster(m, this.rollDamage(2.4, m, true, 'melee'), { kb: 260, from: p });
+        if (m.hp <= 0 && this.tal('r3')) p.cd.charge = 0;
         if (!m.guardian) m.frozen = Math.max(m.frozen, 0.6);
       }
       if (Math.random() < 0.8) this.effects.push({ kind: 'after', x: ox, y: oy, t: 0.25, max: 0.25, flip: Math.cos(p.facing) < 0 });
@@ -413,7 +424,7 @@ export class Rift {
     }
   }
 
-  slashRange() { return this.st.powers.has('torrente') ? 95 : 72; }
+  slashRange() { return (this.st.powers.has('torrente') ? 95 : 72) * (1 + 0.08 * this.tal('s5')); }
 
   useSkill(id, { aim, mx, my }) {
     const p = this.player, st = this.st;
@@ -427,7 +438,8 @@ export class Rift {
           const b = a + s;
           this.projectiles.push({
             x: p.x + Math.cos(b) * 16, y: p.y - 10 + Math.sin(b) * 16, vx: Math.cos(b) * 640, vy: Math.sin(b) * 640,
-            r: 6, coef: this.C.basicCoef, life: 0.9, owner: 'player', pierce: st.powers.has('eco'), hit: new Set(), color: '#9fd0ff',
+            r: 6, coef: this.C.basicCoef, life: 0.9, owner: 'player', pierce: st.powers.has('eco'), hit: new Set(),
+            color: this.tal('e2') ? '#c0f0ff' : '#9fd0ff', kind: 'proj', bolt: true, bounce: this.tal('v6') ? 1 : 0,
           });
         }
         break;
@@ -438,6 +450,12 @@ export class Rift {
         const tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
         this.castMeteor(tx, ty, 0.6);
         if (st.powers.has('meteoroDoble')) this.castMeteor(tx + rand(-40, 40), ty + rand(-40, 40), 1.0);
+        if (this.tal('a6')) {
+          for (let k = 0; k < 3; k++) {
+            const ca = Math.random() * Math.PI * 2, cd = rand(70, 130);
+            this.castMeteor(tx + Math.cos(ca) * cd, ty + Math.sin(ca) * cd, 0.85 + k * 0.15, 0.45);
+          }
+        }
         break;
       }
       case 'dash': {
@@ -454,11 +472,19 @@ export class Rift {
         p.invuln = Math.max(p.invuln, 0.25);
         for (let i = 0; i < 4; i++) this.effects.push({ kind: 'after', x: ox + (p.x - ox) * i / 4, y: oy + (p.y - oy) * i / 4, t: 0.15 + i * 0.06, max: 0.4, flip: Math.cos(da) < 0 });
         if (st.powers.has('pasoSombrio')) this.playerBlast(ox, oy, 110, 2.5, '#c9a0ff', true);
+        if (this.tal('v3')) {
+          if (p.dashWindow > 0) { p.dashWindow = 0; p.cd.dash = Math.max(0, p.dashCdLeft); }
+          else { p.dashWindow = 1.5; p.dashCdLeft = p.cd.dash; p.cd.dash = 0.2; }
+        }
         break;
       }
       case 'nova':
         p.castT = 0.2;
-        this.playerBlast(p.x, p.y, 150, 1.6, '#8ae0ff', true, 2.0);
+        this.playerBlast(p.x, p.y, 150, 1.6 * (1 + 0.12 * this.tal('e1')), '#8ae0ff', true, 2.0 + 0.3 * this.tal('e1'));
+        if (this.tal('e3')) {
+          p.shield = p.maxHp * 0.25; p.shieldT = 5;
+          this.text(p.x, p.y - 34, 'Escudo', '#8ae0ff', 14);
+        }
         break;
       case 'fury':
         p.buffs.fury = st.powers.has('furiaEterna') ? 12 : 6;
@@ -477,34 +503,42 @@ export class Rift {
           let da = Math.atan2(m.y - p.y, m.x - p.x) - a;
           da = Math.atan2(Math.sin(da), Math.cos(da));
           if (Math.abs(da) > arc / 2 && d > m.r + p.r) continue;
-          this.damageMonster(m, this.rollDamage(this.C.basicCoef, m, false), { kb: 140, from: p });
+          this.damageMonster(m, this.rollDamage(this.C.basicCoef * (1 + 0.08 * this.tal('s1')), m, false, 'melee'), { kb: 140, from: p });
           hit++;
         }
         if (hit) {
           this.shake = Math.max(this.shake, 2);
           // Pasiva del Centinela: cada golpe de Tajo devuelve un poco de vida.
-          p.hp = Math.min(p.maxHp, p.hp + p.maxHp * Math.min(0.01, 0.003 * hit));
+          // Sed (r1): cura extra por golpe, hasta 3 golpes.
+          const extra = 0.002 * this.tal('r1') * Math.min(3, hit);
+          p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (Math.min(0.01, 0.003 * hit) + extra));
         }
-        if (st.powers.has('eco')) {
+        p.slashN++;
+        const third = this.tal('s3') && p.slashN % 3 === 0;
+        if (st.powers.has('eco') || third) {
           this.projectiles.push({ x: p.x + Math.cos(a) * 20, y: p.y - 6 + Math.sin(a) * 20, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480,
-            r: 12, coef: 0.8, life: 0.6, owner: 'player', pierce: true, hit: new Set(), color: '#f0e8ff', wave: true });
+            r: third ? 16 : 12, coef: third ? 1.4 : 0.8, life: 0.6, owner: 'player', pierce: true, hit: new Set(), color: third ? '#ffe8b0' : '#f0e8ff', wave: true, kind: 'proj' });
         }
         break;
       }
       case 'whirl': {
-        const r = 115;
-        const hits = st.powers.has('meteoroDoble') ? 2 : 1;
-        for (let k = 0; k < hits; k++) {
+        const r = 115 * (1 + 0.08 * this.tal('s5'));
+        const coef = 2.6 * (1 + 0.12 * this.tal('s4'));
+        // Cada golpe: [retraso en ms, multiplicador de daño].
+        const spins = [[0, 1]];
+        if (st.powers.has('meteoroDoble')) spins.push([300, 1]);
+        if (this.tal('s6')) { const t0 = spins[spins.length - 1][0]; for (let k = 1; k <= 3; k++) spins.push([t0 + k * 200, 0.6]); }
+        for (const [delay, mult] of spins) {
           setTimeout(() => {
             if (this.ended) return;
-            this.effects.push({ kind: 'slash', x: p.x, y: p.y - 6, a: p.facing, arc: Math.PI * 2, r, t: 0.3, max: 0.3, dir: 1, color: '#ffd0a0' });
+            this.effects.push({ kind: 'slash', x: p.x, y: p.y - 6, a: p.facing + delay * 0.01, arc: Math.PI * 2, r, t: 0.3, max: 0.3, dir: 1, color: mult < 1 ? '#e0d0ff' : '#ffd0a0' });
             for (const m of this.monsters) {
-              if (dist2(m.x, m.y, p.x, p.y) < (r + m.r) ** 2) this.damageMonster(m, this.rollDamage(2.6, m, true), { kb: 220, from: p });
+              if (dist2(m.x, m.y, p.x, p.y) < (r + m.r) ** 2) this.damageMonster(m, this.rollDamage(coef * mult, m, true, 'melee'), { kb: mult < 1 ? 90 : 220, from: p });
             }
-            this.shake = Math.max(this.shake, 4);
-          }, k * 300);
+            this.shake = Math.max(this.shake, mult < 1 ? 2 : 4);
+          }, delay);
         }
-        p.swingT = 0.3;
+        p.swingT = 0.3 + (spins[spins.length - 1][0] / 1000);
         break;
       }
       case 'charge': {
@@ -516,7 +550,7 @@ export class Rift {
       }
       case 'shout':
         p.castT = 0.25;
-        this.playerBlast(p.x, p.y, 170, 1.2, '#ffb050', true, 1.6);
+        this.playerBlast(p.x, p.y, 170, 1.2, '#ffb050', true, 1.6 + 0.3 * this.tal('b4'));
         this.shake = Math.max(this.shake, 6);
         break;
       case 'oath':
@@ -541,8 +575,16 @@ export class Rift {
     return best;
   }
 
-  castMeteor(x, y, delay) {
-    this.hazards.push({ owner: 'player', x, y, r: 95, t: delay, max: delay, coef: 4, area: true, color: '#ff8a3a', kind: 'meteor' });
+  castMeteor(x, y, delay, size = 1) {
+    const r = 95 * (1 + 0.1 * this.tal('a4')) * size;
+    const coef = 4 * (1 + 0.08 * this.tal('a1')) * size;
+    this.hazards.push({ owner: 'player', x, y, r, t: delay, max: delay, coef, area: true, color: '#ff8a3a', kind: 'meteor' });
+  }
+  // Quemadura: daño por segundo durante un tiempo (se queda con la más fuerte).
+  burn(m, dps, t) {
+    if (m.hp <= 0) return;
+    m.burnDps = m.burnT > 0 ? Math.max(m.burnDps, dps) : dps;
+    m.burnT = Math.max(m.burnT || 0, t);
   }
   playerBlast(x, y, r, coef, color, area, freeze = 0) {
     for (const m of this.monsters) {
@@ -554,10 +596,14 @@ export class Rift {
     }
     this.effects.push({ kind: 'ring', x, y, r, t: 0.35, max: 0.35, color });
   }
-  rollDamage(coef, m, area) {
+  // kind: 'proj' (proyectil) o 'melee' (cuerpo a cuerpo), para los atributos de rol.
+  rollDamage(coef, m, area, kind) {
     const st = this.st, p = this.player;
-    let d = rand(st.min, st.max) * coef * (1 + st.dmg / 100);
+    let d = rand(st.min, st.max) * coef * (1 + st.dmg / 100) * (st.dmgMult || 1);
     if (area) d *= 1 + st.area / 100;
+    if (kind === 'proj') d *= 1 + (st.proj || 0) / 100;
+    if (this.tal('e2') && (m.slow > 0 || m.frozen > 0)) d *= 1 + 0.05 * this.tal('e2');
+    if (this.tal('r2') && p.hp < p.maxHp * 0.5) d *= 1 + 0.06 * this.tal('r2');
     if (m.elite === 'champion' || m.elite === 'rare' || m.guardian) {
       d *= 1 + st.elite / 100;
       if (st.powers.has('vacio')) d *= 1.6;
@@ -565,15 +611,21 @@ export class Rift {
     if (st.powers.has('escarcha') && m.frozen > 0) d *= 1.4;
     if (p.buffs.fury > 0) d *= this.cls === 'centinela' ? 1.3 : 1.5;
     if (p.buffs.ira > 0) d *= 5;
-    const crit = Math.random() < st.crit / 100;
+    const critChance = st.crit + (m.frozen > 0 ? 6 * this.tal('e5') : 0);
+    const crit = Math.random() < critChance / 100;
     if (crit) d *= 1 + st.critDmg / 100;
-    return { amount: d, crit };
+    return { amount: d, crit, kind };
   }
 
-  damageMonster(m, { amount, crit }, opts = {}) {
+  damageMonster(m, { amount, crit, kind }, opts = {}) {
     if (m.hp <= 0) return;
     if (m.shieldT > 0) { this.text(m.x, m.y - m.r, 'Inmune', '#f0f0a0', 12); return; }
     m.hp -= amount;
+    // Robo de vida cuerpo a cuerpo.
+    if (kind === 'melee' && this.st.leech > 0 && !this.player.dead) {
+      const p = this.player;
+      p.hp = Math.min(p.maxHp, p.hp + amount * this.st.leech / 100);
+    }
     m.flash = 0.1;
     m.hitT = 0.15;
     // Retroceso: empuje que se frena solo, menor para élites y casi nulo para el Heraldo.
@@ -583,12 +635,23 @@ export class Rift {
     m.kx = (m.kx || 0) + ((m.x - from.x) / d) * kb;
     m.ky = (m.ky || 0) + ((m.y - from.y) / d) * kb;
     m.aggro = true;
-    this.text(m.x + rand(-8, 8), m.y - m.r - 6, fmt(amount), crit ? '#ffd23a' : '#ffffff', crit ? 17 : 13);
+    if (!opts.quiet) this.text(m.x + rand(-8, 8), m.y - m.r - 6, fmt(amount), crit ? '#ffd23a' : '#ffffff', crit ? 17 : 13);
     if (m.hp <= 0) this.killMonster(m);
   }
 
   killMonster(m) {
     this.kills++;
+    const p = this.player;
+    // Avivar (a5): matar a una criatura en llamas acelera Lluvia de Ascuas.
+    if (m.burnT > 0 && this.tal('a5') && p.cd.meteor !== undefined) p.cd.meteor = Math.max(0, p.cd.meteor - 0.3 * this.tal('a5'));
+    // Esquirlas (e6): las criaturas congeladas estallan en hielo.
+    if (m.frozen > 0 && this.tal('e6')) {
+      for (let k = 0; k < 6; k++) {
+        const b = (k / 6) * Math.PI * 2 + Math.random() * 0.3;
+        this.projectiles.push({ x: m.x, y: m.y, vx: Math.cos(b) * 420, vy: Math.sin(b) * 420, r: 5, coef: 0.7, life: 0.5,
+          owner: 'player', pierce: false, hit: new Set([m]), color: '#c8f4ff', kind: 'proj' });
+      }
+    }
     const xp = m.xp * scale.xp(this.L);
     this.xp += xp;
     const look = this.spriteFor(m);
@@ -666,13 +729,29 @@ export class Rift {
     });
   }
 
-  damagePlayer(amount, source) {
+  // melee: el golpe viene de una criatura en contacto (para Espinas).
+  damagePlayer(amount, source, melee = false) {
     const p = this.player;
     if (p.dead || p.invuln > 0 || p.buffs.egida > 0 || this.state === 'complete') return;
     let d = amount * (1 - armorReduction(this.st.armor, this.L));
     if (this.st.powers.has('caparazon') && p.hp < p.maxHp * 0.5) d *= 0.65;
     if (this.cls === 'centinela' && p.buffs.fury > 0) d *= 0.7;
+    d *= 1 - (this.st.dr || 0) / 100;
+    // Espinas (b3)
+    if (melee && source && source.hp > 0 && this.tal('b3')) {
+      const st = this.st;
+      this.damageMonster(source, { amount: ((st.min + st.max) / 2) * 1.2 * (1 + st.dmg / 100) * (st.dmgMult || 1), crit: false }, { kb: 40, from: p });
+    }
+    // Corazón de hielo (e3): el escudo absorbe primero.
+    if (p.shield > 0) {
+      const a = Math.min(p.shield, d);
+      p.shield -= a; d -= a;
+      if (p.shield <= 0) { p.shield = 0; p.shieldT = 0; }
+    }
+    if (d <= 0) return;
     p.hp -= d;
+    // Juramento inquebrantable (b6)
+    if (p.hp <= 0 && this.cls === 'centinela' && p.buffs.fury > 0 && this.tal('b6')) p.hp = 1;
     p.flash = 0.12;
     if (source && source.affixes && source.affixes.includes('vampirico')) {
       source.hp = Math.min(source.maxHp, source.hp + d * 3);
@@ -697,6 +776,16 @@ export class Rift {
       m.hitT = Math.max(0, (m.hitT || 0) - dt);
       m.strikeT = Math.max(0, (m.strikeT || 0) - dt);
       m.slow = Math.max(0, m.slow - dt);
+      if (m.burnT > 0) {
+        m.burnT -= dt;
+        m.burnTick = (m.burnTick || 0) - dt;
+        if (m.burnTick <= 0) {
+          m.burnTick = 0.5;
+          this.damageMonster(m, { amount: m.burnDps * 0.5, crit: false }, { kb: 0, quiet: true });
+          this.text(m.x + rand(-8, 8), m.y - m.r - 6, fmt(m.burnDps * 0.5), '#ff9a40', 11);
+          if (m.hp <= 0) continue;
+        }
+      }
       if (m.kx || m.ky) {
         this.move(m, m.kx * dt, m.ky * dt);
         const f = Math.exp(-dt * 12);
@@ -771,11 +860,11 @@ export class Rift {
     if (m.def.kind === 'slam') {
       const r = 80;
       this.effects.push({ kind: 'ring', x: m.slamX, y: m.slamY, r, t: 0.3, max: 0.3, color: '#b070ff' });
-      if (dist2(p.x, p.y, m.slamX, m.slamY) < (r + p.r) ** 2) this.damagePlayer(m.dmg, m);
+      if (dist2(p.x, p.y, m.slamX, m.slamY) < (r + p.r) ** 2) this.damagePlayer(m.dmg, m, true);
       this.shake = Math.max(this.shake, 4);
     } else {
       const d = Math.sqrt(dist2(p.x, p.y, m.x, m.y));
-      if (d < m.def.range + m.r + p.r + 12) this.damagePlayer(m.dmg, m);
+      if (d < m.def.range + m.r + p.r + 12) this.damagePlayer(m.dmg, m, true);
     }
   }
 
@@ -815,7 +904,7 @@ export class Rift {
     if (g.charging > 0) {
       g.charging -= dt;
       this.move(g, g.cvx * dt, g.cvy * dt);
-      if (dist2(g.x, g.y, p.x, p.y) < (g.r + p.r) ** 2 && !g.chargeHit) { g.chargeHit = true; this.damagePlayer(g.dmg * 1.5, g); }
+      if (dist2(g.x, g.y, p.x, p.y) < (g.r + p.r) ** 2 && !g.chargeHit) { g.chargeHit = true; this.damagePlayer(g.dmg * 1.5, g, true); }
       return;
     }
     const spd = g.speed * (g.slow > 0 ? 0.6 : 1);
@@ -841,7 +930,7 @@ export class Rift {
     if (g.move === 'slam') {
       const r = 120;
       this.effects.push({ kind: 'ring', x: g.slamX, y: g.slamY, r, t: 0.4, max: 0.4, color: '#ff4030' });
-      if (dist2(p.x, p.y, g.slamX, g.slamY) < (r + p.r) ** 2) this.damagePlayer(g.dmg * 2.2, g);
+      if (dist2(p.x, p.y, g.slamX, g.slamY) < (r + p.r) ** 2) this.damagePlayer(g.dmg * 2.2, g, true);
       this.shake = 10;
     } else if (g.move === 'ring') {
       const n = 18, off = Math.random();
@@ -870,7 +959,28 @@ export class Rift {
           if (m.hp <= 0 || pr.hit.has(m)) continue;
           if (dist2(pr.x, pr.y, m.x, m.y) < (pr.r + m.r) ** 2) {
             pr.hit.add(m);
-            this.damageMonster(m, this.rollDamage(pr.coef, m, false), { kb: 70, from: { x: pr.x - pr.vx, y: pr.y - pr.vy } });
+            const hit = this.rollDamage(pr.coef, m, false, pr.kind);
+            this.damageMonster(m, hit, { kb: 70, from: { x: pr.x - pr.vx, y: pr.y - pr.vy } });
+            if (pr.bolt) {
+              if (this.tal('a2') && Math.random() < 0.1 * this.tal('a2')) this.burn(m, hit.amount * 0.3, 3);
+              if (this.tal('e2') && !m.guardian) m.slow = Math.max(m.slow, 1.5);
+              if (this.tal('e2') && m.guardian) m.slow = Math.max(m.slow, 0.6);
+            }
+            // Saetas errantes (v6): rebota hacia otra criatura cercana.
+            if (pr.bounce > 0 && !pr.pierce) {
+              let nb = null, bd = 260 * 260;
+              for (const o of this.monsters) {
+                if (o.hp <= 0 || pr.hit.has(o)) continue;
+                const dd = dist2(o.x, o.y, pr.x, pr.y);
+                if (dd < bd) { bd = dd; nb = o; }
+              }
+              if (nb) {
+                pr.bounce--;
+                const sp = Math.hypot(pr.vx, pr.vy), ba = Math.atan2(nb.y - pr.y, nb.x - pr.x);
+                pr.vx = Math.cos(ba) * sp; pr.vy = Math.sin(ba) * sp; pr.life = 0.6;
+                break;
+              }
+            }
             if (!pr.pierce) { pr.life = 0; break; }
           }
         }
@@ -894,6 +1004,10 @@ export class Rift {
               if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.damageMonster(m, this.rollDamage(h.coef, m, h.area), { kb: 200, from: h });
             }
             this.shake = Math.max(this.shake, 5);
+            // Suelo calcinado (a3)
+            if (h.kind === 'meteor' && this.tal('a3')) {
+              this.hazards.push({ owner: 'player', x: h.x, y: h.y, r: h.r * 0.8, t: 0, max: 1, life: 3, ground: true, coef: h.coef * 0.15, tick: 0, color: '#ff5a20' });
+            }
           } else if (h.dmg && dist2(p.x, p.y, h.x, h.y) < (h.r + p.r) ** 2) {
             this.damagePlayer(h.dmg, null);
           }
@@ -905,7 +1019,15 @@ export class Rift {
       if (h.life) {
         h.life -= dt;
         if (h.life <= 0) h.dead = true;
-        else if (h.dps && dist2(p.x, p.y, h.x, h.y) < (h.r + p.r * 0.5) ** 2) this.damagePlayer(h.dps * dt, null);
+        else if (h.ground) {
+          h.tick -= dt;
+          if (h.tick <= 0) {
+            h.tick = 0.5;
+            for (const m of this.monsters) {
+              if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.burn(m, this.rollDamage(h.coef, m, true).amount, 1);
+            }
+          }
+        } else if (h.dps && dist2(p.x, p.y, h.x, h.y) < (h.r + p.r * 0.5) ** 2) this.damagePlayer(h.dps * dt, null);
       }
     }
     this.hazards = this.hazards.filter((h) => !h.dead);
@@ -1162,6 +1284,14 @@ export class Rift {
       else if (m.frozen > 0) { ctx.globalAlpha = 0.55; this.drawSprite(ctx, set, frame, fx, feet, scale, flip, 'ice', sx, sy, rot); ctx.globalAlpha = 1; }
       else if (m.windup > 0) { ctx.globalAlpha = 0.25 + Math.sin(now * 30) * 0.15; ctx.globalCompositeOperation = 'lighter'; this.drawSprite(ctx, set, frame, fx, feet, scale, flip, 'white', sx, sy, rot); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
       const top = feet - set.h * scale;
+      if (m.burnT > 0) {
+        ctx.fillStyle = (Math.floor(now * 10 + m.seed) % 2) ? '#ff9a30' : '#ffd060';
+        for (let k = 0; k < 3; k++) {
+          const fxp = m.x + Math.sin(now * 7 + k * 2.1 + m.seed) * m.r * 0.6;
+          const fyp = top + (feet - top) * (0.3 + 0.2 * k) - ((now * 40 + k * 13) % 14);
+          ctx.fillRect(Math.round(fxp) - 2, Math.round(fyp) - 2, 4, 4);
+        }
+      }
       if (m.shieldT > 0) {
         ctx.strokeStyle = '#f0f0a0'; ctx.lineWidth = 3; ctx.globalAlpha = 0.8;
         ctx.beginPath(); ctx.arc(m.x, (feet + top) / 2, (set.h * scale) / 2 + 4, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
@@ -1290,6 +1420,10 @@ export class Rift {
       return;
     }
     ctx.save();
+    if (p.shield > 0) {
+      ctx.strokeStyle = '#9fe8ff'; ctx.lineWidth = 2; ctx.globalAlpha = 0.5 + 0.3 * Math.min(1, p.shield / (p.maxHp * 0.25));
+      ctx.beginPath(); ctx.arc(p.x, p.y - 10, 28, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+    }
     if (p.buffs.egida > 0) {
       ctx.strokeStyle = '#f0e060'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.lineDashOffset = -now * 30;
       ctx.beginPath(); ctx.arc(p.x, p.y - 10, 32, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);

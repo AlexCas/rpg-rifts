@@ -58,6 +58,20 @@ En táctil se quita todo lo que exige precisión con el ratón: la Saeta de Umbr
 
 Un jugador humano que esquiva rinde bastante mejor, pero el muro aparece donde debería.
 
+## Talentos
+
+Cada clase tiene 3 ramas de 6 nodos encadenados (Personaje → Talentos). Se gana 1 punto por rango de Ascensión desde el 2, con un máximo de 30, así que no se puede completar todo: hay que elegir. Los nodos 3 y 6 de cada rama (◆) cambian cómo funciona una habilidad. Reiniciar los talentos cuesta oro y el precio sube con el rango.
+
+- Arcanista: Ascuas (Lluvia de Ascuas, quemaduras, suelo ardiendo, cometas), Escarcha (Anillo Gélido, ralentizar, escudo de hielo, esquirlas) y Velo (velocidad de ataque, doble Paso del Velo, saetas que rebotan).
+- Centinela: Acero (Tajo y Torbellino, onda cada tercer tajo, danza de acero), Bastión (armadura, vida, espinas, no morir durante Juramento) y Sangre (curación, daño con poca vida, Embestida que se recarga al matar, berserker).
+
+## Atributos de rol
+
+Dos atributos de objeto valen mucho para una clase y poco para la otra, para que el encantamiento tenga decisiones de rol. En la ficha del objeto llevan la etiqueta de la clase a la que favorecen.
+
+- Daño de proyectiles (5–12%): saetas del Arcanista, esquirlas y ondas de acero.
+- Robo de vida cuerpo a cuerpo (0.5–1.5%): Tajo, Torbellino y Embestida del Centinela.
+
 ## Ideas para seguir
 
 - **Más clases** y variantes de cada habilidad (glifos) para dar identidad a las builds.

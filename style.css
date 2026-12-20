@@ -222,3 +222,22 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
 .sell-box { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .gold-pop { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); color: #ffd23a; font-size: 28px; text-shadow: 3px 3px 0 #000; pointer-events: none; animation: goldpop 1.4s ease-out forwards; }
 @keyframes goldpop { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -60px); } }
+
+/* ---------- Talentos ---------- */
+.tal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.tal-head button { font-size: 12px; padding: 4px 10px; }
+.tal-branches .tab { border-bottom: 3px solid var(--bc); }
+.tal-branches .tab.on { box-shadow: inset 0 -3px 0 #17111f, 0 0 0 2px var(--bc); }
+.tal-chain { display: flex; flex-direction: column; align-items: stretch; }
+.tal-link { width: 4px; height: 10px; background: #3a2c4a; margin: 0 auto; }
+.tal-node { background: #1b1424; border: 2px solid #3a2c4a; padding: 8px 10px; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.tal-node .tal-top { display: flex; justify-content: space-between; gap: 8px; grid-column: 1; }
+.tal-node .tal-desc { grid-column: 1; font-size: 13px; line-height: 1.35; color: #cfc4dc; }
+.tal-node button { grid-column: 2; grid-row: 1 / span 2; font-size: 12px; padding: 5px 10px; min-width: 86px; }
+.tal-node.key { border-color: #6a5080; background: #221830; }
+.tal-node.got { border-color: var(--bc); }
+.tal-node.got .tal-rank { color: var(--bc); }
+.tal-node.locked { opacity: 0.5; }
+.tal-rank { font-weight: bold; color: #9a8aa8; }
+.role { font-size: 10px; padding: 0 4px; border: 1px solid #6a5a78; color: #9a8aa8; vertical-align: middle; }
+.role.mine { border-color: #e0b050; color: #ffe8b0; }

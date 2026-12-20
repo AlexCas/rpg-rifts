@@ -2,11 +2,12 @@
 import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale } from './config.js';
 import { Rift, fmt } from './rift.js';
 import {
-  SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, isMythic,
+  SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
   effAffix, effMin, effMax, effArmor, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
 } from './loot.js';
 import { initSprites, itemIcon, skillIcon, spriteURL } from './sprites.js';
 import { Camp } from './camp.js';
+import { TALENTS, talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter } from './save.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +25,8 @@ let camp = null;
 let smithTab = 'mejorar'; // mejorar | tienda
 const sellSel = new Set(); // ids marcados para vender
 let panel = null; // panel abierto del campamento
+let charTab = 'stats'; // stats | talentos (pestañas del panel Personaje)
+let talentBranch = 0;
 const INV_MAX = 40;
 
 // ---------- Entrada ----------
@@ -301,13 +304,41 @@ $('camp-act').addEventListener('click', () => { if (camp && camp.near) openPanel
 let lastHint = '';
 function updateCampUI() {
   $('camp-gold').textContent = `${fmt(profile.gold || 0)} oro`;
-  $('btn-stats').classList.toggle('badge', profile.unspent > 0);
+  $('btn-stats').classList.toggle('badge', profile.unspent > 0 || freeTalents() > 0);
   const n = camp && camp.near;
   const hint = n ? (touchMode ? '' : `<kbd>E</kbd> ${n.name}: ${n.hint}`) : (touchMode ? 'Usa el joystick para caminar hasta un personaje o la grieta' : '<kbd>W A S D</kbd> para caminar · acércate a un personaje o a la grieta');
   if (hint !== lastHint) { $('camp-hint').innerHTML = hint; lastHint = hint; }
   const act = $('camp-act');
   act.classList.toggle('hidden', !(touchMode && n));
   if (n) act.textContent = n.id === 'grieta' ? 'Entrar' : `Hablar: ${n.name}`;
+}
+
+const freeTalents = () => talentPoints(profile) - spentPoints(profile);
+
+function renderTalents() {
+  const branches = TALENTS[profile.cls];
+  const free = freeTalents(), total = talentPoints(profile);
+  const b = branches[talentBranch] || branches[0];
+  const perBranch = (br) => br.nodes.reduce((a, n) => a + rank(profile, n.id), 0);
+  const cost = respecCost(profile);
+  return `
+    <div class="tal-head">
+      <span>Puntos de talento: <b>${spentPoints(profile)}/${total}</b>${free ? ` <span style="color:#ffd23a">(${free} libres)</span>` : ''}</span>
+      <button id="tal-reset" ${!spentPoints(profile) || profile.gold < cost ? 'disabled' : ''}>Reiniciar (${fmt(cost)} oro)</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px">Ganas 1 punto por rango de Ascensión (desde el 2, máximo ${TALENT_CAP}). Cada nodo pide al menos 1 punto en el anterior.</div>
+    <div class="tabs tal-branches">${branches.map((br, i) => `<button class="tab ${br === b ? 'on' : ''}" data-branch="${i}" style="--bc:${br.color}">${br.name} <span class="muted">${perBranch(br)}</span></button>`).join('')}</div>
+    <div class="muted" style="margin:4px 0 8px;color:${b.color}">${b.desc}</div>
+    <div class="tal-chain">${b.nodes.map((n, i) => {
+      const r = rank(profile, n.id);
+      const locked = i > 0 && rank(profile, b.nodes[i - 1].id) === 0;
+      const can = canLearn(profile, b, i);
+      return `<div class="tal-node ${n.key ? 'key' : ''} ${r ? 'got' : ''} ${locked ? 'locked' : ''}" style="--bc:${b.color}">
+        <div class="tal-top"><b>${n.key ? '◆ ' : ''}${n.name}</b><span class="tal-rank">${r}/${n.max}</span></div>
+        <div class="tal-desc">${n.desc(Math.max(1, r))}${r && r < n.max ? ` <span class="muted">→ siguiente: ${n.desc(r + 1)}</span>` : ''}</div>
+        <button data-learn="${i}" ${can ? '' : 'disabled'}>${r >= n.max ? 'Completo' : locked ? 'Bloqueado' : 'Aprender'}</button>
+      </div>`;
+    }).join('<div class="tal-link"></div>')}</div>`;
 }
 
 function statRow(label, value) {
@@ -318,7 +349,8 @@ function renderHub() {
   const st = computeStats(profile);
   // Columna izquierda: personaje
   const pts = profile.unspent;
-  $('hub-left').innerHTML = `
+  const charTabs = `<div class="tabs"><button class="tab ${charTab === 'stats' ? 'on' : ''}" data-ctab="stats">Estadísticas${pts ? ' •' : ''}</button><button class="tab ${charTab === 'talentos' ? 'on' : ''}" data-ctab="talentos">Talentos${freeTalents() > 0 ? ' •' : ''}</button></div>`;
+  $('hub-left').innerHTML = charTabs + (charTab === 'talentos' ? renderTalents() : `
     <div class="muted">Linaje Velado · Rango de Ascensión ${profile.level} · XP ${fmt(profile.xp)}/${fmt(xpForLevel(profile.level))}</div>
     <h3>Daño por segundo (${skillsOf()[0].name})</h3>
     <div class="big-dps">${fmt(st.dps)}</div>
@@ -335,6 +367,9 @@ function renderHub() {
     ${statRow('Armadura', fmt(st.armor))}
     ${statRow('Vida por segundo', st.regen.toFixed(1))}
     ${statRow('Velocidad de movimiento', `+${st.ms.toFixed(0)}%`)}
+    ${statRow('Daño de proyectiles', `+${st.proj.toFixed(0)}%`)}
+    ${statRow('Robo de vida cuerpo a cuerpo', `${st.leech.toFixed(1)}%`)}
+    ${st.dr ? statRow('Reducción de daño (talentos)', `${st.dr}%`) : ''}
     <h3>Puntos de Ascensión ${pts ? `<span style="color:#ffd23a">(${pts} sin asignar)</span>` : ''}</h3>
     ${Object.entries(PARAGON).map(([k, d]) => `
       <div class="paragon-row" title="${d.desc}">
@@ -343,7 +378,24 @@ function renderHub() {
         <button data-para="${k}" ${!pts || (d.cap && profile.paragon[k] >= d.cap) ? 'disabled' : ''}>+</button>
       </div>`).join('')}
     ${st.powers.size ? `<h3>Poderes míticos activos</h3>${[...st.powers].map((p) => `<div class="muted" style="color:#e05cff">• ${powerText(p, profile.cls)}</div>`).join('')}` : ''}
-  `;
+  `);
+  for (const el of document.querySelectorAll('[data-ctab]')) el.onclick = () => { charTab = el.dataset.ctab; renderHub(); };
+  for (const el of document.querySelectorAll('[data-branch]')) el.onclick = () => { talentBranch = +el.dataset.branch; renderHub(); };
+  for (const el of document.querySelectorAll('[data-learn]')) {
+    el.onclick = () => { if (learn(profile, TALENTS[profile.cls][talentBranch], +el.dataset.learn)) { saveProfile(); renderHub(); updateCampUI(); } };
+  }
+  const tr = $('tal-reset');
+  if (tr) tr.onclick = (e) => {
+    const b = e.currentTarget;
+    if (b.dataset.armed) {
+      const cost = respecCost(profile);
+      if (profile.gold < cost) return;
+      profile.gold -= cost; profile.talents = {}; saveProfile(); renderHub(); updateCampUI(); return;
+    }
+    b.dataset.armed = '1';
+    b.textContent = '¿Seguro? Clic otra vez';
+    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = `Reiniciar (${fmt(respecCost(profile))} oro)`; } }, 3000);
+  };
   $('hub-class').innerHTML = `
     <div class="class-pick">${Object.entries(CLASSES).map(([k, c]) => `
       <button class="class-card ${profile.cls === k ? 'on' : ''}" data-cls="${k}">
@@ -508,7 +560,7 @@ function itemCard(it, extra = '', opts = {}) {
     <div class="name" style="color:${R.color}"><img class="icon-img small" src="${itemIcon(it.slot, R.color, it.cls)}" alt=""> ${it.name}${it.up ? ` <span class="up">+${it.up}</span>` : ''}</div>
     <div class="sub">${R.name} · ${SLOTS[it.slot]} · Nivel de objeto ${it.ilvl}</div>
     ${main}
-    ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}</span>${opts.ench ? `<button data-ench="${i}" ${profile.gold < opts.ench ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
+    ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}${(() => { const r = affixRole(a); return r ? ` <span class="role ${r === profile.cls ? 'mine' : ''}">${CLASSES[r].name}</span>` : ''; })()}</span>${opts.ench ? `<button data-ench="${i}" ${profile.gold < opts.ench ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
     ${it.power ? `<div class="power">${powerText(it.power, profile.cls)}</div>` : ''}
     ${extra}
   </div>`;
