@@ -63,7 +63,7 @@ export const CLASSES = {
     ],
   },
   centinela: {
-    name: 'Centinela', role: 'Cuerpo a cuerpo',
+    name: 'Centinela', role: 'Cuerpo a cuerpo', melee: true,
     desc: 'Mandoble y armadura pesada. Aguanta en el centro de la horda y la corta en arcos; cada Tajo que acierta le devuelve vida.',
     lifeMult: 1.6, armorMult: 1.6, baseAps: 1.8, basicCoef: 1.6, autoRange: 360,
     skills: [
@@ -88,4 +88,21 @@ export const CLASSES = {
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
     ],
   },
+  monje: {
+    name: 'Monje Sagrado', role: 'Cuerpo a cuerpo', melee: true,
+    desc: 'Puños consagrados y pasos de viento. Encadena combos que acumulan Fervor y lo descarga en golpes de luz; se protege con mantras.',
+    lifeMult: 1.35, armorMult: 1.3, baseAps: 2.4, basicCoef: 1.15, autoRange: 360,
+    skills: [
+      { id: 'fist', key: 'Clic izq.', name: 'Puño Radiante', cd: 0 },
+      { id: 'palm', key: 'Clic der.', name: 'Palma del Juicio', cd: 3 },
+      { id: 'windstep', key: 'Espacio', name: 'Paso del Viento', cd: 4 },
+      { id: 'bell', key: 'Q', name: 'Campana Sagrada', cd: 8 },
+      { id: 'mantra', key: 'E', name: 'Mantra', cd: 18 },
+      { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+    ],
+  },
 };
+
+// Fervor del Monje: cargas que da cada golpe de Puño Radiante y que gastan Palma y Campana.
+export const FERVOR_MAX = 5;
+export const FERVOR_PER_CHARGE = 30; // % de daño por carga gastada (más el atributo de rol)

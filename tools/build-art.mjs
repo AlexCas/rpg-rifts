@@ -1,7 +1,7 @@
 // Generador de arte con Codixel (https://github.com/mankidev/codixel, MIT, copia en tools/vendor/codixel).
 // Lee los sprites de src/sprites.js y produce assets/art.png + assets/art.json:
 //  - Contorno selectivo (luz arriba a la izquierda) y luz de bordes en personajes, criaturas y objetos.
-//  - Animaciones con huesos para el Arcanista y el Centinela (reposo, caminar, ataque).
+//  - Animaciones con huesos para cada clase (reposo, caminar, ataque).
 //  - Efectos de habilidades hechos en código, cuadro por cuadro (fuego, hielo, acero, humo, polvo).
 // Uso: node tools/build-art.mjs [--preview]   (con --preview guarda también assets/preview.png)
 import { createRequire } from 'module';
@@ -112,6 +112,18 @@ function characterAnims(name) {
       gun: poly([[13.6, 7.6], [27, 7.6], [27, 11], [13.6, 11]]),
     };
     weapon = 'gun';
+  } else if (name === 'monje') {
+    // Monje: cuerpo, cabeza y puño adelantado, con la articulación en el hombro.
+    bones = [
+      ['body', null, ...T([7, 14]), ...T([7, 7])],
+      ['head', 'body', ...T([7, 5]), ...T([7, 0]), 1],
+      ['fist', 'body', ...T([11, 8]), ...T([15.5, 8]), 2],
+    ];
+    paint = {
+      head: poly([[3.5, -1], [11.5, -1], [11.5, 4.6], [3.5, 4.6]]),
+      fist: poly([[10.6, 6.6], [17, 6.6], [17, 10], [10.6, 10]]),
+    };
+    weapon = 'fist';
   } else {
     // Centinela: cuerpo, cabeza y mandoble (con hombro y mano), con la articulación en la mano.
     bones = [
@@ -134,6 +146,7 @@ function characterAnims(name) {
     const f = rigs[0]({ head: { dy }, [weapon]: { a: i === 2 ? 0.04 : 0, dy } });
     if (name === 'player' && i % 2) sparkle(f, [T([13, 1]), T([12, 0])], hex(pal.Y));
     if (name === 'gunner' && i % 2) sparkle(f, [T([11, 4]), T([13, 4])], [255, 220, 150]);
+    if (name === 'monje' && i % 2) sparkle(f, [T([6, 3]), T([8, 3])], [255, 250, 210]);
     if (name === 'centinela' && i === 1) sparkle(f, [T([13, 2])], [255, 255, 255]);
     return f;
   });
@@ -148,6 +161,15 @@ function characterAnims(name) {
       const f = rigs[0]({ body: { dx: i === 1 ? -1 : 0 }, [weapon]: { a: ang, dx: i === 1 ? -1 : 0 } });
       if (i === 0) sparkle(f, [T([26, 9]), T([27, 8]), T([27, 10]), T([28, 9]), T([26, 8]), T([26, 10])], [255, 220, 120]);
       if (i === 0) sparkle(f, [T([27, 9])], [255, 255, 240]);
+      return f;
+    });
+  } else if (name === 'monje') {
+    // Puñetazo: el puño se recoge, sale disparado con un destello de luz y vuelve.
+    const dx = [-1, 2, 1, 0];
+    out.attack = dx.map((d, i) => {
+      const f = rigs[i === 1 ? 2 : 0]({ body: { dx: i === 1 ? 1 : 0 }, head: { dx: i === 1 ? 1 : 0 }, [weapon]: { dx: d } });
+      if (i === 1) sparkle(f, [T([18, 8]), T([19, 7]), T([19, 9]), T([20, 8]), T([18, 7]), T([18, 9])], [255, 230, 140]);
+      if (i === 1) sparkle(f, [T([19, 8])], [255, 255, 240]);
       return f;
     });
   } else if (name === 'player') {
@@ -174,6 +196,7 @@ const ICE = ramp(['#0e1a3a', '#1f4a8a', '#3a8ad0', '#7ad0f0', '#c8f4ff', '#fffff
 const STEEL = ramp(['#2a2638', '#5a5670', '#9a98b0', '#d8d8e8', '#ffffff']);
 const DUST = ramp(['#3a2418', '#7a5030', '#b08048', '#e0b878', '#fff0c8']);
 const SHADOW = ramp(['#120a1c', '#2e1a48', '#5a3a8a', '#9a70d0', '#e0c8ff']);
+const HOLY = ramp(['#3a2408', '#8a5a10', '#d09020', '#ffd060', '#fff0b0', '#ffffff']);
 const HEAL = ramp(['#0a3a1a', '#1a8a3a', '#40d060', '#a0ff90', '#f0fff0']);
 
 // Valor por píxel + ruido que se mueve + corte + bandas de color con trama solo en los bordes (sección 4 de Codixel).
@@ -327,9 +350,9 @@ function orb(R, frames, cols) {
 
 // ---------- Atlas ----------
 const entries = {}; // nombre -> lista de Buf del mismo tamaño
-for (const k of SPRITE_NAMES) entries[k] = ART[k].frames.map((f) => polish(fromRows(f, ART[k].pal), ['player', 'centinela', 'gunner'].includes(k) ? {} : { lit: [70, 54, 80], rim: 0.22 }));
+for (const k of SPRITE_NAMES) entries[k] = ART[k].frames.map((f) => polish(fromRows(f, ART[k].pal), ['player', 'centinela', 'gunner', 'monje'].includes(k) ? {} : { lit: [70, 54, 80], rim: 0.22 }));
 for (const [k, [base, pal]] of Object.entries(VARIANTS)) entries[k] = ART[base].frames.map((f) => polish(fromRows(f, { ...ART[base].pal, ...pal }), { lit: [70, 54, 80], rim: 0.22 }));
-for (const c of ['player', 'centinela', 'gunner']) {
+for (const c of ['player', 'centinela', 'gunner', 'monje']) {
   const a = characterAnims(c);
   for (const [k, fr] of Object.entries(a)) entries[`${c}_${k}`] = fr;
 }
@@ -348,6 +371,8 @@ entries.fx_bolt_ice = orb(5, 4, ICE.slice(2));
 entries.fx_shard = orb(3, 2, ICE.slice(3));
 entries.fx_bullet = orb(3, 3, ramp(['#8a5a10', '#ffb030', '#fff0a0', '#ffffff']));
 entries.fx_muzzle = burst(7, 4, ramp(['#7a3a10', '#ff9a30', '#ffe080', '#ffffff']), { seed: 12, tongues: 0.9, hollow: 0.2 });
+entries.fx_holy = burst(40, 8, HOLY, { seed: 21, tongues: 0.6, hollow: 0.85 });
+entries.fx_spark = burst(8, 4, HOLY, { seed: 23, tongues: 0.9, hollow: 0.4 });
 entries.fx_impact = burst(8, 5, DUST, { seed: 14, tongues: 0.9, hollow: 0.7 });
 
 // Empaquetado simple por filas.
@@ -371,7 +396,7 @@ writeFileSync(new URL('art.json', OUT), JSON.stringify(meta));
 console.log(`assets/art.png ${atlas.w}x${atlas.h}, ${Object.keys(meta).length} sprites`);
 
 if (process.argv.includes('--preview')) {
-  const pick = ['gunner', 'gunner_idle', 'gunner_walk', 'gunner_attack', 'player', 'player_attack', 'centinela', 'centinela_walk', 'centinela_attack', 'grunt', 'brute', 'archer', 'guardian'];
+  const pick = ['monje', 'monje_idle', 'monje_walk', 'monje_attack', 'gunner', 'gunner_idle', 'gunner_attack', 'player', 'player_attack', 'centinela', 'centinela_walk', 'centinela_attack', 'grunt', 'brute', 'archer', 'guardian'];
   const items = [];
   for (const k of pick) entries[k].forEach((f, i) => items.push({ buf: f, label: i ? '' : k.replace('_', ' ').toUpperCase().slice(0, 14), scale: 5 }));
   P.save(P.sheet(items, { cols: 12, gap: 4 }), '/tmp/cx/prev-chars.png');

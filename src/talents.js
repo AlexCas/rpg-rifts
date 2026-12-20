@@ -109,6 +109,41 @@ export const TALENTS = {
       ],
     },
   ],
+  monje: [
+    {
+      id: 'punos', name: 'Puños', color: '#ffd070', desc: 'Combo y velocidad',
+      nodes: [
+        { id: 'p1', name: 'Manos veloces', max: 3, desc: (r) => `${pct(5)(r)} de velocidad de ataque.` },
+        { id: 'p2', name: 'Golpe templado', max: 3, desc: (r) => `Puño Radiante inflige ${pct(8)(r)} de daño.` },
+        { id: 'p3', name: 'Patada giratoria', max: 1, key: true, desc: () => 'El combo gana un cuarto golpe: una patada giratoria que golpea a todo alrededor.' },
+        { id: 'p4', name: 'Fervor ardiente', max: 3, desc: (r) => `Cada golpe de Puño Radiante tiene un ${15 * r}% de probabilidad de dar una carga de Fervor extra.` },
+        { id: 'p5', name: 'Llama interior', max: 3, desc: (r) => `Con las 5 cargas de Fervor llenas haces ${pct(5)(r)} de daño.` },
+        { id: 'p6', name: 'Combo infinito', max: 1, key: true, desc: () => 'El combo ya no se reinicia si dejas de golpear, y cada quinto Puño Radiante cae un rayo sagrado sobre el enemigo.' },
+      ],
+    },
+    {
+      id: 'juicio', name: 'Juicio', color: '#ffe8a0', desc: 'Palma y marcas',
+      nodes: [
+        { id: 'j1', name: 'Palma pesada', max: 3, desc: (r) => `Palma del Juicio inflige ${pct(12)(r)} de daño.` },
+        { id: 'j2', name: 'Alcance sagrado', max: 3, desc: (r) => `Palma del Juicio llega ${pct(12)(r)} más lejos y cubre un cono más ancho.` },
+        { id: 'j3', name: 'Marca contagiosa', max: 1, key: true, desc: () => 'Cuando muere una criatura marcada, la marca salta a 3 criaturas cercanas.' },
+        { id: 'j4', name: 'Sentencia', max: 3, desc: (r) => `Las criaturas marcadas reciben un ${15 + 5 * r}% más de daño (en vez de 15%).` },
+        { id: 'j5', name: 'Juicio firme', max: 3, desc: (r) => `Palma del Juicio aturde ${(0.4 * r).toFixed(1)} s, también a los élites (al Heraldo lo ralentiza).` },
+        { id: 'j6', name: 'Detonación', max: 1, key: true, desc: () => 'Palma del Juicio detona las marcas: cada criatura marcada que alcanza estalla en una explosión de luz.' },
+      ],
+    },
+    {
+      id: 'serenidad', name: 'Serenidad', color: '#a0e0ff', desc: 'Defensa',
+      nodes: [
+        { id: 'z1', name: 'Mantra prolongado', max: 3, desc: (r) => `Mantra dura ${r} s más.` },
+        { id: 'z2', name: 'Paso sereno', max: 3, desc: (r) => `${pct(3)(r)} de probabilidad de esquivar.` },
+        { id: 'z3', name: 'Campana protectora', max: 1, key: true, desc: () => 'Campana Sagrada te da un escudo que absorbe daño igual al 20% de tu vida durante 5 s.' },
+        { id: 'z4', name: 'Bloqueo', max: 3, desc: (r) => `${8 * r}% de probabilidad de bloquear un golpe y recibir la mitad de daño.` },
+        { id: 'z5', name: 'Cuerpo templado', max: 3, desc: (r) => `Recibes un ${4 * r}% menos de daño.` },
+        { id: 'z6', name: 'Iluminación', max: 1, key: true, desc: () => 'Al recibir un golpe mortal quedas con 1 de vida e invulnerable 2 s. Una vez por grieta.' },
+      ],
+    },
+  ],
 };
 
 export const TALENT_CAP = 30;

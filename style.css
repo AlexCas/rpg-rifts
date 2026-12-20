@@ -175,8 +175,8 @@ h1 { font-size: 34px; text-shadow: 3px 3px 0 #3a1a10; }
 #stick-knob { background: rgba(224,176,80,0.5); }
 #hub { background: radial-gradient(ellipse at center, #1e1230 0%, #08060b 75%); }
 .stat-row { border-bottom: 1px dashed #241c2e; }
-.class-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
-.class-pick.first { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.class-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 4px; }
+.class-pick.first { grid-template-columns: repeat(2, 1fr); }
 .class-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; opacity: 0.6; }
 .class-card img { width: 48px; image-rendering: pixelated; }
 .class-card b { font-size: 16px; color: #e0b050; }
