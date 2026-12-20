@@ -69,12 +69,21 @@ Cada clase tiene 3 ramas de 6 nodos encadenados (Personaje → Talentos). Se gan
 
 Tercera clase, a distancia. Pistola rápida (Disparo, clic izq.), Láser (clic der., atraviesa en línea hasta un muro), Rodada (Espacio), Lluvia de balas (Q, círculo donde apuntas que golpea cada 0.25 s) y Sobrecarga (E, +60% de velocidad de ataque). Talentos: Gatillo (velocidad de ataque y daño general, ráfagas), Láser (más daño, lanzamiento más rápido, 2 y 3 haces, cañón de carga manteniendo el clic) y Metralla (área, daño, duración, vulnerabilidad, ralentización y detonación final).
 
+## Monje Sagrado
+
+Cuarta clase, cuerpo a cuerpo con defensa propia. Puño Radiante (clic izq., combo de 3 golpes; el tercero suelta una onda de luz), Palma del Juicio (clic der., cono que empuja y marca: las criaturas marcadas reciben +15% de daño durante 5 s), Paso del Viento (Espacio, dash que atraviesa y golpea), Campana Sagrada (Q, salta al punto y deja suelo consagrado 3 s que daña y ralentiza) y Mantra (E, 6 s con +50% de armadura y 30% menos de daño recibido).
+
+Recurso: **Fervor**, hasta 5 cargas. Cada Puño que acierta da 1 (y cada criatura que atraviesa Paso del Viento); tras 4 s sin golpear se pierde una por segundo. Palma y Campana gastan todas las cargas: +30% de daño por carga, más el atributo de rol. Las cargas se ven como cuentas sobre la cabeza del Monje.
+
+Talentos: Puños (velocidad de ataque, daño del combo, patada giratoria como cuarto golpe, Fervor extra, bono con Fervor lleno y Combo infinito: el combo no se reinicia y cada quinto golpe cae un rayo), Juicio (daño y alcance de la Palma, marcas que saltan al morir, marcas más fuertes, aturdir también a élites y Detonación: la Palma hace estallar las marcas) y Serenidad (Mantra más largo, esquiva, escudo de la Campana, bloqueo, reducción de daño e Iluminación: un golpe mortal te deja con 1 de vida e invulnerable 2 s, una vez por grieta).
+
 ## Atributos de rol
 
 Dos atributos de objeto valen mucho para una clase y poco para la otra, para que el encantamiento tenga decisiones de rol. En la ficha del objeto llevan la etiqueta de la clase a la que favorecen.
 
 - Daño de proyectiles (5–12%): saetas del Arcanista, balas y láser del Gunner, esquirlas y ondas de acero.
-- Robo de vida cuerpo a cuerpo (0.5–1.5%): Tajo, Torbellino y Embestida del Centinela.
+- Robo de vida cuerpo a cuerpo (0.5–1.5%): Tajo, Torbellino y Embestida del Centinela, y los golpes del Monje.
+- Daño por carga de Fervor (3–8%): solo para el Monje Sagrado; se suma al 30% por carga que gastan Palma y Campana.
 
 ## Curación
 

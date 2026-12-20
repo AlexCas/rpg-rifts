@@ -1,7 +1,7 @@
 // Simulación y renderizado de una grieta.
 import {
   TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED,
-  scale, MONSTERS, ELITE_AFFIXES, PYLONS, CLASSES,
+  scale, MONSTERS, ELITE_AFFIXES, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE,
 } from './config.js';
 import { generateMap } from './map.js';
 import { rollItem, armorReduction, RARITY, isMythic, goldScale } from './loot.js';
@@ -58,6 +58,7 @@ export class Rift {
       buffs: { ira: 0, viento: 0, egida: 0, tormenta: 0, fury: 0 },
       invuln: 0, dead: false, respawn: 0, deaths: 0, flash: 0, conduitT: 0,
       facing: 0, atkAnim: 0, shield: 0, shieldT: 0, slashN: 0, dashWindow: 0, dashCdLeft: 0,
+      fervor: 0, fervorT: 0, combo: 0, comboT: 0, fistN: 0, leap: null, enlightened: false,
     };
     this.camX = start.x; this.camY = start.y;
     this.populate(start);
@@ -334,6 +335,22 @@ export class Rift {
     p.calmT = (p.calmT || 0) + dt;
     if (p.calmT > 3) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.04 * dt);
 
+    // Fervor (Monje): tras 4 s sin golpear se pierde una carga por segundo.
+    if (p.fervor > 0) {
+      p.fervorT += dt;
+      if (p.fervorT > 4) { p.fervor = Math.max(0, p.fervor - dt); }
+    }
+    p.comboT += dt;
+    // Salto de Campana Sagrada: vuela en arco hasta el punto y cae con el golpe.
+    if (p.leap) {
+      const L = p.leap;
+      L.t += dt;
+      const k = Math.min(1, L.t / L.max);
+      p.x = L.sx + (L.tx - L.sx) * k; p.y = L.sy + (L.ty - L.sy) * k;
+      p.invuln = Math.max(p.invuln, 0.05);
+      if (k >= 1) { p.leap = null; this.collide(p); this.landBell(p.x, p.y, L.fervor); }
+      return;
+    }
     // Embestida en curso: el movimiento lo controla la habilidad.
     if (p.charge) {
       const c = p.charge;
@@ -343,11 +360,13 @@ export class Rift {
       for (const m of this.monsters) {
         if (c.hit.has(m) || dist2(m.x, m.y, p.x, p.y) > (m.r + p.r + 26) ** 2) continue;
         c.hit.add(m);
-        this.damageMonster(m, this.rollDamage(2.4, m, true, 'melee'), { kb: 260, from: p });
+        this.damageMonster(m, this.rollDamage(c.coef ?? 2.4, m, true, 'melee'), { kb: c.kb ?? 260, from: p });
         if (m.hp <= 0 && this.tal('r3')) p.cd.charge = 0;
-        if (!m.guardian) m.frozen = Math.max(m.frozen, 0.6);
+        if (!m.guardian && c.stun !== 0) m.frozen = Math.max(m.frozen, c.stun ?? 0.6);
+        if (c.wind) { this.fx('spark', m.x, m.y - 8, 14, 0.25); this.gainFervor(1); }
       }
-      if (Math.random() < 0.8) this.effects.push({ kind: 'after', x: ox, y: oy, t: 0.25, max: 0.25, flip: Math.cos(p.facing) < 0 });
+      if (c.wind) { if (Math.random() < 0.7) this.effects.push({ kind: 'wind', x: ox, y: oy, a: Math.atan2(c.vy, c.vx), t: 0.3, max: 0.3 }); }
+      else if (Math.random() < 0.8) this.effects.push({ kind: 'after', x: ox, y: oy, t: 0.25, max: 0.25, flip: Math.cos(p.facing) < 0 });
       if (c.t <= 0 || (Math.abs(p.x - ox) + Math.abs(p.y - oy) < 1)) {
         p.charge = null;
         if (st.powers.has('pasoSombrio')) this.playerBlast(p.x, p.y, 120, 2.5, '#ff9a5a', true);
@@ -387,7 +406,8 @@ export class Rift {
     // Qué ranuras se activan este fotograma.
     let basic = inp.mouse.left || inp.pressed.has('click0');
     if (inp.auto && target) {
-      basic = this.cls !== 'centinela' || dist2(target.x, target.y, p.x, p.y) < (this.slashRange() + target.r + 10) ** 2;
+      const reach = this.cls === 'monje' ? this.fistRange() : this.slashRange();
+      basic = !this.C.melee || dist2(target.x, target.y, p.x, p.y) < (reach + target.r + 10) ** 2;
     }
     const want = [
       basic,
@@ -405,7 +425,7 @@ export class Rift {
     }
     const aspdMult = (p.buffs.viento > 0 ? 1.4 : 1) * (this.cls === 'gunner' && p.buffs.fury > 0 ? 1.6 + 0.1 * this.tal('g5') : 1);
     this.C.skills.forEach((sk, i) => {
-      if (!want[i] || p.cd[sk.id] > 0) return;
+      if (!want[i] || p.cd[sk.id] > 0 || p.leap || p.charge) return;
       p.cd[sk.id] = i === 0 ? 1 / (st.attacksPerSec * aspdMult) : this.skillCd(i);
       this.useSkill(sk.id, ctx);
     });
@@ -439,6 +459,119 @@ export class Rift {
   }
 
   slashRange() { return (this.st.powers.has('torrente') ? 95 : 72) * (1 + 0.08 * this.tal('s5')); }
+  fistRange() { return this.st.powers.has('torrente') ? 88 : 66; }
+
+  // ----- Fervor del Monje -----
+  gainFervor(n) {
+    const p = this.player;
+    p.fervor = Math.min(FERVOR_MAX, Math.floor(p.fervor) + n);
+    p.fervorT = 0;
+  }
+  // Gasta todas las cargas y devuelve el multiplicador de daño que dan.
+  spendFervor() {
+    const p = this.player, n = Math.floor(p.fervor);
+    p.fervor = 0;
+    if (n > 0) this.effects.push({ kind: 'ring', x: p.x, y: p.y - 6, r: 26 + n * 6, t: 0.3, max: 0.3, color: '#ffe080' });
+    return { n, mult: 1 + n * (FERVOR_PER_CHARGE + (this.st.fervor || 0)) / 100 };
+  }
+  // Monstruos dentro de un cono (o círculo, si arc >= 2π) frente al jugador.
+  inCone(range, arc, a = this.player.facing) {
+    const p = this.player, out = [];
+    for (const m of this.monsters) {
+      const d = Math.sqrt(dist2(m.x, m.y, p.x, p.y));
+      if (d > range + m.r) continue;
+      let da = Math.atan2(m.y - p.y, m.x - p.x) - a;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (arc < Math.PI * 2 && Math.abs(da) > arc / 2 && d > m.r + p.r) continue;
+      out.push(m);
+    }
+    return out;
+  }
+  markMonster(m) { m.mark = 5; }
+  // Puño Radiante: combo de 3 golpes (4 con Patada giratoria); el tercero suelta una onda de luz.
+  monkFist() {
+    const p = this.player, st = this.st, a = p.facing;
+    if (!this.tal('p6') && p.comboT > 1.2) p.combo = 0;
+    const steps = this.tal('p3') ? 4 : 3;
+    const step = p.combo % steps;
+    p.combo = step + 1; p.comboT = 0;
+    p.swingT = 0.16; p.atkAnim = 0.24;
+    const spin = step === 3;
+    const range = this.fistRange() * (spin ? 1.25 : 1), arc = spin ? Math.PI * 2 : st.powers.has('torrente') ? 2.4 : 1.5;
+    const coef = this.C.basicCoef * (1 + 0.08 * this.tal('p2')) * [1, 1, 1.5, 1.6][step];
+    const hx = p.x + Math.cos(a) * 30, hy = p.y - 8 + Math.sin(a) * 30;
+    if (spin) this.effects.push({ kind: 'slash', x: p.x, y: p.y - 6, a, arc: Math.PI * 2, r: range, t: 0.22, max: 0.22, dir: 1, color: '#ffe6a0' });
+    else {
+      this.effects.push({ kind: 'slash', x: p.x, y: p.y - 6, a, arc: arc * 0.8, r: range, t: 0.12, max: 0.12, dir: step % 2 ? -1 : 1, color: step === 2 ? '#fff0b0' : '#ffe6a0' });
+      this.fx('spark', hx, hy, step === 2 ? 16 : 11, 0.2);
+    }
+    const hits = this.inCone(range, arc);
+    for (const m of hits) this.damageMonster(m, this.rollDamage(coef, m, spin, 'melee'), { kb: step >= 2 ? 170 : 70, from: p });
+    if (hits.length) {
+      this.gainFervor(1 + (Math.random() < 0.15 * this.tal('p4') ? 1 : 0));
+      this.shake = Math.max(this.shake, step >= 2 ? 3 : 1);
+    }
+    if (step === 2 || st.powers.has('eco')) {
+      const big = step === 2;
+      this.projectiles.push({ x: p.x + Math.cos(a) * 20, y: p.y - 6 + Math.sin(a) * 20, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520,
+        r: big ? 15 : 11, coef: big ? 0.8 : 0.5, life: big ? 0.38 : 0.3, owner: 'player', pierce: true, hit: new Set(), color: '#ffe8a0', wave: true, holy: true, kind: 'melee' });
+    }
+    // Combo infinito (p6): cada quinto golpe cae un rayo sobre el enemigo más cercano por delante.
+    p.fistN++;
+    if (this.tal('p6') && p.fistN % 5 === 0) {
+      const t = this.inCone(300, 2.2).sort((u, v) => dist2(u.x, u.y, p.x, p.y) - dist2(v.x, v.y, p.x, p.y))[0];
+      const tx = t ? t.x : p.x + Math.cos(a) * 120, ty = t ? t.y : p.y + Math.sin(a) * 120;
+      for (const m of this.monsters) if (dist2(m.x, m.y, tx, ty) < (70 + m.r) ** 2) this.damageMonster(m, this.rollDamage(3, m, true, 'melee'), { kb: 120, from: { x: tx, y: ty } });
+      this.effects.push({ kind: 'bolt', x: tx, y: ty, t: 0.3, max: 0.3 });
+      this.fx('holy', tx, ty, 70, 0.4);
+      this.shake = Math.max(this.shake, 5);
+    }
+  }
+  // Palma del Juicio: cono que empuja, marca y gasta el Fervor.
+  monkPalm() {
+    const p = this.player, a = p.facing;
+    const range = 135 * (1 + 0.12 * this.tal('j2')), arc = 1.6 * (1 + 0.08 * this.tal('j2'));
+    const { n, mult } = this.spendFervor();
+    const coef = 2.2 * (1 + 0.12 * this.tal('j1')) * mult;
+    p.castT = 0.2; p.atkAnim = 0.24; p.swingT = 0.22;
+    this.effects.push({ kind: 'cone', x: p.x, y: p.y - 8, a, arc, r: range, t: 0.3, max: 0.3, power: n });
+    const stun = 0.4 * this.tal('j5');
+    for (const m of this.inCone(range, arc)) {
+      // Detonación (j6): las marcas que ya tenía estallan.
+      if (this.tal('j6') && m.mark > 0) {
+        m.mark = 0;
+        this.playerBlast(m.x, m.y, 80, 1.8 * mult, '#ffe080', true, 0, 'holy');
+      }
+      this.damageMonster(m, this.rollDamage(coef, m, true, 'melee'), { kb: 300, from: p });
+      if (m.hp <= 0) continue;
+      this.markMonster(m);
+      if (stun) { if (m.guardian) m.slow = Math.max(m.slow, stun * 2); else m.frozen = Math.max(m.frozen, stun); }
+    }
+    this.shake = Math.max(this.shake, 3 + n);
+  }
+  // Campana Sagrada: salta al punto y, al caer, golpea y consagra el suelo.
+  monkBell(aim) {
+    const p = this.player, a = p.facing;
+    const d = Math.min(330, Math.hypot(aim.x - p.x, aim.y - p.y));
+    let tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
+    // No caer dentro de un muro: retrocede hasta suelo libre.
+    let k = d;
+    while (k > 0 && (this.wallAt(tx, ty) || !this.lineOfSight(p.x, p.y, tx, ty))) { k -= 10; tx = p.x + Math.cos(a) * k; ty = p.y + Math.sin(a) * k; }
+    p.leap = { sx: p.x, sy: p.y, tx, ty, t: 0, max: 0.32, fervor: this.spendFervor().mult };
+  }
+  landBell(x, y, mult) {
+    const r = 115, coef = 2 * mult;
+    this.playerBlast(x, y, r, coef, '#ffe080', true, 0, 'holy');
+    this.hazards.push({ owner: 'player', holy: true, x, y, r, t: 0, max: 3, life: 3, tick: 0.5, coef: 0.45 });
+    this.shake = Math.max(this.shake, 7);
+    // Campana protectora (z3)
+    if (this.tal('z3')) { const p = this.player; p.shield = Math.max(p.shield, p.maxHp * 0.2); p.shieldT = 5; }
+    if (this.st.powers.has('meteoroDoble')) setTimeout(() => {
+      if (this.ended || this.state === 'complete') return;
+      this.playerBlast(x, y, r, 2, '#ffe080', true, 0, 'holy');
+      this.shake = Math.max(this.shake, 5);
+    }, 600);
+  }
 
   useSkill(id, { aim, mx, my, charge = 0 }) {
     const p = this.player, st = this.st;
@@ -541,6 +674,22 @@ export class Rift {
         p.buffs.fury = (st.powers.has('furiaEterna') ? 2 : 1) * (5 + this.tal('g4'));
         this.onMessage('¡Sobrecarga!', '#ffb040');
         this.effects.push({ kind: 'ring', x: p.x, y: p.y, r: 50, t: 0.35, max: 0.35, color: '#ffb040' });
+        break;
+      // ----- Monje Sagrado -----
+      case 'fist': this.monkFist(); break;
+      case 'palm': this.monkPalm(); break;
+      case 'bell': this.monkBell(aim); break;
+      case 'windstep': {
+        const wa = this.input.auto && (mx || my) ? p.moveDir : a;
+        p.facing = wa;
+        p.charge = { vx: Math.cos(wa) * 1050, vy: Math.sin(wa) * 1050, t: 0.24, hit: new Set(), coef: 1.6, kb: 120, stun: 0, wind: true };
+        p.invuln = Math.max(p.invuln, 0.3);
+        break;
+      }
+      case 'mantra':
+        p.buffs.fury = (st.powers.has('furiaEterna') ? 2 : 1) * (6 + this.tal('z1'));
+        this.onMessage('¡Mantra!', '#ffe080');
+        this.effects.push({ kind: 'ring', x: p.x, y: p.y, r: 60, t: 0.45, max: 0.45, color: '#ffe080' });
         break;
       // ----- Centinela -----
       case 'slash': {
@@ -697,8 +846,10 @@ export class Rift {
       if (st.powers.has('vacio')) d *= 1.6;
     }
     if (st.powers.has('escarcha') && m.frozen > 0) d *= 1.4;
-    if (p.buffs.fury > 0) d *= this.cls === 'centinela' ? 1.3 : this.cls === 'gunner' ? 1 : 1.5;
+    if (p.buffs.fury > 0) d *= this.cls === 'centinela' ? 1.3 : this.cls === 'arcanista' ? 1.5 : 1;
     if (m.vuln > 0) d *= 1.15;
+    if (m.mark > 0) d *= 1.15 + 0.05 * this.tal('j4');
+    if (this.tal('p5') && p.fervor >= FERVOR_MAX) d *= 1 + 0.05 * this.tal('p5');
     if (p.buffs.ira > 0) d *= 5;
     const critChance = st.crit + (m.frozen > 0 ? 6 * this.tal('e5') : 0);
     const crit = Math.random() < critChance / 100;
@@ -740,6 +891,12 @@ export class Rift {
         this.projectiles.push({ x: m.x, y: m.y, vx: Math.cos(b) * 420, vy: Math.sin(b) * 420, r: 5, coef: 0.7, life: 0.5,
           owner: 'player', pierce: false, hit: new Set([m]), color: '#c8f4ff', kind: 'proj' });
       }
+    }
+    // Marca contagiosa (j3): la marca salta a 3 criaturas cercanas.
+    if (m.mark > 0 && this.tal('j3')) {
+      const near = this.monsters.filter((o) => o !== m && o.hp > 0 && dist2(o.x, o.y, m.x, m.y) < 180 * 180)
+        .sort((u, v) => dist2(u.x, u.y, m.x, m.y) - dist2(v.x, v.y, m.x, m.y)).slice(0, 3);
+      for (const o of near) { this.markMonster(o); this.effects.push({ kind: 'zap', x: m.x, y: m.y - 10, x2: o.x, y2: o.y - 10, t: 0.18, color: '#ffe080' }); }
     }
     const xp = m.xp * scale.xp(this.L);
     this.xp += xp;
@@ -826,9 +983,16 @@ export class Rift {
       this.text(p.x + rand(-6, 6), p.y - 26, 'Esquivado', '#c0e0ff', 12);
       return;
     }
-    let d = amount * (1 - armorReduction(this.st.armor, this.L));
+    // Mantra (Monje): +50% de armadura y 30% menos de daño mientras dura.
+    const mantra = this.cls === 'monje' && p.buffs.fury > 0;
+    let d = amount * (1 - armorReduction(this.st.armor * (mantra ? 1.5 : 1), this.L));
     if (this.st.powers.has('caparazon') && p.hp < p.maxHp * 0.5) d *= 0.65;
-    if (this.cls === 'centinela' && p.buffs.fury > 0) d *= 0.7;
+    if ((this.cls === 'centinela' || mantra) && p.buffs.fury > 0) d *= 0.7;
+    // Bloqueo (z4)
+    if (this.tal('z4') && Math.random() < 0.08 * this.tal('z4')) {
+      d *= 0.5;
+      this.text(p.x + rand(-6, 6), p.y - 40, 'Bloqueado', '#ffe8a0', 12);
+    }
     d *= 1 - (this.st.dr || 0) / 100;
     // Espinas (b3)
     if (melee && source && source.hp > 0 && this.tal('b3')) {
@@ -846,6 +1010,12 @@ export class Rift {
     p.hp -= d;
     // Juramento inquebrantable (b6)
     if (p.hp <= 0 && this.cls === 'centinela' && p.buffs.fury > 0 && this.tal('b6')) p.hp = 1;
+    // Iluminación (z6): una vez por grieta, un golpe mortal te deja con 1 de vida e invulnerable.
+    if (p.hp <= 0 && this.tal('z6') && !p.enlightened) {
+      p.enlightened = true; p.hp = 1; p.invuln = 2;
+      this.onMessage('¡Iluminación!', '#fff0b0');
+      this.fx('holy', p.x, p.y - 8, 60, 0.5);
+    }
     p.flash = 0.12;
     if (source && source.affixes && source.affixes.includes('vampirico')) {
       source.hp = Math.min(source.maxHp, source.hp + d * 3);
@@ -881,6 +1051,7 @@ export class Rift {
       m.strikeT = Math.max(0, (m.strikeT || 0) - dt);
       m.slow = Math.max(0, m.slow - dt);
       if (m.vuln > 0) m.vuln -= dt;
+      if (m.mark > 0) m.mark -= dt;
       if (m.burnT > 0) {
         m.burnT -= dt;
         m.burnTick = (m.burnTick || 0) - dt;
@@ -1132,6 +1303,17 @@ export class Rift {
             this.fx('fire', h.x, h.y, h.r, 0.45);
             this.shake = Math.max(this.shake, 6);
           }
+        } else if (h.holy) {
+          // Suelo consagrado: daña y ralentiza cada 0.5 s.
+          h.tick -= dt;
+          if (h.tick <= 0) {
+            h.tick = 0.5;
+            for (const m of this.monsters) {
+              if (dist2(m.x, m.y, h.x, h.y) > (h.r + m.r) ** 2) continue;
+              this.damageMonster(m, this.rollDamage(h.coef, m, true, 'melee'), { kb: 0, from: h, quiet: Math.random() < 0.5 });
+              m.slow = Math.max(m.slow, 0.7);
+            }
+          }
         } else if (h.barrage) {
           // Lluvia de balas: golpea todo el círculo cada 0.25 s.
           h.tick -= dt;
@@ -1308,6 +1490,25 @@ export class Rift {
             ctx.fillStyle = '#ffe080'; ctx.fillRect(Math.round(mx) - 5, Math.round(my) - 5, 10, 10);
           }
         }
+      } else if (h.holy) {
+        // Suelo consagrado: círculo dorado con un anillo de runas que gira.
+        const fade = Math.min(1, h.life / 0.5);
+        ctx.globalAlpha = 0.16 * fade; ctx.fillStyle = '#ffd060';
+        ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.75 * fade; ctx.strokeStyle = '#ffe080'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(h.x, h.y, h.r * 0.62, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fff0b0';
+        for (let k = 0; k < 12; k++) {
+          const a = k / 12 * Math.PI * 2 + now * 0.8, rx = h.x + Math.cos(a) * h.r * 0.81, ry = h.y + Math.sin(a) * h.r * 0.81;
+          ctx.fillRect(Math.round(rx) - 2, Math.round(ry) - (k % 2 ? 4 : 2), 4, k % 2 ? 8 : 4);
+        }
+        for (let k = 0; k < 6; k++) {
+          const ph = (now * 0.9 + k / 6) % 1, a = k * 2.1, d = h.r * (0.2 + 0.6 * ((k * 0.37) % 1));
+          ctx.globalAlpha = (1 - ph) * 0.9 * fade;
+          ctx.fillRect(Math.round(h.x + Math.cos(a) * d) - 1, Math.round(h.y + Math.sin(a) * d - ph * 40) - 1, 3, 3);
+        }
+        ctx.globalAlpha = 1;
       } else if (h.barrage) {
         // Círculo de la lluvia y balas que caen.
         ctx.globalAlpha = 0.18; ctx.fillStyle = '#ffd040';
@@ -1456,6 +1657,15 @@ export class Rift {
           ctx.fillRect(Math.round(fxp) - 2, Math.round(fyp) - 2, 4, 4);
         }
       }
+      if (m.mark > 0) {
+        // Marca del Juicio: rombo dorado sobre la cabeza que parpadea al apagarse.
+        const mx = Math.round(m.x), my = Math.round(top - 14 + Math.sin(now * 4 + m.seed) * 2);
+        ctx.globalAlpha = m.mark < 1 ? 0.5 + 0.5 * Math.sin(now * 20) : 1;
+        ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(mx, my - 7); ctx.lineTo(mx + 6, my); ctx.lineTo(mx, my + 7); ctx.lineTo(mx - 6, my); ctx.fill();
+        ctx.fillStyle = '#ffd060'; ctx.beginPath(); ctx.moveTo(mx, my - 5); ctx.lineTo(mx + 4, my); ctx.lineTo(mx, my + 5); ctx.lineTo(mx - 4, my); ctx.fill();
+        ctx.fillStyle = '#fff8d0'; ctx.fillRect(mx - 1, my - 2, 2, 3);
+        ctx.globalAlpha = 1;
+      }
       if (m.shieldT > 0) {
         ctx.strokeStyle = '#f0f0a0'; ctx.lineWidth = 3; ctx.globalAlpha = 0.8;
         ctx.beginPath(); ctx.arc(m.x, (feet + top) / 2, (set.h * scale) / 2 + 4, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
@@ -1488,6 +1698,17 @@ export class Rift {
         drawFx(ctx, orbName, Math.floor(now * 16) % os.frames.length, pr.x - pr.vx * 0.018, pr.y - pr.vy * 0.018, sc * 0.8);
         ctx.globalAlpha = 1;
         drawFx(ctx, orbName, Math.floor(now * 16) % os.frames.length, pr.x, pr.y, sc);
+        continue;
+      }
+      if (pr.holy) {
+        // Onda de luz del Monje: media luna dorada con núcleo blanco.
+        const a = Math.atan2(pr.vy, pr.vx);
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        for (const [w, col, al, off] of [[8, '#ffb040', 0.35, 6], [5, '#ffe080', 0.9, 0], [2, '#ffffff', 1, -2]]) {
+          ctx.globalAlpha = al * Math.min(1, pr.life * 6); ctx.strokeStyle = col; ctx.lineWidth = w;
+          ctx.beginPath(); ctx.arc(pr.x - Math.cos(a) * (pr.r + off), pr.y - Math.sin(a) * (pr.r + off), pr.r * 1.3, a - 1.1, a + 1.1); ctx.stroke();
+        }
+        ctx.restore();
         continue;
       }
       const r = Math.round(pr.r);
@@ -1550,6 +1771,36 @@ export class Rift {
         ctx.globalAlpha = 0.9 * k; ctx.fillStyle = e.charged ? '#ffc060' : '#ff6080'; ctx.fillRect(0, -w / 2, L, w);
         ctx.globalAlpha = k; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, -w * 0.18, L, Math.max(2, w * 0.36));
         for (let i = 0; i < L; i += 24) { ctx.fillStyle = '#fff0f0'; ctx.fillRect(i + ((now * 900) % 24), -w * 0.6 + ((i * 7) % Math.max(1, w * 1.2)), 3, 3); }
+      } else if (e.kind === 'cone') {
+        // Palma del Juicio: abanico de luz que se abre y se apaga; más brillante con más Fervor.
+        const k = 1 - e.t / e.max, R = e.r * (0.55 + 0.45 * Math.min(1, k * 2.5));
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = (1 - k) * (0.35 + 0.08 * e.power); ctx.fillStyle = '#ffd060';
+        ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, R, e.a - e.arc / 2, e.a + e.arc / 2); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#fff4c0'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(e.x, e.y, R, e.a - e.arc / 2, e.a + e.arc / 2); ctx.stroke();
+        ctx.lineWidth = 2;
+        for (let i = -2; i <= 2; i++) {
+          const b = e.a + (i / 2) * e.arc * 0.42;
+          ctx.beginPath(); ctx.moveTo(e.x + Math.cos(b) * 18, e.y + Math.sin(b) * 18); ctx.lineTo(e.x + Math.cos(b) * R * 0.9, e.y + Math.sin(b) * R * 0.9); ctx.stroke();
+        }
+      } else if (e.kind === 'wind') {
+        // Paso del Viento: rachas blancas detrás del Monje.
+        const k = e.t / e.max;
+        ctx.translate(e.x, e.y - 6); ctx.rotate(e.a);
+        ctx.globalAlpha = k * 0.8; ctx.fillStyle = '#e8f4ff';
+        for (const [oy, len] of [[-12, 34], [0, 48], [12, 30]]) ctx.fillRect(Math.round(-len * (1.2 - k)), oy, Math.round(len * k), 3);
+      } else if (e.kind === 'bolt') {
+        // Rayo sagrado (Combo infinito): cae desde arriba en zigzag.
+        const k = e.t / e.max;
+        ctx.globalCompositeOperation = 'lighter';
+        let x = e.x, y = e.y - 260;
+        const pts = [[x, y]];
+        for (let i = 1; i <= 7; i++) pts.push([e.x + ((i * 37) % 23 - 11) * (i < 7 ? 1 : 0), e.y - 260 + (260 * i) / 7]);
+        for (const [w, col] of [[9, '#ffb040'], [4, '#fff0a0'], [2, '#ffffff']]) {
+          ctx.globalAlpha = k; ctx.strokeStyle = col; ctx.lineWidth = w;
+          ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
+        }
       } else if (e.kind === 'zap' || e.kind === 'trail') {
         ctx.globalAlpha = Math.min(1, e.t * 5); ctx.strokeStyle = e.color; ctx.lineWidth = e.kind === 'zap' ? 3 : 8;
         ctx.beginPath(); ctx.moveTo(e.x, e.y);
@@ -1622,7 +1873,17 @@ export class Rift {
       ctx.strokeStyle = '#f0e060'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.lineDashOffset = -now * 30;
       ctx.beginPath(); ctx.arc(p.x, p.y - 10, 32, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
-    if (p.buffs.ira > 0 || p.buffs.fury > 0) {
+    if (this.cls === 'monje' && p.buffs.fury > 0) {
+      // Mantra: anillo de cuentas doradas que gira alrededor del Monje.
+      ctx.fillStyle = 'rgba(255,220,120,0.18)';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, 30, 12, 0, 0, Math.PI * 2); ctx.fill();
+      for (let k = 0; k < 8; k++) {
+        const a = k / 8 * Math.PI * 2 + now * 2, bx = p.x + Math.cos(a) * 30, by = p.y - 6 + Math.sin(a) * 12;
+        ctx.fillStyle = '#000'; ctx.fillRect(Math.round(bx) - 3, Math.round(by) - 3, 6, 6);
+        ctx.fillStyle = k % 2 ? '#ffe080' : '#ffb040'; ctx.fillRect(Math.round(bx) - 2, Math.round(by) - 2, 4, 4);
+      }
+    }
+    if (p.buffs.ira > 0 || (p.buffs.fury > 0 && this.cls !== 'monje')) {
       ctx.fillStyle = this.cls !== 'arcanista' && p.buffs.fury > 0 ? 'rgba(255,170,60,0.28)' : 'rgba(255,40,40,0.25)';
       const pr = 22 + Math.sin(now * 8) * 3;
       ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, pr, pr * 0.4, 0, 0, Math.PI * 2); ctx.fill();
@@ -1645,9 +1906,21 @@ export class Rift {
       if (!A) rot += (flip ? -1 : 1) * 0.18 * k;
     }
     if (p.charge) { rot = (flip ? -1 : 1) * 0.25; sx = 1.1; sy = 0.92; }
-    ctx.globalAlpha = p.invuln > 0 && !p.charge ? 0.55 + Math.sin(now * 30) * 0.3 : 1;
+    if (p.leap) { const k = p.leap.t / p.leap.max; y -= Math.sin(Math.PI * k) * 46; rot = (flip ? -1 : 1) * Math.PI * 2 * k; }
+    ctx.globalAlpha = p.invuln > 0 && !p.charge && !p.leap ? 0.55 + Math.sin(now * 30) * 0.3 : 1;
     this.drawSprite(ctx, set, frame, x, y, 3, flip, null, sx, sy, rot);
     if (p.flash > 0) this.drawSprite(ctx, set, frame, x, y, 3, flip, 'white', sx, sy, rot);
+    // Fervor: hasta 5 cuentas sobre la cabeza del Monje.
+    if (this.cls === 'monje') {
+      const n = Math.floor(p.fervor), full = n >= 5;
+      for (let k = 0; k < 5; k++) {
+        const bx = Math.round(p.x - 20 + k * 10), by = Math.round(p.y - 50 + (full ? Math.sin(now * 8 + k) * 1.5 : 0));
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#000'; ctx.fillRect(bx - 4, by - 4, 8, 8);
+        ctx.fillStyle = k < n ? (full ? '#fff0a0' : '#ffc040') : '#3a2a20'; ctx.fillRect(bx - 3, by - 3, 6, 6);
+        if (k < n) { ctx.fillStyle = '#fffbe8'; ctx.fillRect(bx - 2, by - 2, 2, 2); }
+      }
+    }
     // Carga del láser: una chispa que crece en la boca del cañón.
     if (p.laserCharge > 0) {
       const k = p.laserCharge / 1.2, gx = p.x + Math.cos(p.facing) * 38, gy = p.y - 9 + Math.sin(p.facing) * 38;

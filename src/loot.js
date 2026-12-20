@@ -31,20 +31,24 @@ const AFFIXES = [
   // Atributos de rol: valen mucho para una clase y poco para la otra.
   { id: 'proj', label: (v) => `+${v}% daño de proyectiles`, min: 5, max: 12, role: 'ranged' },
   { id: 'leech', label: (v) => `${v}% del daño cuerpo a cuerpo se convierte en vida`, min: 0.5, max: 1.5, dec: 1, role: 'melee' },
+  { id: 'fervor', label: (v) => `+${v}% daño por carga de Fervor gastada`, min: 3, max: 8, role: 'monje' },
 ];
-// Tipo de clase al que favorece un atributo: 'ranged' (a distancia), 'melee' (cuerpo a cuerpo) o null.
+// A quién favorece un atributo: 'ranged' (a distancia), 'melee' (cuerpo a cuerpo), una clase concreta o null.
 export const affixRole = (a) => AFFIXES.find((x) => x.id === a.id).role || null;
+// Si un atributo de rol le sirve a la clase, y cómo se muestra.
+export const roleFits = (role, cls) => role === cls || role === (CLASSES[cls].melee ? 'melee' : 'ranged');
+export const roleName = (role) => (role === 'melee' ? 'Cuerpo a cuerpo' : role === 'ranged' ? 'A distancia' : CLASSES[role].name);
 
 // Poderes míticos: cada uno tiene una versión para cada clase.
 export const POWERS = {
-  torrente: { arcanista: 'Saeta de Umbra dispara 3 saetas en abanico.', centinela: 'Tajo cubre un arco mucho más amplio y llega más lejos.', gunner: 'Disparo sale siempre en abanico de 3 balas.' },
-  eco: { arcanista: 'Saeta de Umbra atraviesa a todos los enemigos.', centinela: 'Tajo lanza una onda de acero que atraviesa enemigos.', gunner: 'Las balas de Disparo atraviesan a todos los enemigos.' },
-  meteoroDoble: { arcanista: 'Lluvia de Ascuas cae una segunda vez.', centinela: 'Torbellino gira una segunda vez.', gunner: 'Lluvia de balas cae una segunda vez.' },
-  pasoSombrio: { arcanista: 'Paso del Velo deja una explosión de sombra en el origen.', centinela: 'Embestida termina con una explosión.', gunner: 'Rodada deja una explosión de sombra en el origen.' },
+  torrente: { arcanista: 'Saeta de Umbra dispara 3 saetas en abanico.', centinela: 'Tajo cubre un arco mucho más amplio y llega más lejos.', gunner: 'Disparo sale siempre en abanico de 3 balas.', monje: 'Puño Radiante golpea en un arco mucho más amplio y llega más lejos.' },
+  eco: { arcanista: 'Saeta de Umbra atraviesa a todos los enemigos.', centinela: 'Tajo lanza una onda de acero que atraviesa enemigos.', gunner: 'Las balas de Disparo atraviesan a todos los enemigos.', monje: 'Cada Puño Radiante suelta una onda de luz que atraviesa enemigos.' },
+  meteoroDoble: { arcanista: 'Lluvia de Ascuas cae una segunda vez.', centinela: 'Torbellino gira una segunda vez.', gunner: 'Lluvia de balas cae una segunda vez.', monje: 'Campana Sagrada repica una segunda vez.' },
+  pasoSombrio: { arcanista: 'Paso del Velo deja una explosión de sombra en el origen.', centinela: 'Embestida termina con una explosión.', gunner: 'Rodada deja una explosión de sombra en el origen.', monje: 'Paso del Viento termina con una explosión.' },
   vacio: 'Inflige un 60% más de daño a élites y al Heraldo.',
   caparazon: 'Recibes un 35% menos de daño con menos del 50% de vida.',
   escarcha: 'Los enemigos congelados o aturdidos reciben un 40% más de daño.',
-  furiaEterna: { arcanista: 'Frenesí dura el doble y reduce los enfriamientos a la mitad.', centinela: 'Juramento dura el doble y reduce los enfriamientos a la mitad.', gunner: 'Sobrecarga dura el doble y reduce los enfriamientos a la mitad.' },
+  furiaEterna: { arcanista: 'Frenesí dura el doble y reduce los enfriamientos a la mitad.', centinela: 'Juramento dura el doble y reduce los enfriamientos a la mitad.', gunner: 'Sobrecarga dura el doble y reduce los enfriamientos a la mitad.', monje: 'Mantra dura el doble y reduce los enfriamientos a la mitad.' },
 };
 export function powerText(id, cls = 'arcanista') {
   const v = POWERS[id];
@@ -60,10 +64,12 @@ const LEG_NAMES = {
   anillo: ['Anillo del Ojo Abierto', 'Sello del Heraldo', 'Círculo Infinito'],
   amuleto: ['Talismán de la Escarcha', 'Colgante del Juramento'],
 };
-const LEG_SWORDS = ['Mandoble del Juramento', 'Hoja del Último Umbral', 'Rompeyelmos de Skarn'];
-const LEG_GUNS = ['Trueno de Ozzkar', 'Rifle del Último Disparo', 'Largo Alcance del Velo'];
-// Nombre base del arma según la clase.
-const weaponBase = (cls) => (cls === 'centinela' ? 'Mandoble' : cls === 'gunner' ? 'Rifle' : BASE.arma);
+// Nombres de arma por clase (el Arcanista usa los genéricos de BASE y LEG_NAMES).
+const WEAPONS = {
+  centinela: { base: 'Mandoble', worn: 'Mandoble mellado', leg: ['Mandoble del Juramento', 'Hoja del Último Umbral', 'Rompeyelmos de Skarn'] },
+  gunner: { base: 'Rifle', worn: 'Rifle oxidado', leg: ['Trueno de Ozzkar', 'Rifle del Último Disparo', 'Largo Alcance del Velo'] },
+  monje: { base: 'Nudillera', worn: 'Nudillera gastada', leg: ['Puños del Alba', 'Rosario del Último Mantra', 'Nudilleras del Sol Velado'] },
+};
 const PREFIX = ['Brutal', 'Sombrío', 'Ardiente', 'Gélido', 'Feroz', 'Arcano', 'Antiguo', 'Maldito'];
 const BASE = {
   arma: 'Varita', casco: 'Capucha', pecho: 'Túnica', guantes: 'Guanteletes',
@@ -109,13 +115,14 @@ export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
     const a = pool.splice((Math.random() * pool.length) | 0, 1)[0];
     item.affixes.push({ id: a.id, v: rollAffixValue(a, item) });
   }
+  const W = slot === 'arma' && WEAPONS[cls];
   if (isMythic(rarity)) {
     item.power = pick(Object.keys(POWERS));
-    item.name = pick(slot === 'arma' && cls === 'centinela' ? LEG_SWORDS : slot === 'arma' && cls === 'gunner' ? LEG_GUNS : LEG_NAMES[slot]);
+    item.name = pick(W ? W.leg : LEG_NAMES[slot]);
   } else if (rarity === 'comun') {
-    item.name = slot === 'arma' && cls === 'centinela' ? 'Mandoble mellado' : slot === 'arma' && cls === 'gunner' ? 'Rifle oxidado' : `${BASE[slot]} gastada`;
+    item.name = W ? W.worn : `${BASE[slot]} gastada`;
   } else {
-    item.name = `${slot === 'arma' ? weaponBase(cls) : BASE[slot]} ${pick(PREFIX).toLowerCase()}`;
+    item.name = `${W ? W.base : BASE[slot]} ${pick(PREFIX).toLowerCase()}`;
   }
   return item;
 }
@@ -205,7 +212,7 @@ export const PARAGON = {
 export function computeStats(profile, equipped = profile.equipped) {
   const st = {
     min: 2, max: 3, dmg: 0, life: 0, crit: 5, critDmg: 50, aspd: 0, cdr: 0,
-    area: 0, dodge: 0, ms: 0, elite: 0, armor: 0, proj: 0, leech: 0, dr: 0, powers: new Set(),
+    area: 0, dodge: 0, ms: 0, elite: 0, armor: 0, proj: 0, leech: 0, fervor: 0, dr: 0, powers: new Set(),
   };
   const T = profile.talents || {};
   st.talents = T;
@@ -220,12 +227,13 @@ export function computeStats(profile, equipped = profile.equipped) {
   }
   const p = profile.paragon;
   // Talentos pasivos que cambian estadísticas.
-  st.aspd += 5 * tr(T, 'v1') + 5 * tr(T, 's2') + 20 * tr(T, 'r6') + 5 * tr(T, 'g1');
+  st.aspd += 5 * tr(T, 'v1') + 5 * tr(T, 's2') + 20 * tr(T, 'r6') + 5 * tr(T, 'g1') + 5 * tr(T, 'p1');
   st.dmg += 3 * tr(T, 'g2');
   st.critDmg += 10 * tr(T, 'v4');
   st.ms += 4 * tr(T, 'r4');
   st.elite += 8 * tr(T, 'r5');
-  st.dr = 5 * tr(T, 'v5') + 4 * tr(T, 'b5');
+  st.dr = 5 * tr(T, 'v5') + 4 * tr(T, 'b5') + 4 * tr(T, 'z5');
+  st.dodge += 3 * tr(T, 'z2');
   st.dmgMult = tr(T, 'r6') ? 1.3 : 1;
   st.dmg += p.dmg * PARAGON.dmg.per;
   st.crit += Math.min(p.crit, PARAGON.crit.cap) * PARAGON.crit.per;
@@ -237,8 +245,8 @@ export function computeStats(profile, equipped = profile.equipped) {
   st.armor = Math.round((st.armor * C.armorMult + (C.armorMult > 1 ? 15 : 0)) * (1 + 0.1 * tr(T, 'b1')) * (tr(T, 'r6') ? 0.7 : 1));
   st.attacksPerSec = C.baseAps * (1 + st.aspd / 100);
   const avg = (st.min + st.max) / 2;
-  // El ataque básico del Arcanista (Saeta) es un proyectil; el del Centinela (Tajo) es cuerpo a cuerpo.
-  const projMult = profile.cls === 'centinela' ? 1 : 1 + st.proj / 100;
+  // El ataque básico de las clases a distancia es un proyectil; el de las cuerpo a cuerpo, no.
+  const projMult = C.melee ? 1 : 1 + st.proj / 100;
   st.dps = Math.round(avg * C.basicCoef * st.dmgMult * projMult * (1 + st.dmg / 100) * (1 + (st.crit / 100) * (st.critDmg / 100)) * st.attacksPerSec);
   return st;
 }

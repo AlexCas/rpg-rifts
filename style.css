@@ -175,12 +175,13 @@ h1 { font-size: 34px; text-shadow: 3px 3px 0 #3a1a10; }
 #stick-knob { background: rgba(224,176,80,0.5); }
 #hub { background: radial-gradient(ellipse at center, #1e1230 0%, #08060b 75%); }
 .stat-row { border-bottom: 1px dashed #241c2e; }
-.class-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 4px; }
-.class-pick.first { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-.class-card { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; opacity: 0.6; }
-.class-card img { width: 48px; image-rendering: pixelated; }
+.class-pick { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+.class-card { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 2px; align-items: center; text-align: left; padding: 8px 12px; opacity: 0.6; }
+.class-card img { width: 48px; image-rendering: pixelated; grid-row: 1 / span 4; align-self: center; }
+.class-card > :not(img) { grid-column: 2; }
 .class-card b { font-size: 16px; color: #e0b050; }
 .class-card span { font-size: 11px; color: #a89a88; }
+.class-card .cdesc { font-size: 12px; line-height: 1.35; }
 .class-card.on { opacity: 1; background: #3a2c4a; box-shadow: inset 0 -3px 0 #17111f, 0 0 0 2px #e0b050; }
 .tabs { display: flex; gap: 4px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
 .tab { padding: 6px 10px; font-size: 14px; opacity: 0.65; }
@@ -245,9 +246,8 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
 .role.mine { border-color: #e0b050; color: #ffe8b0; }
 .slot .upb { position: absolute; bottom: 1px; left: 3px; color: #ffd23a; font-size: 11px; text-shadow: 1px 1px 0 #000; }
 .results-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
-.class-pick.first .class-card { opacity: 1; padding: 12px 8px; gap: 6px; }
-.class-pick.first .class-card img { width: 72px; }
-.class-pick.first .cdesc { font-size: 12px; line-height: 1.35; text-align: center; }
-.class-pick.first .pick { margin-top: 4px; padding: 3px 12px; border: 2px solid #e0b050; color: #ffe8b0; }
+.class-pick.first .class-card { opacity: 1; padding: 10px 12px; }
+.class-pick.first .class-card img { width: 64px; }
+.class-pick.first .pick { justify-self: start; margin-top: 4px; padding: 3px 12px; border: 2px solid #e0b050; color: #ffe8b0; }
 .toast { position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); z-index: 60; max-width: 86vw; padding: 10px 16px; background: #17111f; border: 2px solid #e0b050; color: #ffe8b0; text-align: center; animation: toast 4.5s forwards; pointer-events: none; }
 @keyframes toast { 0% { opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }

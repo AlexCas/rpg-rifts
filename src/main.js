@@ -1,9 +1,9 @@
 // Punto de entrada: entrada, bucle principal, HUD y el campamento (hub).
-import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale } from './config.js';
+import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE } from './config.js';
 import { Rift, fmt } from './rift.js';
 import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
-  effAffix, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
+  effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
 } from './loot.js';
 import { initSprites, loadArt, itemIcon, skillIcon, spriteURL, sprName } from './sprites.js';
 import { Camp } from './camp.js';
@@ -385,6 +385,7 @@ function renderHub() {
     ${statRow('Velocidad de movimiento', `+${st.ms.toFixed(0)}%`)}
     ${statRow('Daño de proyectiles', `+${st.proj.toFixed(0)}%`)}
     ${statRow('Robo de vida cuerpo a cuerpo', `${st.leech.toFixed(1)}%`)}
+    ${profile.cls === 'monje' ? statRow('Daño por carga de Fervor', `+${FERVOR_PER_CHARGE + st.fervor}%`) : ''}
     ${st.dr ? statRow('Reducción de daño (talentos)', `${st.dr}%`) : ''}
     <h3>Puntos de Ascensión ${pts ? `<span style="color:#ffd23a">(${pts} sin asignar)</span>` : ''}</h3>
     ${Object.entries(PARAGON).map(([k, d]) => `
@@ -425,9 +426,10 @@ function renderHub() {
       <button class="class-card ${profile.cls === k ? 'on' : ''}" data-cls="${k}">
         <img class="icon-img" src="${spriteURL(sprName(k))}" alt="">
         <b>${c.name}</b><span>${c.role}</span>
+        <span class="muted cdesc">${c.desc}</span>
         <span>${(() => { const ch = peekCharacter(k); return ch ? `Rango ${ch.level} · Prof. ${ch.maxLevel}` : 'Nueva'; })()}</span>
       </button>`).join('')}</div>
-    <div class="muted" style="margin:6px 0 10px">${CLASSES[profile.cls].desc}</div>
+    <div style="margin-bottom:10px"></div>
     <h3></h3><button id="btn-reset" class="danger" style="font-size:12px;padding:4px 10px">Borrar progreso de esta clase</button>
   `;
   for (const b of document.querySelectorAll('[data-cls]')) {
@@ -613,7 +615,7 @@ function itemCard(it, extra = '', opts = {}) {
     <div class="name" style="color:${R.color}"><img class="icon-img small" src="${itemIcon(it.slot, R.color, it.cls)}" alt=""> ${it.name}${it.up ? ` <span class="up">+${it.up}</span>` : ''}</div>
     <div class="sub">${R.name} · ${SLOTS[it.slot]} · Nivel de objeto ${it.ilvl}</div>
     ${main}
-    ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}${(() => { const r = affixRole(a); return r ? ` <span class="role ${(r === 'melee') === (profile.cls === 'centinela') ? 'mine' : ''}">${r === 'melee' ? 'Cuerpo a cuerpo' : 'A distancia'}</span>` : ''; })()}</span>${opts.ench ? `<button data-ench="${i}" ${profile.gold < opts.ench ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
+    ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}${(() => { const r = affixRole(a); return r ? ` <span class="role ${roleFits(r, profile.cls) ? 'mine' : ''}">${roleName(r)}</span>` : ''; })()}</span>${opts.ench ? `<button data-ench="${i}" ${profile.gold < opts.ench ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
     ${it.power ? `<div class="power">${powerText(it.power, profile.cls)}</div>` : ''}
     ${extra}
   </div>`;
