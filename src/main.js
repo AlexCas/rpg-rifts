@@ -80,7 +80,7 @@ resize();
 
 // ---------- Controles táctiles ----------
 // Ranuras con botón táctil: secundaria, movilidad, control y tónico (la básica es automática).
-const TOUCH_SLOTS = [1, 2, 3, 5];
+const TOUCH_SLOTS = [1, 2, 3, 4, 5]; // ranuras con botón en celular (la 0 es automática)
 const skillsOf = () => CLASSES[profile.cls].skills;
 function buildTouch() {
   $('touch-btns').innerHTML = TOUCH_SLOTS.map((i) => {
@@ -472,7 +472,7 @@ function renderHub() {
     <div class="keys">
       ${touchMode ? `
       <b>Joystick</b> (mitad izquierda de la pantalla) para moverte. El ataque es automático contra el enemigo más cercano.<br>
-      Botones: <b>${sk[1].name}</b>, <b>${sk[2].name}</b> (en la dirección del joystick), <b>${sk[3].name}</b> y <b>${sk[5].name}</b>.<br>` : `
+      Botones: <b>${sk[1].name}</b>, <b>${sk[2].name}</b> (en la dirección del joystick), <b>${sk[3].name}</b>, <b>${sk[4].name}</b> y <b>${sk[5].name}</b>.<br>` : `
       <kbd>W A S D</kbd> moverse · ${sk.map((x) => `<kbd>${x.key}</kbd> ${x.name}`).join(' · ')} · <kbd>Esc</kbd> pausa<br>`}
       Los <b style="color:#b070ff">altares</b> dan potenciadores temporales. Las esencias rojas curan. Completar con más del 50% de tiempo sobrante desbloquea +3 niveles; con más del 25%, +2.
     </div>`;

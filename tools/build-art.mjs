@@ -103,13 +103,13 @@ function characterAnims(name) {
   } else if (name === 'gunner') {
     // Gunner: cuerpo, cabeza (con sombrero) y pistola con el brazo, con la articulación en el hombro.
     bones = [
-      ['body', null, ...T([5, 14]), ...T([5, 7])],
-      ['head', 'body', ...T([6, 7]), ...T([6, 1]), 1],
-      ['gun', 'body', ...T([9.5, 8.5]), ...T([15.5, 8.5]), 2],
+      ['body', null, ...T([11, 14]), ...T([11, 7])],
+      ['head', 'body', ...T([12, 7]), ...T([12, 1]), 1],
+      ['gun', 'body', ...T([14.5, 9]), ...T([25.5, 9]), 2],
     ];
     paint = {
-      head: poly([[0.5, -1], [12.5, -1], [12.5, 6.5], [0.5, 6.5]]),
-      gun: poly([[8.6, 6.6], [17, 6.6], [17, 11], [8.6, 11]]),
+      head: poly([[6.5, -1], [18.5, -1], [18.5, 6.5], [6.5, 6.5]]),
+      gun: poly([[13.6, 7.6], [27, 7.6], [27, 11], [13.6, 11]]),
     };
     weapon = 'gun';
   } else {
@@ -133,7 +133,7 @@ function characterAnims(name) {
     const dy = i === 2 ? 1 : 0;
     const f = rigs[0]({ head: { dy }, [weapon]: { a: i === 2 ? 0.04 : 0, dy } });
     if (name === 'player' && i % 2) sparkle(f, [T([13, 1]), T([12, 0])], hex(pal.Y));
-    if (name === 'gunner' && i % 2) sparkle(f, [T([5, 4]), T([7, 4])], [255, 220, 150]);
+    if (name === 'gunner' && i % 2) sparkle(f, [T([11, 4]), T([13, 4])], [255, 220, 150]);
     if (name === 'centinela' && i === 1) sparkle(f, [T([13, 2])], [255, 255, 255]);
     return f;
   });
@@ -143,11 +143,11 @@ function characterAnims(name) {
   // Ataque.
   if (name === 'gunner') {
     // Disparo: fogonazo en la boca del cañón y retroceso hacia arriba.
-    const a = [0, -0.32, -0.16, -0.05];
+    const a = [0, -0.18, -0.09, -0.03];
     out.attack = a.map((ang, i) => {
-      const f = rigs[0]({ body: { dx: i === 1 ? -1 : 0 }, [weapon]: { a: ang } });
-      if (i === 0) sparkle(f, [T([16, 8]), T([17, 7]), T([17, 9]), T([18, 8]), T([16, 7]), T([16, 9])], [255, 220, 120]);
-      if (i === 0) sparkle(f, [T([17, 8])], [255, 255, 240]);
+      const f = rigs[0]({ body: { dx: i === 1 ? -1 : 0 }, [weapon]: { a: ang, dx: i === 1 ? -1 : 0 } });
+      if (i === 0) sparkle(f, [T([26, 9]), T([27, 8]), T([27, 10]), T([28, 9]), T([26, 8]), T([26, 10])], [255, 220, 120]);
+      if (i === 0) sparkle(f, [T([27, 9])], [255, 255, 240]);
       return f;
     });
   } else if (name === 'player') {

@@ -61,9 +61,9 @@ const LEG_NAMES = {
   amuleto: ['Talismán de la Escarcha', 'Colgante del Juramento'],
 };
 const LEG_SWORDS = ['Mandoble del Juramento', 'Hoja del Último Umbral', 'Rompeyelmos de Skarn'];
-const LEG_GUNS = ['Trueno de Ozzkar', 'Pistola del Último Disparo', 'Boca de Fuego Velada'];
+const LEG_GUNS = ['Trueno de Ozzkar', 'Rifle del Último Disparo', 'Largo Alcance del Velo'];
 // Nombre base del arma según la clase.
-const weaponBase = (cls) => (cls === 'centinela' ? 'Mandoble' : cls === 'gunner' ? 'Pistola' : BASE.arma);
+const weaponBase = (cls) => (cls === 'centinela' ? 'Mandoble' : cls === 'gunner' ? 'Rifle' : BASE.arma);
 const PREFIX = ['Brutal', 'Sombrío', 'Ardiente', 'Gélido', 'Feroz', 'Arcano', 'Antiguo', 'Maldito'];
 const BASE = {
   arma: 'Varita', casco: 'Capucha', pecho: 'Túnica', guantes: 'Guanteletes',
@@ -113,7 +113,7 @@ export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
     item.power = pick(Object.keys(POWERS));
     item.name = pick(slot === 'arma' && cls === 'centinela' ? LEG_SWORDS : slot === 'arma' && cls === 'gunner' ? LEG_GUNS : LEG_NAMES[slot]);
   } else if (rarity === 'comun') {
-    item.name = slot === 'arma' && cls === 'centinela' ? 'Mandoble mellado' : slot === 'arma' && cls === 'gunner' ? 'Pistola oxidada' : `${BASE[slot]} gastada`;
+    item.name = slot === 'arma' && cls === 'centinela' ? 'Mandoble mellado' : slot === 'arma' && cls === 'gunner' ? 'Rifle oxidado' : `${BASE[slot]} gastada`;
   } else {
     item.name = `${slot === 'arma' ? weaponBase(cls) : BASE[slot]} ${pick(PREFIX).toLowerCase()}`;
   }

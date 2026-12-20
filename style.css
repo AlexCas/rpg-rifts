@@ -103,7 +103,8 @@ canvas#game, #touch, #touch * { touch-action: none; -webkit-tap-highlight-color:
 .tb-s2 { width: 64px; height: 64px; right: 100px; bottom: 6px; }
 .tb-s3 { width: 64px; height: 64px; right: 14px; bottom: 104px; }
 .tb-s5 { width: 52px; height: 52px; right: 96px; bottom: 96px; }
-.tb-s5 .key, .tb-s3 .key, .tb-s2 .key, .tb-s1 .key { bottom: -15px; }
+.tb-s4 { width: 56px; height: 56px; right: 18px; bottom: 196px; }
+.tb-s5 .key, .tb-s4 .key, .tb-s3 .key, .tb-s2 .key, .tb-s1 .key { bottom: -15px; }
 #tpause { position: absolute; left: 12px; top: 12px; width: 44px; height: 44px; padding: 0; pointer-events: auto; font-family: var(--ui); font-weight: bold; }
 
 body.touch #skillbar { display: none; }

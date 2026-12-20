@@ -23,13 +23,13 @@ export const ART = {
       ['....kkkkk....k..', '...kAAAAAk..ksk.', '..kAAaaaAAk.ksk.', '..kakkkkkak.ksk.', '..kakekekak.ksk.', '..kaAkkkAak.ksk.', '.kkkaAAAakkkksk.', 'kAAkTTTTTkAkSSS.', 'kaakTTSTTkakhk..', 'kaakTTTTTkk.k...', '.kkkTTTTTk......', '...kaaaaak......', '...kaAkAak......', '.kaak...kaak....', '.kbbk....kbbk...', '.kkk......kkk...'],
     ],
   },
-  // Gunner: abrigo largo, sombrero de ala ancha, gafas que brillan y pistola.
+  // Gunner: abrigo largo, sombrero de ala ancha, gafas que brillan y rifle al hombro.
   gunner: {
-    pal: { k: K, h: '#2a2226', H: '#4a3a40', s: '#c08a68', g: '#ff9a40', r: '#a02838', c: '#4a3a32', C: '#74604a', m: '#6a6a78', M: '#c8c8d8', b: '#1e1618' },
+    pal: { k: K, h: '#2a2226', H: '#4a3a40', s: '#c08a68', g: '#ff9a40', r: '#a02838', c: '#4a3a32', C: '#74604a', m: '#6a6a78', M: '#c8c8d8', b: '#1e1618', w: '#6b4a2a' },
     frames: [
-      ['....kkkkk.......', '...kHHHHHk......', '...khhhhhk......', '.kkkkkkkkkkk....', '..ksgggggsk.....', '..ksssssssk.....', '...krrrrrk......', '..kcrrCcck.kkkk.', '.kcccCCcckkMMMMk', '.kcckCCcsskmkkk.', '.kcckCCckkkmk...', '.kccccccck.kk...', '..kccccccck.....', '..kcck.kcck.....', '..kbbk.kbbk.....', '..kkk...kkk.....'],
-      ['....kkkkk.......', '...kHHHHHk......', '...khhhhhk......', '.kkkkkkkkkkk....', '..ksgggggsk.....', '..ksssssssk.....', '...krrrrrk......', '..kcrrCcck.kkkk.', '.kcccCCcckkMMMMk', '.kcckCCcsskmkkk.', '.kcckCCckkkmk...', '.kccccccck.kk...', '..kccccccck.....', '...kcckcck......', '...kbbkbbk......', '...kkkkkkk......'],
-      ['....kkkkk.......', '...kHHHHHk......', '...khhhhhk......', '.kkkkkkkkkkk....', '..ksgggggsk.....', '..ksssssssk.....', '...krrrrrk......', '..kcrrCcck.kkkk.', '.kcccCCcckkMMMMk', '.kcckCCcsskmkkk.', '.kcckCCckkkmk...', '.kccccccck.kk...', '..kccccccck.....', '.kcck...kcck....', '.kbbk....kbbk...', '.kkk......kkk...'],
+      ['..........kkkkk...........', '.........kHHHHHk..........', '.........khhhhhk..........', '.......kkkkkkkkkkk........', '........ksgggggsk.........', '........ksssssssk.........', '.........krrrrrk..........', '........kcrrCcck..........', '.......kcccCCckkkkkkkkkkk.', '.......kcckCCkwwwwmMMMMMMk', '.......kcckCCcsskwkmkkkkk.', '.......kccccccck.kk.......', '........kccccccck.........', '........kcck.kcck.........', '........kbbk.kbbk.........', '........kkk...kkk.........'],
+      ['..........kkkkk...........', '.........kHHHHHk..........', '.........khhhhhk..........', '.......kkkkkkkkkkk........', '........ksgggggsk.........', '........ksssssssk.........', '.........krrrrrk..........', '........kcrrCcck..........', '.......kcccCCckkkkkkkkkkk.', '.......kcckCCkwwwwmMMMMMMk', '.......kcckCCcsskwkmkkkkk.', '.......kccccccck.kk.......', '........kccccccck.........', '.........kcckcck..........', '.........kbbkbbk..........', '.........kkkkkkk..........'],
+      ['..........kkkkk...........', '.........kHHHHHk..........', '.........khhhhhk..........', '.......kkkkkkkkkkk........', '........ksgggggsk.........', '........ksssssssk.........', '.........krrrrrk..........', '........kcrrCcck..........', '.......kcccCCckkkkkkkkkkk.', '.......kcckCCkwwwwmMMMMMMk', '.......kcckCCcsskwkmkkkkk.', '.......kccccccck.kk.......', '........kccccccck.........', '.......kcck...kcck........', '.......kbbk....kbbk.......', '.......kkk......kkk.......'],
     ],
   },
   // Gnarlo: necrófago encorvado de piel ocre.
@@ -136,7 +136,7 @@ export const ART = {
 
 // Iconos de objetos (12x12). 't' y 'T' toman el color de la rareza.
 const ICONS = {
-  pistola: ['............', '............', '.kkkkkkkkk..', 'kMMMMMMMMMk.', 'kmmmmmmmmkk.', '.kkkmtkkk...', '...kmtk.....', '...kttk.....', '..kttk......', '..kkk.......', '............', '............'],
+  rifle: ['............', '............', '............', '.......kkkkk', 'kkkkkkkMMMMk', 'kwwwwkmmmmkk', 'kwwkkmtkkk..', 'kwk..ktk....', 'kk...kk.....', '............', '............', '............'],
   espada: ['..........kk', '.........kmk', '........kmMk', '.......kmMk.', '......kmMk..', '.....kmMk...', '.k..kmMk....', '.kkkmMk.....', '..kttk......', '.kwkkk......', 'kwk..k......', 'kk..........'],
   arma: ['..........kk', '.........kTk', '........kTtk', '.......kwkk.', '......kwk...', '.....kwk....', '....kwk.....', '...kwk......', '..kwk.......', '.kwk........', 'kwk.........', 'kk..........'],
   casco: ['............', '...kkkkkk...', '..kmMMMMmk..', '.kmMttttMmk.', '.kmttttttmk.', '.kmkkkkkkmk.', '.kmk.TT.kmk.', '.kmk....kmk.', '.kmmk..kmmk.', '..kk....kk..'],
@@ -284,7 +284,7 @@ export function spriteURL(name) {
 
 // Icono de objeto como data URL, coloreado según la rareza.
 export function itemIcon(slot, color, cls, light = '#ffffff') {
-  const art = slot === 'arma' && cls === 'centinela' ? 'espada' : slot === 'arma' && cls === 'gunner' ? 'pistola' : slot;
+  const art = slot === 'arma' && cls === 'centinela' ? 'espada' : slot === 'arma' && cls === 'gunner' ? 'rifle' : slot;
   const key = art + color;
   if (!iconCache[key]) {
     const c = build(ICONS[art], { k: K, t: color, T: light, m: '#6a6070', M: '#9a90a0', w: '#6b4a2a' });

@@ -77,7 +77,7 @@ export const CLASSES = {
   },
   gunner: {
     name: 'Gunner', role: 'A distancia',
-    desc: 'Pistola rápida, láser que atraviesa filas enteras y lluvias de balas para limpiar zonas. Ataca muy seguido y vive de no quedarse quieto.',
+    desc: 'Rifle de repetición, láser que atraviesa filas enteras y lluvias de balas para limpiar zonas. Ataca muy seguido y vive de no quedarse quieto.',
     lifeMult: 1.15, armorMult: 1.1, baseAps: 3.2, basicCoef: 0.8, autoRange: 440,
     skills: [
       { id: 'shot', key: 'Clic izq.', name: 'Disparo', cd: 0 },

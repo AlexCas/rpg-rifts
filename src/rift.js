@@ -510,7 +510,7 @@ export class Rift {
         p.castT = 0.08; p.atkAnim = 0.2;
         p.shotN = (p.shotN || 0) + 1;
         const fan = st.powers.has('torrente') || (this.tal('g3') && p.shotN % 4 === 0);
-        const gx = p.x + Math.cos(a) * 22, gy = p.y - 8 + Math.sin(a) * 22;
+        const gx = p.x + Math.cos(a) * 38, gy = p.y - 9 + Math.sin(a) * 38; // boca del rifle
         for (const sp of fan ? [-0.16, 0, 0.16] : [0]) {
           const b = a + sp + rand(-0.03, 0.03);
           this.projectiles.push({
@@ -639,7 +639,7 @@ export class Rift {
     const cmul = 1 + 1.25 * (charge / 1.2);
     const len = 520 * (1 + 0.15 * this.tal('l4')), w = 16 * (1 + 0.15 * this.tal('l4')) * (1 + 0.8 * charge / 1.2);
     const coef = 3 * (1 + 0.12 * this.tal('l1') + 0.06 * this.tal('l5')) * cmul;
-    const sx = p.x + Math.cos(a) * 20, sy = p.y - 8 + Math.sin(a) * 20;
+    const sx = p.x + Math.cos(a) * 36, sy = p.y - 9 + Math.sin(a) * 36;
     for (const off of spread) {
       const b = a + off, cx = Math.cos(b), cy = Math.sin(b);
       let L = 0;
@@ -1650,7 +1650,7 @@ export class Rift {
     if (p.flash > 0) this.drawSprite(ctx, set, frame, x, y, 3, flip, 'white', sx, sy, rot);
     // Carga del láser: una chispa que crece en la boca del cañón.
     if (p.laserCharge > 0) {
-      const k = p.laserCharge / 1.2, gx = p.x + Math.cos(p.facing) * 22, gy = p.y - 8 + Math.sin(p.facing) * 22;
+      const k = p.laserCharge / 1.2, gx = p.x + Math.cos(p.facing) * 38, gy = p.y - 9 + Math.sin(p.facing) * 38;
       ctx.globalAlpha = 0.6 + 0.4 * Math.sin(now * 30);
       ctx.fillStyle = k >= 1 ? '#ffffff' : '#ff9a30';
       const r = 3 + k * 9; ctx.fillRect(Math.round(gx - r), Math.round(gy - r), Math.round(r * 2), Math.round(r * 2));
