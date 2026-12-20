@@ -73,6 +73,8 @@ El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, m�
 
 Para probar desde la consola: `__game.startAssault('demonio' | 'sucubo' | 'necro', nivel)`.
 
+Todos los efectos de los antiguos (explosiones, tajos, rayos, proyectiles, ondas, humo, veneno, runas de color, láseres y el ojo del miedo) son sprites animados generados con Codixel en `tools/build-art.mjs` (los `fx_` de la sección «Efectos de los antiguos»). Los avisos de las áreas (zonas rojas punteadas, conos y la luz) siguen siendo formas, para que se lean bien.
+
 ## Arte
 
 Todo el pixel art (personaje, criaturas, Heraldo, altares, iconos y texturas de la cueva) está dibujado en el código, en `src/sprites.js`, como filas de caracteres con su paleta. Para cambiar un sprite basta con editar sus filas.

@@ -1434,8 +1434,12 @@ export class Rift {
           } else if (h.dmg && dist2(p.x, p.y, h.x, h.y) < (h.r + p.r) ** 2) {
             this.damagePlayer(h.dmg, null);
           }
+          if (h.fx) h.fxDone = this.fx(h.fx, h.x, h.y, h.r, 0.5);
           if (!h.fxDone) this.effects.push({ kind: 'ring', x: h.x, y: h.y, r: h.r, t: 0.3, max: 0.3, color: h.color });
-          if (h.bolt) this.effects.push({ kind: 'bolt', x: h.x, y: h.y, t: 0.3, max: 0.3, cols: h.bolt });
+          // Rayo con sprite (anclado abajo) o dibujado.
+          const bs = h.boltFx && SPR.fx && SPR.fx[h.boltFx];
+          if (bs) this.effects.push({ kind: 'fx', name: h.boltFx, x: h.x, y: h.y, scale: 3.5, dy: -(bs.h * 3.5) / 2 + 6, t: 0.35, max: 0.35, add: true });
+          else if (h.bolt) this.effects.push({ kind: 'bolt', x: h.x, y: h.y, t: 0.3, max: 0.3, cols: h.bolt });
           if (!h.life) h.dead = true;
         }
         continue;
@@ -1861,7 +1865,7 @@ export class Rift {
 
     // Proyectiles (cuadrados con brillo)
     for (const pr of this.projectiles) {
-      const orbName = pr.owner === 'player' && SPR.fx ? (pr.bolt ? (this.tal('e2') ? 'bolt_ice' : 'bolt') : pr.bullet ? 'bullet' : pr.color === '#c8f4ff' ? 'shard' : null) : null;
+      const orbName = pr.fx && SPR.fx ? pr.fx : pr.owner === 'player' && SPR.fx ? (pr.bolt ? (this.tal('e2') ? 'bolt_ice' : 'bolt') : pr.bullet ? 'bullet' : pr.color === '#c8f4ff' ? 'shard' : null) : null;
       if (orbName && SPR.fx[orbName]) {
         const os = SPR.fx[orbName], sc = (pr.r * 2.6) / os.w * 1.6;
         ctx.globalAlpha = 0.45;
@@ -1901,11 +1905,17 @@ export class Rift {
         const k = 1 - e.t / e.max;
         const fr = e.loop ? Math.floor(k * n * e.loop) % n : Math.min(n - 1, Math.floor(k * n));
         if (e.follow) { e.x = p.x; e.y = p.y - (e.name === 'heal' ? 14 : 6); }
-        if (e.name === 'whirl' || e.name === 'ice' || e.name === 'heal') ctx.globalCompositeOperation = 'lighter';
+        if (e.name === 'whirl' || e.name === 'ice' || e.name === 'heal' || e.add) ctx.globalCompositeOperation = 'lighter';
         if (e.name === 'dust') ctx.globalAlpha = 0.55;
-        drawFx(ctx, e.name, fr, e.x, e.y, e.scale);
+        if (e.alpha) ctx.globalAlpha = e.alpha;
+        if (e.a !== undefined) {
+          // Efecto orientado (tajos de los antiguos): se gira y, si hace falta, se refleja.
+          ctx.translate(e.x, e.y); ctx.rotate(e.a); if (e.flip) ctx.scale(1, -1);
+          drawFx(ctx, e.name, fr, 0, 0, e.scale);
+        } else drawFx(ctx, e.name, fr, e.x, e.y + (e.dy || 0), e.scale);
       } else if (e.kind === 'poof' && SPR.fx && SPR.fx.puff) {
-        drawFx(ctx, 'puff', Math.min(6, Math.floor((1 - e.t / 0.4) * 7)), e.x, e.y - 6, 3);
+        const pn = e.puff && SPR.fx[e.puff] ? e.puff : 'puff', pm = e.puff ? e.max || 0.5 : 0.4;
+        drawFx(ctx, pn, Math.min(6, Math.floor((1 - e.t / pm) * 7)), e.x, e.y - 6, e.puff ? 3.5 : 3);
       } else if (e.kind === 'poof') {
         ctx.globalAlpha = e.t / 0.4; ctx.fillStyle = e.color;
         for (let i = 0; i < 6; i++) {

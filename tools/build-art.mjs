@@ -348,6 +348,160 @@ function orb(R, frames, cols) {
   return out;
 }
 
+
+// ---------- Efectos de los antiguos (Asalto) ----------
+const CRIMSON = ramp(['#1a0608', '#5a0c12', '#a01a1a', '#e0402a', '#ff8a4a', '#ffe0b0']);
+const VIOLET = ramp(['#140a24', '#3a1a6a', '#7a30c0', '#c060ff', '#f0b0ff', '#ffffff']);
+const PINK = ramp(['#2a0a1c', '#6a1a48', '#c03a8a', '#ff70c0', '#ffc0e8', '#ffffff']);
+const VENOM = ramp(['#06140a', '#123a1a', '#1f7a30', '#40c050', '#9dffb0', '#f0fff0']);
+const GOLD = ramp(['#2a1a06', '#7a5010', '#d09020', '#ffd060', '#fff0b0', '#ffffff']);
+const COLD = ramp(['#0a1a2a', '#1a4a7a', '#3a8ad0', '#7fe8ff', '#d0faff', '#ffffff']);
+const BLUE = ramp(['#0a1238', '#1a3a9a', '#3a6aff', '#7aa8ff', '#d0e0ff', '#ffffff']);
+const RED = ramp(['#200608', '#6a1010', '#c02020', '#ff4a3a', '#ffb0a0', '#ffffff']);
+const GREEN = ramp(['#06200c', '#10601e', '#20b040', '#60ff7a', '#c8ffd0', '#ffffff']);
+const WHITE = ramp(['#2a2a3a', '#6a6a8a', '#a8a8c8', '#e0e0f0', '#ffffff']);
+
+// Tajo en media luna que barre el arco (mira a la derecha; el juego lo gira). arc en radianes.
+function crescent(R, frames, cols, arc, { thick = 0.32, seed = 6 } = {}) {
+  const W = R * 2 + 4, out = [];
+  for (let i = 0; i < frames; i++) {
+    const u = (i + 1) / frames, head = -arc / 2 + arc * Math.min(1, u * 1.5), fade = 1 - P.clamp((u - 0.55) / 0.45);
+    out.push(fieldFrame(W, W, (dx, dy) => {
+      const d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      if (a < -arc / 2 - 0.05 || a > head) return 0;
+      const behind = (head - a) / arc; // 0 en la punta, 1 al principio
+      const band = R * thick * (1 - 0.45 * behind);
+      const rr = R * (0.86 - 0.08 * behind);
+      const t = 1 - Math.abs(d - rr) / Math.max(1, band);
+      if (t <= 0) return 0;
+      const n = fbm(a * 3 + u * 4, d * 0.12, 2, seed);
+      return (Math.sqrt(t) * (1.1 - 0.5 * behind) + (n - 0.5) * 0.3) * (0.45 + 0.55 * fade);
+    }, cols, { cut: 0.12 + 0.3 * (1 - fade) }));
+  }
+  return out;
+}
+
+// Onda de choque: anillo que se expande con chispas.
+function shock(R, frames, cols, seed = 4) {
+  const W = R * 2 + 4, out = [];
+  for (let i = 0; i < frames; i++) {
+    const u = i / (frames - 1), r = R * (0.35 + 0.65 * ease.out(Math.min(1, u * 1.4))), fade = 1 - P.clamp((u - 0.4) / 0.6);
+    const b = fieldFrame(W, W, (dx, dy) => {
+      const d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      const n = fbm(Math.cos(a) * 2.5 + seed, Math.sin(a) * 2.5 + u * 2, 3, seed);
+      const band = 1 - Math.abs(d - r) / (2 + 4 * (1 - u));
+      return band * (0.7 + 0.5 * n) * (0.35 + 0.65 * fade);
+    }, cols, { cut: 0.25 });
+    const rnd = P.rng(seed * 7 + i);
+    for (let k = 0; k < 10 * fade; k++) {
+      const a = rnd() * Math.PI * 2, d = r + (rnd() - 0.3) * 5;
+      b.pset(W / 2 + Math.cos(a) * d, W / 2 + Math.sin(a) * d, cols[cols.length - 1]);
+    }
+    out.push(b);
+  }
+  return out;
+}
+
+// Rayo que cae: zigzag con ramas, más brillante al principio. Anclado abajo.
+function lightning(W, H, frames, cols, seed = 5) {
+  const out = [];
+  for (let i = 0; i < frames; i++) {
+    const b = new P.Buf(W, H), rnd = P.rng(seed + i * 13), k = 1 - i / frames;
+    let x = W / 2 + (rnd() - 0.5) * 6, y = 0;
+    const pts = [[x, y]];
+    while (y < H - 2) { y += 4 + rnd() * 5; x = P.clamp((x + (rnd() - 0.5) * 8 - W / 2) / W + 0.5) * W; x = Math.max(3, Math.min(W - 4, x)); pts.push([x, Math.min(H - 2, y)]); }
+    pts[pts.length - 1][0] = W / 2;
+    const core = cols[cols.length - 1], mid = cols[cols.length - 2], glow = cols[cols.length - 3];
+    for (let j = 1; j < pts.length; j++) {
+      const [x0, y0] = pts[j - 1], [x1, y1] = pts[j];
+      if (k > 0.3) b.line(x0, y0, x1, y1, glow, 3);
+      b.line(x0, y0, x1, y1, k > 0.5 ? mid : glow, 2);
+      if (k > 0.4) b.line(x0, y0, x1, y1, core, 1);
+      if (rnd() < 0.25 && k > 0.5) { const bx = x1 + (rnd() - 0.5) * 12, by = y1 + 4 + rnd() * 6; b.line(x1, y1, bx, by, mid, 1); }
+    }
+    // Destello en el suelo.
+    b.blob(W / 2, H - 3, 3 + 3 * k, cols[cols.length - 2], 1, 0, 0.5);
+    b.blob(W / 2, H - 3, 1.5 + 2 * k, core, 1, 0, 0.5);
+    out.push(b);
+  }
+  return out;
+}
+
+// Charco de veneno que burbujea (bucle). Visto desde arriba, achatado.
+function venomPool(R, frames) {
+  const W = R * 2 + 2, H = Math.round(R * 1.5) + 2, out = [];
+  for (let i = 0; i < frames; i++) {
+    const u = i / frames;
+    const b = fieldFrame(W, H, (dx, dy) => {
+      const d = Math.hypot(dx, dy / 0.75), a = Math.atan2(dy, dx);
+      const n = fbm(dx * 0.18 + Math.cos(u * Math.PI * 2) * 0.6, dy * 0.22 + Math.sin(u * Math.PI * 2) * 0.6, 3, 17);
+      const edge = R * (0.82 + 0.16 * fbm(Math.cos(a) * 2, Math.sin(a) * 2, 2, 3));
+      if (d > edge) return 0;
+      const rim = 1 - Math.abs(d - edge * 0.9) / (edge * 0.18);
+      return Math.max(0.3 + 0.35 * n, rim * 0.8);
+    }, VENOM, { dither: 0.5 });
+    const rnd = P.rng(29);
+    for (let k = 0; k < 7; k++) {
+      const bx = W / 2 + (rnd() - 0.5) * R * 1.2, by = H / 2 + (rnd() - 0.5) * R * 0.8, ph = (u + rnd()) % 1;
+      const rr = 0.8 + ph * 2.4;
+      if (ph < 0.85) b.ring(bx, by, rr, 1, VENOM[ph < 0.5 ? 4 : 3]);
+      else b.blob(bx, by, 1, VENOM[5], 1, 0);
+    }
+    out.push(b);
+  }
+  return out;
+}
+
+// Tramo de haz que se repite a lo largo (láseres de jaulas y magos).
+function beamStrip(L, H, frames, cols) {
+  const out = [];
+  for (let i = 0; i < frames; i++) {
+    out.push(fieldFrame(L, H, (dx, dy, x) => {
+      const ph = (x / L + i / frames) * Math.PI * 2;
+      const wob = Math.sin(ph * 2) * 0.8 + Math.sin(ph * 3 + 1) * 0.5;
+      const t = 1 - Math.abs(dy - wob) / (H * 0.5);
+      return t * (0.85 + 0.2 * Math.sin(ph * 4));
+    }, cols, { cut: 0.15 }));
+  }
+  return out;
+}
+
+// Ojo que se abre (miedo de Morthis).
+function eyeOpen(frames) {
+  const W = 26, H = 16, out = [];
+  for (let i = 0; i < frames; i++) {
+    const o = ease.out(Math.min(1, (i + 0.5) / (frames - 1))), b = new P.Buf(W, H);
+    b.blob(W / 2, H / 2, 11, VENOM[1], 1, 0, 0.6 * o + 0.06);
+    b.ring(W / 2, H / 2, 11, 1, VENOM[3], 1, 0.6 * o + 0.06);
+    if (o > 0.3) {
+      b.blob(W / 2, H / 2, 4.5 * o, VENOM[4], 1, 0);
+      b.blob(W / 2, H / 2, 2.5 * o, VENOM[5], 1, 0);
+      b.rect(W / 2 - 0.5, H / 2 - 3 * o, W / 2 + 0.5, H / 2 + 3 * o, hex('#020604'));
+    }
+    out.push(b);
+  }
+  return out;
+}
+
+// Círculo de runas que gira (áreas de color).
+function runeCircle(R, frames, cols) {
+  const W = R * 2 + 4, out = [];
+  for (let i = 0; i < frames; i++) {
+    const rot = (i / frames) * (Math.PI * 2) / 8;
+    out.push(fieldFrame(W, W, (dx, dy) => {
+      const d = Math.hypot(dx, dy);
+      if (d > R) return 0;
+      const a = Math.atan2(dy, dx) - rot;
+      const outer = 1 - Math.abs(d - R * 0.92) / 1.6;
+      const inner = 1 - Math.abs(d - R * 0.62) / 1.2;
+      const runes = d > R * 0.68 && d < R * 0.86 && ((a / (Math.PI * 2 / 8)) % 1 + 1) % 1 < 0.35 ? 0.75 : 0;
+      const fill = 0.28 + 0.12 * fbm(dx * 0.15 + i * 0.3, dy * 0.15, 2, 8) - 0.1 * (d / R);
+      return Math.max(outer, inner * 0.85, runes, fill);
+    }, cols, { cut: 0.2, dither: 0.5 }));
+  }
+  return out;
+}
+
 // ---------- Atlas ----------
 const entries = {}; // nombre -> lista de Buf del mismo tamaño
 for (const k of SPRITE_NAMES) entries[k] = ART[k].frames.map((f) => polish(fromRows(f, ART[k].pal), ['player', 'centinela', 'gunner', 'monje'].includes(k) ? {} : { lit: [70, 54, 80], rim: 0.22 }));
@@ -374,6 +528,30 @@ entries.fx_muzzle = burst(7, 4, ramp(['#7a3a10', '#ff9a30', '#ffe080', '#ffffff'
 entries.fx_holy = burst(40, 8, HOLY, { seed: 21, tongues: 0.6, hollow: 0.85 });
 entries.fx_spark = burst(8, 4, HOLY, { seed: 23, tongues: 0.9, hollow: 0.4 });
 entries.fx_impact = burst(8, 5, DUST, { seed: 14, tongues: 0.9, hollow: 0.7 });
+// Antiguos
+entries.fx_hellfire = burst(30, 9, CRIMSON, { seed: 31, tongues: 0.7, hollow: 0.6 });
+entries.fx_vburst = burst(24, 8, VIOLET, { seed: 33, tongues: 0.8, hollow: 0.75 });
+entries.fx_vbolt = lightning(22, 80, 5, VIOLET);
+entries.fx_claw = crescent(30, 6, PINK, 1.7, { thick: 0.26, seed: 7 });
+entries.fx_reap = crescent(36, 7, VENOM, 1.9, { thick: 0.3, seed: 9 });
+entries.fx_darkreap = crescent(40, 7, VENOM, 1.2, { thick: 0.34, seed: 10 });
+entries.fx_ember = orb(5, 4, CRIMSON.slice(1));
+entries.fx_soul = orb(5, 4, VENOM.slice(1));
+entries.fx_orb_azul = orb(6, 4, BLUE.slice(1));
+entries.fx_orb_rojo = orb(6, 4, RED.slice(1));
+entries.fx_orb_verde = orb(6, 4, GREEN.slice(1));
+entries.fx_venom = venomPool(18, 6);
+entries.fx_beam_green = beamStrip(24, 7, 4, VENOM.slice(2));
+entries.fx_beam_cold = beamStrip(24, 7, 4, COLD.slice(2));
+entries.fx_eye = eyeOpen(5);
+entries.fx_rune_azul = runeCircle(22, 6, BLUE.slice(1));
+entries.fx_rune_rojo = runeCircle(22, 6, RED.slice(1));
+entries.fx_rune_verde = runeCircle(22, 6, GREEN.slice(1));
+const FAM = { red: RED, pink: PINK, violet: VIOLET, green: VENOM, gold: GOLD, cold: COLD, blue: BLUE, white: WHITE };
+for (const [k, c] of Object.entries(FAM)) {
+  entries['fx_shock_' + k] = shock(24, 7, c, k.length * 3);
+  if (k !== 'violet') entries['fx_puff_' + k] = puff(11, 7, c.slice(0, 5), k.length + 2);
+}
 
 // Empaquetado simple por filas.
 const MAXW = 1024;
