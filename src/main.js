@@ -5,7 +5,7 @@ import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
   effAffix, effMin, effMax, effArmor, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
 } from './loot.js';
-import { initSprites, itemIcon, skillIcon, spriteURL } from './sprites.js';
+import { initSprites, loadArt, itemIcon, skillIcon, spriteURL } from './sprites.js';
 import { Camp } from './camp.js';
 import { TALENTS, talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter } from './save.js';
@@ -672,6 +672,8 @@ window.__game = {
 };
 
 initSprites();
+// El arte generado se carga en segundo plano; al llegar, se refresca el panel abierto.
+loadArt().then((ok) => { if (ok && panel) renderHub(); });
 if (touchMode) buildTouch();
 showHub();
 requestAnimationFrame(frame);

@@ -2,9 +2,9 @@
 // Cada sprite es una lista de filas; cada letra es un color de su paleta y '.' es transparente.
 // Se construyen una vez en canvas pequeños (1 píxel = 1 píxel de arte) y se dibujan escalados sin suavizado.
 
-const K = '#0d0910'; // contorno común
+export const K = '#0d0910'; // contorno común
 
-const ART = {
+export const ART = {
   // Arcanista del linaje Velado: capucha, ojos que brillan, báculo con cristal.
   player: {
     pal: { k: K, p: '#33254f', P: '#55408a', q: '#6f58ad', s: '#120d1a', e: '#8ff0ff', g: '#c9a040', w: '#6b4a2a', y: '#7fe8ff', Y: '#e8fdff', h: '#b88a6a', b: '#2a1a14' },
@@ -196,22 +196,69 @@ function makeSet(art, palOverride = {}) {
 export const SPR = {};
 const iconCache = {};
 
+// Sprites base y variantes de color (élites y altares). El generador de arte (tools/build-art.mjs) usa la misma lista.
+export const SPRITE_NAMES = ['player', 'centinela', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
+export const VARIANTS = {
+  grunt_marcado: ['grunt', { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' }],
+  archer_marcado: ['archer', { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' }],
+  brute_marcado: ['brute', { m: '#2c4a8a', M: '#4a6cba', d: '#16264a' }],
+  grunt_jefe: ['grunt', { o: '#9a7a20', O: '#d0a830', d: '#5a4210' }],
+  archer_jefe: ['archer', { b: '#d0b850', B: '#f0e080', d: '#806a20' }],
+  brute_jefe: ['brute', { m: '#7a5a10', M: '#b08a20', d: '#40300a' }],
+  altar_ira: ['altar', { c: '#ff4040', C: '#ffa0a0' }],
+  altar_viento: ['altar', { c: '#40d0ff', C: '#b0f0ff' }],
+  altar_egida: ['altar', { c: '#f0e060', C: '#fff8c0' }],
+  altar_tormenta: ['altar', { c: '#b070ff', C: '#e0c8ff' }],
+};
+
 export function initSprites() {
-  for (const k of ['player', 'centinela', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock']) SPR[k] = makeSet(ART[k]);
-  // Variantes de color para élites.
-  SPR.grunt_marcado = makeSet(ART.grunt, { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' });
-  SPR.archer_marcado = makeSet(ART.archer, { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' });
-  SPR.brute_marcado = makeSet(ART.brute, { m: '#2c4a8a', M: '#4a6cba', d: '#16264a' });
-  SPR.grunt_jefe = makeSet(ART.grunt, { o: '#9a7a20', O: '#d0a830', d: '#5a4210' });
-  SPR.archer_jefe = makeSet(ART.archer, { b: '#d0b850', B: '#f0e080', d: '#806a20' });
-  SPR.brute_jefe = makeSet(ART.brute, { m: '#7a5a10', M: '#b08a20', d: '#40300a' });
-  SPR.altars = {};
-  for (const [key, col] of Object.entries({ ira: ['#ff4040', '#ffa0a0'], viento: ['#40d0ff', '#b0f0ff'], egida: ['#f0e060', '#fff8c0'], tormenta: ['#b070ff', '#e0c8ff'] })) {
-    SPR.altars[key] = makeSet(ART.altar, { c: col[0], C: col[1] });
-  }
+  for (const k of SPRITE_NAMES) SPR[k] = makeSet(ART[k]);
+  for (const [k, [base, pal]] of Object.entries(VARIANTS)) SPR[k] = makeSet(ART[base], pal);
+  SPR.altars = { ira: SPR.altar_ira, viento: SPR.altar_viento, egida: SPR.altar_egida, tormenta: SPR.altar_tormenta };
   SPR.tiles = makeTiles();
   SPR.camp = makeCampTiles();
   SPR.glow = makeGlow(110, '255,150,60');
+}
+
+// Arte generado con Codixel (tools/build-art.mjs): contorno selectivo, animaciones con huesos y efectos.
+// Si no se puede cargar, el juego sigue con los sprites dibujados en código.
+function setFromFrames(frames) {
+  return {
+    w: frames[0].width, h: frames[0].height,
+    frames, flipped: frames.map(flipX),
+    white: frames.map((f) => tint(f, '#ffffff')),
+    ice: frames.map((f) => tint(f, '#9fe0ff')),
+  };
+}
+export async function loadArt(base = 'assets/') {
+  try {
+    const [meta, img] = await Promise.all([
+      fetch(base + 'art.json').then((r) => { if (!r.ok) throw new Error('art.json'); return r.json(); }),
+      new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = base + 'art.png'; }),
+    ]);
+    const cut = (m) => m.f.map(([x, y]) => variant({ width: m.w, height: m.h }, (c) => c.drawImage(img, x, y, m.w, m.h, 0, 0, m.w, m.h)));
+    SPR.anim = {}; SPR.fx = {};
+    for (const [name, m] of Object.entries(meta)) {
+      if (name.startsWith('fx_')) { SPR.fx[name.slice(3)] = setFromFrames(cut(m)); continue; }
+      const mm = name.match(/^(player|centinela)_(idle|walk|attack)$/);
+      if (mm) { (SPR.anim[mm[1]] = SPR.anim[mm[1]] || {})[mm[2]] = setFromFrames(cut(m)); continue; }
+      if (SPR[name]) SPR[name] = setFromFrames(cut(m));
+    }
+    SPR.altars = { ira: SPR.altar_ira, viento: SPR.altar_viento, egida: SPR.altar_egida, tormenta: SPR.altar_tormenta };
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Dibuja un fotograma de efecto centrado en (x, y), escalado para cubrir un radio dado (o con escala fija).
+export function drawFx(ctx, name, frame, x, y, scale) {
+  const set = SPR.fx && SPR.fx[name];
+  if (!set) return false;
+  const f = set.frames[Math.max(0, Math.min(set.frames.length - 1, frame))];
+  const w = set.w * scale, h = set.h * scale;
+  ctx.drawImage(f, Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), Math.round(h));
+  return true;
 }
 
 // Primer fotograma de un sprite como data URL (vista previa de clase).

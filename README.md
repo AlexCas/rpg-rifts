@@ -37,6 +37,17 @@ En el campamento: toca un objeto para ver detalles y compararlo; doble clic para
 
 Todo el pixel art (personaje, criaturas, Heraldo, altares, iconos y texturas de la cueva) está dibujado en el código, en `src/sprites.js`, como filas de caracteres con su paleta. Para cambiar un sprite basta con editar sus filas.
 
+
+### Arte generado con Codixel
+
+`tools/build-art.mjs` usa [Codixel](https://github.com/mankidev/codixel) (MIT, copia en `tools/vendor/codixel`) para generar `assets/art.png` y `assets/art.json` a partir de los sprites de `src/sprites.js`:
+
+- Contorno selectivo de dos tonos y luz de bordes cálida (luz desde arriba a la izquierda).
+- Animaciones con huesos del Arcanista y el Centinela: reposo (4 cuadros), caminar (4) y ataque (4).
+- Efectos de habilidades hechos en código, cuadro por cuadro: explosión de fuego, cometas, meteoro con cola, llamas, anillo de escarcha, torbellino de acero, onda de polvo, humo, curación y saetas.
+
+Para regenerarlos: `node tools/build-art.mjs` (con `--preview` guarda hojas de vista previa en `/tmp/cx`). Si `assets/` no carga, el juego usa los sprites dibujados en código.
+
 ## Diseño
 
 Ver [docs/DISENO.md](docs/DISENO.md).

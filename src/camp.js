@@ -207,10 +207,17 @@ export class Camp {
 
   renderPlayer(ctx) {
     const p = this.p;
-    const set = SPR[this.cls === 'centinela' ? 'centinela' : 'player'];
+    const A = SPR.anim && SPR.anim[this.cls === 'centinela' ? 'centinela' : 'player'];
     this.shadow(ctx, p.x, p.y + 9, 14);
-    const frame = p.moving ? [0, 1, 2, 1][Math.floor(p.animT * 9) % 4] : 1;
     const flip = Math.cos(p.facing) < -0.01;
+    if (A) {
+      // Animaciones con huesos generadas con Codixel.
+      if (p.moving) drawSpr(ctx, A.walk, Math.floor(p.animT * 9) % 4, p.x, p.y + 12, 3, flip);
+      else drawSpr(ctx, A.idle, Math.floor(this.t * 3.2) % 4, p.x, p.y + 12, 3, flip);
+      return;
+    }
+    const set = SPR[this.cls === 'centinela' ? 'centinela' : 'player'];
+    const frame = p.moving ? [0, 1, 2, 1][Math.floor(p.animT * 9) % 4] : 1;
     let y = p.y + 12, sx = 1, sy = 1;
     if (p.moving) y -= Math.abs(Math.sin(p.animT * 9 * Math.PI / 2)) * 3;
     else { sy = 1 + Math.sin(this.t * 2.5) * 0.025; sx = 2 - sy; }
