@@ -103,7 +103,7 @@ Dos atributos de objeto valen mucho para una clase y poco para la otra, para que
 
 ## Curación
 
-No hay regeneración pasiva en combate: la vida se recupera con la poción, los orbes de vida que sueltan las criaturas (5% las normales, 25% las élites) y el robo de vida. Tras 3 s sin recibir daño, la vida sube un 4% por segundo. El atributo de objeto "vida por segundo" (y después "orbe de vida") se cambió por "probabilidad de esquivar" (2–5%, máximo 30%); los objetos guardados se convierten solos.
+No hay regeneración pasiva en combate: la vida se recupera con la poción, los orbes de vida que sueltan las criaturas (5% las normales, 25% las élites) y el robo de vida. Tampoco se recupera fuera de combate: la regla que curaba un 4% por segundo tras 3 s sin recibir daño se quitó. El atributo de objeto "vida por segundo" (y después "orbe de vida") se cambió por "probabilidad de esquivar" (2–5%, máximo 30%); los objetos guardados se convierten solos.
 
 ## Herrero: transferir mejoras
 
