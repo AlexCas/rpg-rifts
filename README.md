@@ -14,6 +14,18 @@ npx serve .
 
 y abrir <http://localhost:8000>.
 
+## Publicar en GitHub Pages (PWA)
+
+El juego es una PWA: tiene `manifest.webmanifest`, iconos en `assets/` y un service worker (`sw.js`) que lo guarda para jugar sin conexión. Desde el celular se puede instalar con "Agregar a la pantalla de inicio".
+
+1. En GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch**.
+2. Rama `claude/project-thread-q1ur5k`, carpeta `/ (root)`, y **Save**.
+3. Queda en `https://alexcas.github.io/rpg-rifts/`.
+
+GitHub Pages en repositorios privados necesita un plan de pago (Pro, Team o Enterprise); con el plan gratuito, el repositorio tiene que ser público.
+
+Al publicar cambios, sube `VERSION` en `sw.js` para que los jugadores reciban los archivos nuevos.
+
 ## Controles
 
 | Tecla | Acción |

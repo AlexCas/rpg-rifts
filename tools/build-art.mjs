@@ -353,3 +353,29 @@ if (process.argv.includes('--preview')) {
   for (const k of Object.keys(entries).filter((n) => n.startsWith('fx_'))) entries[k].forEach((f, i) => fx.push({ buf: f, label: i ? '' : k.toUpperCase(), scale: k === 'fx_ice' || k === 'fx_dust' ? 1 : 2 }));
   P.save(P.sheet(fx, { cols: 9, gap: 4 }), '/tmp/cx/prev-fx.png');
 }
+
+// ---------- Iconos de la app (PWA) ----------
+// El Arcanista con su contorno nuevo, ampliado sin suavizado sobre el fondo del juego, con un halo violeta.
+function appIcon(size, pad) {
+  const spr = entries.player_idle[1];
+  const b = new P.Buf(size, size);
+  b.clear(hex('#07060a'));
+  const C = size / 2;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const d = Math.hypot(x + 0.5 - C, y + 0.5 - C) / (size * 0.48);
+    const k = P.ditherIndex(P.clamp(1 - d), 4, x >> 2, y >> 2, 0.35);
+    if (k > 0) b.px[y * size + x] = P.col([[7, 6, 10], [26, 14, 40], [48, 24, 78], [72, 38, 116]][k]);
+  }
+  const t = P.trim(spr, 0), s = Math.floor((size - pad * 2) / Math.max(t.w, t.h));
+  const ox = Math.floor((size - t.w * s) / 2), oy = Math.floor((size - t.h * s) / 2);
+  for (let y = 0; y < t.h; y++) for (let x = 0; x < t.w; x++) {
+    const c = t.px[y * t.w + x];
+    if (c >>> 24) b.rect(ox + x * s, oy + y * s, ox + (x + 1) * s, oy + (y + 1) * s, c);
+  }
+  return b;
+}
+P.save(appIcon(192, 18), new URL('icon-192.png', OUT).pathname);
+P.save(appIcon(512, 48), new URL('icon-512.png', OUT).pathname);
+P.save(appIcon(512, 110), new URL('icon-maskable-512.png', OUT).pathname);
+P.save(appIcon(180, 18), new URL('apple-touch-icon.png', OUT).pathname);
+console.log('iconos de la app en assets/');

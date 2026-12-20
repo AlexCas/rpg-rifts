@@ -722,3 +722,8 @@ loadArt().then((ok) => { if (ok && panel) renderHub(); });
 if (touchMode) buildTouch();
 showHub();
 requestAnimationFrame(frame);
+
+// PWA: guarda el juego para jugar sin conexión e instalarlo como app (solo fuera de un iframe y con https o localhost).
+if ('serviceWorker' in navigator && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
