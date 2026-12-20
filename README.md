@@ -45,6 +45,20 @@ En pantallas táctiles el juego cambia solo a un modo simplificado: joystick vir
 
 En el campamento: toca un objeto para ver detalles y compararlo; doble clic para equiparlo.
 
+## Asalto a los antiguos
+
+Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo: jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con al menos un **primigenio**: los primigenios solo caen aquí, ya no en las grietas.
+
+El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, más 3. Tienen 10 barras de vida, cada una igual a la vida de un Heraldo de ese nivel, y una mecánica al bajar a ciertas barras. El código está en `src/assault.js`.
+
+**Azrakhar, el Ala Carmesí** (suelta cascos). Demonio alado. Ataques normales: áreas rojas que estallan, anillo de proyectiles alrededor suyo, rectángulo rojo que dispara hacia el jugador y embestida.
+
+- **Barra 7, pilares**: vuela al centro, invulnerable. Aparecen 4 pilares con un mago cada uno; mientras un mago vive, su pilar es inmune y cura al jefe un 1% de barra por segundo (sin pasar de la barra 8); jugando bien, el jefe recupera alrededor de media barra. Al morir el mago, el pilar se puede romper, y al romperse estalla alrededor. Termina al caer los 4 pilares.
+- **Barra 5, giro**: vuela al centro, invulnerable. Toda la arena se vuelve roja salvo un cono verde que da dos vueltas completas hacia el mismo lado (derecha o izquierda, al azar al empezar; ningún texto lo dice: se ve en las flechas del cono). Fuera del cono se recibe mucho daño.
+- **Barra 3, resplandor**: se queda en el centro y brilla en azul o rojo. Durante 5 segundos aparecen áreas de los dos colores; tocar una da la marca de ese color, y solo con la marca del color del jefe se le hace daño. Cada 10 segundos cambia de resplandor (puede repetir color) y borra la marca: hay que tomar una nueva cada vez. Termina al bajarle la tercera barra.
+
+Para probar desde la consola: `__game.startAssault('demonio', nivel)`.
+
 ## Arte
 
 Todo el pixel art (personaje, criaturas, Heraldo, altares, iconos y texturas de la cueva) está dibujado en el código, en `src/sprites.js`, como filas de caracteres con su paleta. Para cambiar un sprite basta con editar sus filas.

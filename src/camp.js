@@ -10,7 +10,10 @@ const SPOTS = [
   { id: 'herrero', name: 'Herrero', hint: 'Mejorar equipo', x: 5.5 * T, y: 8.6 * T, r: 85 },
   { id: 'encantador', name: 'Encantadora', hint: 'Cambiar atributos', x: 18.5 * T, y: 8.6 * T, r: 85 },
   { id: 'grieta', name: 'Grieta del Velo', hint: 'Elegir profundidad', x: 12 * T, y: 7 * T, r: 95 },
+  { id: 'asalto', name: 'Asalto a los antiguos', hint: 'Elegir antiguo', x: 17.5 * T, y: 4.6 * T, r: 85 },
 ];
+// Portal del Asalto a los antiguos (base del arco).
+const PX = 17.5 * T, PY = 4.6 * T;
 
 // Decorado: [sprite, x, y, escala, colisión (radio)]
 const PROPS = [
@@ -43,6 +46,7 @@ export class Camp {
     this.shade = new Uint8Array(W * H).map((_, i) => (i * 2654435761) >>> 24);
     this.solids = PROPS.filter((p) => p[4]).map((p) => ({ x: p[1], y: p[2] - p[4] * 0.4, r: p[4] }));
     this.solids.push({ x: 12 * T, y: 7 * T, r: 34 }); // centro de la grieta
+    this.solids.push({ x: PX - 30, y: PY - 6, r: 14 }, { x: PX + 30, y: PY - 6, r: 14 }, { x: PX, y: PY - 8, r: 20 }); // portal
     this.solids.push({ x: 5.5 * T, y: 8.3 * T, r: 14 }, { x: 18.5 * T, y: 8.3 * T, r: 14 }); // NPC
   }
 
@@ -136,6 +140,7 @@ export class Camp {
     draw.push({ y: 8.6 * T, f: () => { this.shadow(ctx, 5.5 * T, 8.6 * T, 14); drawSpr(ctx, SPR.herrero, bob(0), 5.5 * T, 8.6 * T, 3, false); } });
     draw.push({ y: 8.6 * T, f: () => { this.shadow(ctx, 18.5 * T, 8.6 * T, 14); drawSpr(ctx, SPR.encantadora, bob(0.5), 18.5 * T, 8.6 * T, 3, true); } });
     const p = this.p;
+    draw.push({ y: PY, f: () => this.renderPortal(ctx) });
     draw.push({ y: p.y, f: () => this.renderPlayer(ctx) });
     draw.sort((a, b) => a.y - b.y);
     for (const d of draw) d.f();
@@ -160,6 +165,7 @@ export class Camp {
     };
     tint(gx, gy, 150 + Math.sin(t * 2) * 10, 'rgba(110,60,200,0.35)');
     tint(19.6 * T, 9.4 * T - 36, 70, 'rgba(80,220,200,0.35)');
+    tint(PX, PY - 44, 110 + Math.sin(t * 2.4) * 8, 'rgba(70,110,255,0.32)');
     ctx.globalCompositeOperation = 'source-over';
 
     // Indicador sobre el lugar cercano
@@ -168,7 +174,7 @@ export class Camp {
       const label = `${s.name}`;
       ctx.font = '15px "Pixelify Sans", system-ui';
       ctx.textAlign = 'center';
-      const y = s.id === 'grieta' ? gy - 70 : s.y - 70 - Math.abs(Math.sin(t * 4)) * 4;
+      const y = s.id === 'grieta' ? gy - 70 : s.id === 'asalto' ? s.y - 112 : s.y - 70 - Math.abs(Math.sin(t * 4)) * 4;
       const w = ctx.measureText(label).width + 18;
       ctx.fillStyle = 'rgba(10,6,14,0.85)'; ctx.fillRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);
       ctx.strokeStyle = '#e0b050'; ctx.lineWidth = 2; ctx.strokeRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);
@@ -187,6 +193,45 @@ export class Camp {
     }
     ctx.drawImage(this.vig, 0, 0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  // Portal del Asalto: arco de piedra fría con un velo azul y violeta que gira.
+  renderPortal(ctx) {
+    const t = this.t, x = PX, y = PY;
+    this.shadow(ctx, x, y, 48);
+    const H = 84, Wd = 32; // semiejes del arco
+    // Velo interior
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(x, y - H / 2 - 4, Wd - 6, H / 2 - 4, 0, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = '#0a0a24'; ctx.fillRect(x - Wd, y - H - 8, Wd * 2, H + 8);
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2 + t * (i % 2 ? 1.4 : -1);
+      const rr = 6 + ((i * 7) % 22);
+      const px = x + Math.cos(a) * rr * 0.8, py = y - H / 2 - 4 + Math.sin(a) * rr * 1.6;
+      ctx.fillStyle = i % 3 ? '#3a5ae0' : i % 2 ? '#9a70ff' : '#b8d8ff';
+      ctx.fillRect(Math.round(px) - 2, Math.round(py) - 2, 4, 4);
+    }
+    ctx.restore();
+    // Arco de piedra en píxeles
+    const n = 30;
+    for (let i = 0; i <= n; i++) {
+      const a = Math.PI + (i / n) * Math.PI; // de la base izquierda, por arriba, a la base derecha
+      const px = x + Math.cos(a) * Wd, py = y - H / 2 - 4 + Math.sin(a) * (H / 2);
+      ctx.fillStyle = '#0d0910'; ctx.fillRect(Math.round(px) - 6, Math.round(py) - 6, 12, 12);
+      ctx.fillStyle = i % 4 === 0 ? '#5a5a8a' : '#3a3a5e'; ctx.fillRect(Math.round(px) - 4, Math.round(py) - 4, 8, 8);
+    }
+    for (const sx of [-1, 1]) { // pilares de la base
+      ctx.fillStyle = '#0d0910'; ctx.fillRect(Math.round(x + sx * Wd) - 7, y - H / 2 - 6, 14, H / 2 + 8);
+      ctx.fillStyle = '#3a3a5e'; ctx.fillRect(Math.round(x + sx * Wd) - 5, y - H / 2 - 4, 10, H / 2 + 4);
+    }
+    // Runas que brillan en la clave del arco
+    ctx.fillStyle = `rgba(160,190,255,${0.6 + Math.sin(t * 3) * 0.3})`;
+    ctx.fillRect(x - 3, y - H - 6, 6, 6);
+    for (let i = 0; i < 6; i++) { // motas frías que suben
+      const ph = (t * 0.5 + i / 6) % 1;
+      ctx.fillStyle = `rgba(150,180,255,${1 - ph})`;
+      ctx.fillRect(Math.round(x + Math.sin(i * 2.1 + t) * 22), Math.round(y - 20 - ph * 90), 3, 3);
+    }
   }
 
   shadow(ctx, x, y, r) {

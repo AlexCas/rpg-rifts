@@ -1,3 +1,19 @@
+// Arena circular del Asalto a los antiguos: suelo dentro de un círculo de radio R (en baldosas)
+// alrededor del centro del mapa, muro en el resto.
+export function generateArena(R, rng = Math.random) {
+  const grid = new Uint8Array(MAP_W * MAP_H).fill(1);
+  const floor = [];
+  const cx = MAP_W / 2, cy = MAP_H / 2;
+  for (let y = 0; y < MAP_H; y++) {
+    for (let x = 0; x < MAP_W; x++) {
+      if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 < (R + 1.2) ** 2) { grid[y * MAP_W + x] = 0; floor.push(y * MAP_W + x); }
+    }
+  }
+  const shade = new Uint8Array(grid.length);
+  for (let i = 0; i < shade.length; i++) shade[i] = (rng() * 255) | 0;
+  return { grid, floor, shade };
+}
+
 // Generación procedural de cuevas con autómata celular.
 import { MAP_W, MAP_H } from './config.js';
 
