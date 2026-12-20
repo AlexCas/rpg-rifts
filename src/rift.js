@@ -1010,7 +1010,7 @@ export class Rift {
     this.onEnd({
       completed, failed: this.failed, died: !!this.died, level: this.L, elapsed: this.elapsed, timeLeft: Math.max(0, this.time),
       kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold, orbs: this.orbs,
-      assault: this.assaultId || null,
+      assault: this.assaultId || null, torment: this.torment || 0,
     });
   }
 

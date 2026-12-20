@@ -1,7 +1,7 @@
 // Punto de entrada: entrada, bucle principal, HUD y el campamento (hub).
 import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE } from './config.js';
 import { Rift, fmt } from './rift.js';
-import { Assault, ANCIENTS, ANCIENT_SLOTS } from './assault.js';
+import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_MAX, TORMENT_AFFIXES, tormentMods } from './assault.js';
 import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
   effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
@@ -132,7 +132,7 @@ zone.addEventListener('touchcancel', endT);
 $('tpause').addEventListener('click', () => { if (rift && !rift.ended) togglePause(); });
 
 // ---------- Grieta ----------
-function startRift(level, ancient = null) {
+function startRift(level, ancient = null, torment = 0) {
   const stats = computeStats(profile);
   closePanel();
   $('camp-ui').classList.add('hidden');
@@ -149,7 +149,7 @@ function startRift(level, ancient = null) {
     level, stats, input, cls: profile.cls,
     // ?bestiario=osario|colmena|abismo fuerza un bestiario (para probar); si no, cada grieta elige uno al azar.
     bestiary: params.get('bestiario'),
-    ancient,
+    ancient, torment,
     onEnd: endRift,
     onLoot: (it) => lootLine(it),
     onMessage: (t, c) => message(t, c),
@@ -159,7 +159,7 @@ function startRift(level, ancient = null) {
   $('btn-abandon').textContent = ancient ? 'Abandonar asalto' : 'Abandonar grieta';
   $('hud-progress').classList.toggle('segmented', !!ancient);
   $('hud-progress').style.setProperty('--seg', ancient ? `${100 / ANCIENTS[ancient].bars}%` : '');
-  if (ancient) message(`Asalto a los antiguos · Nivel ${level}`, '#a8b8ff');
+  if (ancient) message(`Asalto a los antiguos · Nivel ${level}${torment ? ` · Tormento ${torment}` : ''}`, '#a8b8ff');
   else message(`Grieta · Profundidad ${level} · ${rift.bestiary.name}`, '#c9a0ff');
 }
 
@@ -225,6 +225,10 @@ function endAssault(r) {
   addOrbs(profile, r.orbs || []);
   const won = r.completed && !r.failed;
   if (won) profile.ancients = { ...(profile.ancients || {}), [r.assault]: (profile.ancients?.[r.assault] || 0) + 1 };
+  // Récord de Tormento por antiguo: el más alto vencido.
+  const prevBest = profile.tormentBest?.[r.assault] ?? -1;
+  const record = won && r.torment > prevBest && r.torment > 0;
+  if (won && r.torment > prevBest) profile.tormentBest = { ...(profile.tormentBest || {}), [r.assault]: r.torment };
   saveProfile();
   const A = ANCIENTS[r.assault];
   const title = !r.completed ? 'Asalto abandonado' : r.died ? 'Has caído' : `¡${A.name} ha caído!`;
@@ -232,20 +236,21 @@ function endAssault(r) {
   $('results-body').innerHTML = `
     <h2>${title}</h2>
     <div class="results-row"><span>Antiguo</span><b>${A.name}, ${A.title}</b></div>
-    <div class="results-row"><span>Nivel</span><b>${r.level}</b></div>
+    <div class="results-row"><span>Nivel</span><b>${r.level}${r.torment ? ` · <span class="torment-tag">Tormento ${r.torment}</span>` : ''}</b></div>
     <div class="results-row"><span>Tiempo</span><b>${clock(r.elapsed)}</b></div>
     <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${primals ? ` <span style="color:${RARITY.primigenio.color}">(${primals} primigenio${primals > 1 ? 's' : ''})</span>` : ''}</b></div>
     ${orbsRow(r.orbs)}
+    ${record ? `<div class="torment-tag" style="font-size:18px;margin-top:6px">¡Nuevo récord: Tormento ${r.torment}!</div>` : ''}
     ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
     ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
     <div class="results-actions">
-      <button id="btn-next" class="primary">Repetir asalto</button>
+      <button id="btn-next" class="primary">Repetir asalto${r.torment ? ` (Tormento ${r.torment})` : ''}</button>
       <button id="btn-town">Volver al campamento</button>
     </div>`;
   $('results').classList.remove('hidden');
-  $('btn-next').onclick = () => { rift = null; startRift(assaultLevel(), r.assault); };
+  $('btn-next').onclick = () => { rift = null; startRift(assaultLevel(), r.assault, r.torment); };
   $('btn-town').onclick = () => {
     rift = null;
     $('results').classList.add('hidden');
@@ -313,7 +318,7 @@ function updateHud() {
   if (r.assaultId) {
     // Asalto: sin reloj; la barra de progreso muestra la vida total del antiguo en 10 barras.
     const g = r.boss;
-    $('hud-level').textContent = `Asalto a los antiguos · Nivel ${r.L}`;
+    $('hud-level').textContent = `Asalto a los antiguos · Nivel ${r.L}${r.torment ? ` · Tormento ${r.torment}` : ''}`;
     t.textContent = clock(r.elapsed);
     t.classList.remove('low');
     const left = r.barsLeft();
@@ -324,7 +329,8 @@ function updateHud() {
       bb.classList.remove('hidden');
       const cur = Math.max(0, g.hp - (left - 1) * g.bar);
       $('boss-fill').style.width = (left ? cur / g.bar : 0) * 100 + '%';
-      $('boss-name').textContent = `${g.name} · ×${left}`;
+      const aff = r.tAffixes.map((k) => TORMENT_AFFIXES[k].name).join(' · ');
+      $('boss-name').textContent = `${g.name}${aff ? ` · ${aff}` : ''} · ×${left}`;
     } else bb.classList.add('hidden');
   } else {
   $('hud-level').textContent = `Grieta · Profundidad ${r.L}`;
@@ -690,6 +696,9 @@ let lastEnch = null;
 function renderAssault() {
   const L = assaultLevel();
   const kills = profile.ancients || {};
+  const T = Math.max(0, Math.min(TORMENT_MAX, profile.torment | 0));
+  const best = profile.tormentBest || {};
+  const M = tormentMods(T);
   const cards = ANCIENT_SLOTS.map((slot) => {
     const id = Object.keys(ANCIENTS).find((k) => ANCIENTS[k].slot === slot);
     if (!id) {
@@ -704,15 +713,43 @@ function renderAssault() {
         <b>${A.name}, ${A.title}</b>
         <div class="anc-drop"><img class="icon-img small" src="${itemIcon(slot, 'primigenio', profile.cls)}" alt=""> Suelta: <b style="color:${RARITY.primigenio.color}">${SLOTS[slot]}</b> de todas las rarezas, con al menos un primigenio</div>
         <div class="muted">${A.desc}</div>
-        <div class="muted">${A.bars} barras de vida${kills[id] ? ` · Derrotado ${kills[id]} ${kills[id] > 1 ? 'veces' : 'vez'}` : ''}</div>
-        <button class="primary" data-ancient="${id}">Desafiar</button>
+        <div class="muted">${A.bars} barras de vida${kills[id] ? ` · Derrotado ${kills[id]} ${kills[id] > 1 ? 'veces' : 'vez'}` : ''}${best[id] > 0 ? ` · Récord: <span class="torment-tag">Tormento ${best[id]}</span>` : ''}</div>
+        <button class="primary" data-ancient="${id}">Desafiar${T ? ` · Tormento ${T}` : ''}</button>
       </div></div>`;
   }).join('');
   $('hub-center').innerHTML = `
     <div class="gr-info center">Tras el portal esperan los antiguos, más grandes y más crueles que los Heraldos. Solo ellos guardan los objetos <b style="color:${RARITY.primigenio.color}">primigenios</b>.</div>
     <div class="gr-info center" style="margin:6px 0 10px">Nivel de los antiguos: <b>${L}</b> <span class="muted">(tu mayor profundidad sellada +3)</span> · Sin límite de tiempo</div>
+    ${tormentPanel(T, M)}
     <div class="ancient-list">${cards}</div>`;
-  for (const b of document.querySelectorAll('[data-ancient]')) b.onclick = () => startRift(L, b.dataset.ancient);
+  for (const b of document.querySelectorAll('[data-ancient]')) b.onclick = () => startRift(L, b.dataset.ancient, T);
+  for (const b of document.querySelectorAll('[data-torment]')) {
+    b.onclick = () => {
+      profile.torment = Math.max(0, Math.min(TORMENT_MAX, T + Number(b.dataset.torment)));
+      saveProfile();
+      renderAssault();
+    };
+  }
+}
+
+// Selector de Tormento del portal: qué cambia en el combate y en el botín.
+function tormentPanel(T, M) {
+  const pct = (x) => `+${Math.round((x - 1) * 100)}%`;
+  const extras = [];
+  if (T >= 5) extras.push(T >= 10 ? 'tres primigenios garantizados' : 'segundo primigenio garantizado');
+  if (T >= 6) extras.push('Susurro primigenio garantizado');
+  const aff = Object.values(TORMENT_AFFIXES).map((a) => `<span style="color:${a.color}" title="${a.desc}">${a.name}</span>`).join(' · ');
+  return `<div class="torment-panel">
+    <div class="torment-pick">
+      <button data-torment="-1" ${T <= 0 ? 'disabled' : ''} aria-label="Bajar Tormento">−</button>
+      <b class="${T ? 'torment-tag' : ''}">${T ? `Tormento ${T}` : 'Sin Tormento'}</b>
+      <button data-torment="1" ${T >= TORMENT_MAX ? 'disabled' : ''} aria-label="Subir Tormento">+</button>
+    </div>
+    ${T ? `<div class="gr-info center">Antiguo: <b>${pct(M.hp)}</b> vida · <b>${pct(M.dmg)}</b> daño · <b>${M.affixes}</b> afijo${M.affixes > 1 ? 's' : ''} al azar</div>
+    <div class="gr-info center">Botín: objetos de nivel <b>+${M.ilvl}</b> · más primigenios y Susurros · <b>${pct(M.reward)}</b> experiencia y oro${extras.length ? ` · <b style="color:${RARITY.primigenio.color}">${extras.join(', ')}</b>` : ''}</div>
+    <div class="gr-info center muted">Afijos posibles: ${aff}</div>`
+    : '<div class="gr-info center muted">Sube el Tormento cuando tu equipo supere a los antiguos: más vida, más daño y afijos al azar, a cambio de mejor botín.</div>'}
+  </div>`;
 }
 
 // Susurros recogidos en una partida, agrupados por calidad.
@@ -884,7 +921,7 @@ function drawTitleBackdrop(t) {
 // Acceso de depuración desde la consola.
 window.__game = {
   get rift() { return rift; }, get profile() { return profile; }, get camp() { return camp; }, startRift, renderHub, openPanel, closePanel,
-  startAssault: (id = 'demonio', level = assaultLevel()) => startRift(level, id),
+  startAssault: (id = 'demonio', level = assaultLevel(), torment = 0) => startRift(level, id, torment),
 };
 
 initSprites();

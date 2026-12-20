@@ -304,6 +304,11 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
   background: repeating-linear-gradient(90deg, transparent 0 calc(var(--seg, 10%) - 2px), #0d0910 calc(var(--seg, 10%) - 2px) var(--seg, 10%)); }
 #hud-progress.segmented #hud-progress-fill { background: repeating-linear-gradient(90deg, #8a1a1e 0 6px, #b02a2a 6px 12px); }
 #hud-progress-text { z-index: 1; }
+.torment-panel { margin: 0 0 10px; padding: 8px 10px; background: rgba(40,14,18,0.6); border: 2px solid #0d0910; box-shadow: 0 0 0 2px #6a2a2a; }
+.torment-pick { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; font-family: var(--ui); font-size: 16px; color: #d8d4e8; }
+.torment-pick button { min-width: 40px; padding: 4px 10px; }
+.torment-pick b { min-width: 120px; text-align: center; }
+.torment-tag { color: #ff8a5a; }
 .ancient-list { display: flex; flex-direction: column; gap: 8px; }
 .ancient-card { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; padding: 10px 12px; background: rgba(20,22,48,0.7); border: 2px solid #0d0910; box-shadow: 0 0 0 2px #3a4a8a; font-family: var(--ui); font-size: 13px; line-height: 1.5; color: #d8d4e8; }
 .ancient-card.soon { opacity: 0.5; grid-template-columns: 96px 1fr; align-items: center; padding: 6px 12px; }
