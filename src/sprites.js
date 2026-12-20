@@ -444,9 +444,9 @@ export function drawFx(ctx, name, frame, x, y, scale) {
 }
 
 // Primer fotograma de un sprite como data URL (vista previa de clase).
-// Las clases con arte de Codixel usan su primer cuadro de reposo, recortado al personaje.
+// Las clases y los antiguos con arte de Codixel usan su primer cuadro de reposo, recortado al personaje.
 export function spriteURL(name) {
-  const A = SPR.anim && SPR.anim[name];
+  const A = (SPR.anim && SPR.anim[name]) || (SPR.banim && SPR.banim[name]);
   if (A) {
     const f = A.idle.frames[0], d = f.getContext('2d').getImageData(0, 0, f.width, f.height).data;
     let x0 = f.width, y0 = f.height, x1 = -1, y1 = -1;
