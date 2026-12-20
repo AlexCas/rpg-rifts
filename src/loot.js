@@ -24,7 +24,7 @@ const AFFIXES = [
   { id: 'aspd', label: (v) => `+${v}% velocidad de ataque`, min: 3, max: 8 },
   { id: 'cdr', label: (v) => `+${v}% reducción de enfriamiento`, min: 3, max: 8 },
   { id: 'area', label: (v) => `+${v}% daño de habilidades de área`, min: 6, max: 16 },
-  { id: 'globe', label: (v) => `+${v}% probabilidad de soltar un orbe de vida al matar`, min: 2, max: 5 },
+  { id: 'dodge', label: (v) => `+${v}% probabilidad de esquivar`, min: 2, max: 5, dec: 1 },
   { id: 'ms', label: (v) => `+${v}% velocidad de movimiento`, min: 3, max: 7 },
   { id: 'elite', label: (v) => `+${v}% daño a élites`, min: 6, max: 15 },
   { id: 'armor', label: (v) => `+${v} armadura`, min: 8, max: 16, scaled: true },
@@ -152,6 +152,26 @@ export function upgradeItem(it) {
   it.up = (it.up || 0) + 1;
   return true;
 }
+// Transferencia de mejoras: el destino recibe las mejoras del origen, que queda en +0.
+// Se pierde 1 nivel por cada 2 niveles de objeto que el destino esté por encima del origen,
+// y 1 más por cada 5 mejoras que se transfieran.
+export function transferResult(src, dst) {
+  const up = src.up || 0, diff = Math.max(0, dst.ilvl - src.ilvl);
+  const lvl = Math.max(0, Math.min(MAX_UPGRADE, up - Math.floor(diff / 2) - Math.floor(up / 5)));
+  return { lvl, loss: up - lvl, diff };
+}
+export function transferCost(src, dst) {
+  const n = transferResult(src, dst).lvl;
+  return n ? Math.round(25 * Math.pow(n, 1.5) * RARITY_COST[dst.rarity] * scale.item(dst.ilvl)) : 0;
+}
+export function transferUpgrade(src, dst) {
+  const { lvl } = transferResult(src, dst);
+  if (lvl <= (dst.up || 0)) return false;
+  dst.up = lvl;
+  src.up = 0;
+  return true;
+}
+
 // Cambia el atributo i por otro al azar que el objeto no tenga.
 export function reEnchant(it, i) {
   const have = new Set(it.affixes.map((a) => a.id));
@@ -182,7 +202,7 @@ export const PARAGON = {
 export function computeStats(profile, equipped = profile.equipped) {
   const st = {
     min: 2, max: 3, dmg: 0, life: 0, crit: 5, critDmg: 50, aspd: 0, cdr: 0,
-    area: 0, globe: 0, ms: 0, elite: 0, armor: 0, proj: 0, leech: 0, dr: 0, powers: new Set(),
+    area: 0, dodge: 0, ms: 0, elite: 0, armor: 0, proj: 0, leech: 0, dr: 0, powers: new Set(),
   };
   const T = profile.talents || {};
   st.talents = T;
@@ -209,6 +229,7 @@ export function computeStats(profile, equipped = profile.equipped) {
   st.maxHp = Math.round(C.lifeMult * (100 + st.life) * (1 + (p.life * PARAGON.life.per + 6 * tr(T, 'b2')) / 100) * (1 + 0.04 * (profile.level - 1)));
   st.crit = Math.min(st.crit, 75);
   st.cdr = Math.min(st.cdr, 50);
+  st.dodge = Math.min(st.dodge, 30);
   st.armor = Math.round((st.armor * C.armorMult + (C.armorMult > 1 ? 15 : 0)) * (1 + 0.1 * tr(T, 'b1')) * (tr(T, 'r6') ? 0.7 : 1));
   st.attacksPerSec = C.baseAps * (1 + st.aspd / 100);
   const avg = (st.min + st.max) / 2;

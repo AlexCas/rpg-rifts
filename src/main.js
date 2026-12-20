@@ -3,7 +3,7 @@ import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale } from './config.js';
 import { Rift, fmt } from './rift.js';
 import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
-  effAffix, effMin, effMax, effArmor, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
+  effAffix, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
 } from './loot.js';
 import { initSprites, loadArt, itemIcon, skillIcon, spriteURL } from './sprites.js';
 import { Camp } from './camp.js';
@@ -22,7 +22,8 @@ let selectedLevel = Math.max(1, profile.maxLevel);
 let selected = null; // { from: 'inv'|'eq', key }
 let tab = 'equipo'; // equipo | herrero | encantador
 let camp = null;
-let smithTab = 'mejorar'; // mejorar | tienda
+let smithTab = 'mejorar'; // mejorar | transferir | tienda
+let xferTo = null; // destino de la transferencia: { from: 'inv'|'eq', key }
 const sellSel = new Set(); // ids marcados para vender
 let panel = null; // panel abierto del campamento
 let charTab = 'stats'; // stats | talentos (pestañas del panel Personaje)
@@ -365,7 +366,7 @@ function renderHub() {
     ${statRow('Daño a élites', `+${st.elite.toFixed(0)}%`)}
     ${statRow('Vida', fmt(st.maxHp))}
     ${statRow('Armadura', fmt(st.armor))}
-    ${statRow('Prob. de orbe de vida', `+${st.globe.toFixed(0)}%`)}
+    ${statRow('Prob. de esquivar', `${st.dodge.toFixed(1)}%`)}
     ${statRow('Velocidad de movimiento', `+${st.ms.toFixed(0)}%`)}
     ${statRow('Daño de proyectiles', `+${st.proj.toFixed(0)}%`)}
     ${statRow('Robo de vida cuerpo a cuerpo', `${st.leech.toFixed(1)}%`)}
@@ -458,9 +459,10 @@ function renderHub() {
   const eqCells = Object.entries(SLOTS).map(([slot, label]) => {
     const it = profile.equipped[slot];
     const sel = selected && selected.from === 'eq' && selected.key === slot;
+    const dst = xferTo && xferTo.from === 'eq' && xferTo.key === slot;
     if (!it) return `<div class="slot ${sel ? 'selected' : ''}" data-eq="${slot}">${label}</div>`;
     const c = RARITY[it.rarity].color;
-    return `<div class="slot filled ${sel ? 'selected' : ''}" data-eq="${slot}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(slot, c, it.cls)}" alt=""><span class="lbl">${label}</span></div>`;
+    return `<div class="slot filled ${sel ? 'selected' : ''} ${dst ? 'marked' : ''}" data-eq="${slot}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(slot, c, it.cls)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}${dst ? '<span class="check">→</span>' : ''}<span class="lbl">${label}</span></div>`;
   }).join('');
   const invCells = [];
   for (let i = 0; i < INV_MAX; i++) {
@@ -469,16 +471,18 @@ function renderHub() {
     const c = RARITY[it.rarity].color;
     const shop = tab === 'herrero' && smithTab === 'tienda';
     const sel = shop ? sellSel.has(it.id) : selected && selected.from === 'inv' && selected.key === it.id;
-    invCells.push(`<div class="slot filled ${sel ? (shop ? 'marked' : 'selected') : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(it.slot, c, it.cls)}" alt="">${shop && sel ? '<span class="check">✓</span>' : ''}</div>`);
+    const dst = xferTo && xferTo.from === 'inv' && xferTo.key === it.id;
+    invCells.push(`<div class="slot filled ${sel ? (shop ? 'marked' : 'selected') : ''} ${dst ? 'marked' : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(it.slot, c, it.cls)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}${shop && sel ? '<span class="check">✓</span>' : ''}${dst ? '<span class="check">→</span>' : ''}</div>`);
   }
   const shop = tab === 'herrero' && smithTab === 'tienda';
   const sellItems = profile.inventory.filter((i) => sellSel.has(i.id));
   const sellTotal = sellItems.reduce((t, i) => t + salvageValue(i), 0);
   $('hub-right').innerHTML = `
     <div class="tabs">
-      ${tab === 'herrero' ? `<button class="tab ${smithTab === 'mejorar' ? 'on' : ''}" data-stab="mejorar">Mejorar</button><button class="tab ${smithTab === 'tienda' ? 'on' : ''}" data-stab="tienda">Tienda</button>` : ''}
+      ${tab === 'herrero' ? [['mejorar', 'Mejorar'], ['transferir', 'Transferir'], ['tienda', 'Tienda']].map(([k, n]) => `<button class="tab ${smithTab === k ? 'on' : ''}" data-stab="${k}">${n}</button>`).join('') : ''}
       <span class="gold">${fmt(profile.gold || 0)} oro</span></div>
-    ${tab === 'herrero' && !shop ? '<div class="muted tab-help">El herrero mejora un objeto hasta +10: cada nivel da +10% al daño del arma y a la armadura, y +5% a sus atributos.</div>' : ''}
+    ${tab === 'herrero' && smithTab === 'transferir' ? '<div class="muted tab-help">Pasa las mejoras de un objeto a otro del mismo tipo. El origen queda en +0. Se pierde 1 nivel por cada 2 niveles de objeto que el destino esté por encima, y 1 más por cada 5 mejoras transferidas.</div>' : ''}
+    ${tab === 'herrero' && smithTab === 'mejorar' ? '<div class="muted tab-help">El herrero mejora un objeto hasta +10: cada nivel da +10% al daño del arma y a la armadura, y +5% a sus atributos.</div>' : ''}
     ${shop ? '<div class="muted tab-help">Marca los objetos del inventario que quieras vender y el herrero te los compra. El precio depende de la rareza, el nivel y las mejoras.</div>' : ''}
     ${tab === 'encantador' ? '<div class="muted tab-help">El encantador cambia un atributo del objeto por otro al azar que no tenga. Cada encantamiento en el mismo objeto cuesta más.</div>' : ''}
     ${shop ? '' : `<h3>Equipado</h3>
@@ -492,7 +496,16 @@ function renderHub() {
       <div>${sellItems.length ? `${sellItems.length} objeto${sellItems.length > 1 ? 's' : ''} marcado${sellItems.length > 1 ? 's' : ''}${sellItems.some((i) => isMythic(i.rarity)) ? ' <span style="color:#e05cff">(incluye míticos)</span>' : ''}` : 'Toca objetos para marcarlos.'}</div>
       <button id="btn-sell" class="smith" ${sellItems.length ? '' : 'disabled'}>Vender · ${fmt(sellTotal)} oro</button></div>`
     : `<div id="item-detail">${renderSelected(st)}</div>`}`;
-  for (const el of document.querySelectorAll('[data-stab]')) el.onclick = () => { smithTab = el.dataset.stab; selected = null; sellSel.clear(); renderHub(); };
+  for (const el of document.querySelectorAll('[data-stab]')) el.onclick = () => { smithTab = el.dataset.stab; selected = null; xferTo = null; sellSel.clear(); renderHub(); };
+  // Transferir: el primer toque elige el origen; luego, un objeto del mismo tipo es el destino.
+  const pickXfer = (ref) => {
+    const it = ref.from === 'eq' ? profile.equipped[ref.key] : profile.inventory.find((i) => i.id === ref.key);
+    if (!it) return;
+    const src = selectedItem();
+    if (src && src !== it && src.slot === it.slot && (src.up || 0) > 0) xferTo = ref;
+    else { selected = ref; xferTo = null; }
+    renderHub();
+  };
   const sp = $('sell-pick'); if (sp) sp.onclick = () => { for (const i of profile.inventory) if (!isMythic(i.rarity)) sellSel.add(i.id); renderHub(); };
   const sc = $('sell-clear'); if (sc) sc.onclick = () => { sellSel.clear(); renderHub(); };
   const bsl = $('btn-sell'); if (bsl) bsl.onclick = () => {
@@ -505,17 +518,27 @@ function renderHub() {
   };
   for (const el of document.querySelectorAll('[data-tab]')) el.onclick = () => { tab = el.dataset.tab; renderHub(); };
   for (const el of document.querySelectorAll('[data-eq]')) {
-    el.onclick = () => { selected = profile.equipped[el.dataset.eq] ? { from: 'eq', key: el.dataset.eq } : null; renderHub(); };
+    el.onclick = () => {
+      if (tab === 'herrero' && smithTab === 'transferir') return pickXfer({ from: 'eq', key: el.dataset.eq });
+      selected = profile.equipped[el.dataset.eq] ? { from: 'eq', key: el.dataset.eq } : null; renderHub();
+    };
   }
   for (const el of document.querySelectorAll('[data-inv]')) {
     el.onclick = () => {
       const id = Number(el.dataset.inv);
+      if (tab === 'herrero' && smithTab === 'transferir') return pickXfer({ from: 'inv', key: id });
       if (tab === 'herrero' && smithTab === 'tienda') { if (sellSel.has(id)) sellSel.delete(id); else sellSel.add(id); }
       else selected = { from: 'inv', key: id };
       renderHub();
     };
     el.ondblclick = () => { if (tab === 'equipo') equip(Number(el.dataset.inv)); };
   }
+  const bx = $('btn-xfer'); if (bx) bx.onclick = () => {
+    const src = selectedItem(), dst = xferItem(); if (!src || !dst) return;
+    const cost = transferCost(src, dst);
+    if (profile.gold < cost || !transferUpgrade(src, dst)) return;
+    profile.gold -= cost; selected = xferTo; xferTo = null; saveProfile(); renderHub();
+  };
   const be = $('btn-equip'); if (be) be.onclick = () => equip(selected.key);
   const bu = $('btn-upgrade'); if (bu) bu.onclick = () => {
     const it = selectedItem(); const cost = upgradeCost(it);
@@ -546,6 +569,11 @@ function flashGold(n) {
   setTimeout(() => el.remove(), 1400);
 }
 
+function xferItem() {
+  if (!xferTo) return null;
+  return xferTo.from === 'eq' ? profile.equipped[xferTo.key] : profile.inventory.find((i) => i.id === xferTo.key);
+}
+
 function selectedItem() {
   if (!selected) return null;
   return selected.from === 'eq' ? profile.equipped[selected.key] : profile.inventory.find((i) => i.id === selected.key);
@@ -567,9 +595,21 @@ function itemCard(it, extra = '', opts = {}) {
 }
 
 function renderSelected(st) {
-  if (!selected) return `<div class="muted" style="margin-top:10px">${tab === 'equipo' ? 'Toca un objeto para ver detalles y compararlo.' : tab === 'herrero' ? 'Toca un objeto para mejorarlo.' : 'Toca un objeto para encantarlo.'}</div>`;
+  if (!selected) return `<div class="muted" style="margin-top:10px">${tab === 'equipo' ? 'Toca un objeto para ver detalles y compararlo.' : tab === 'herrero' ? (smithTab === 'transferir' ? 'Toca el objeto mejorado que quieres usar como origen.' : 'Toca un objeto para mejorarlo.') : 'Toca un objeto para encantarlo.'}</div>`;
   const sel = selectedItem();
   if (!sel) return '';
+  if (tab === 'herrero' && smithTab === 'transferir') {
+    if (!sel.up) return itemCard(sel, '<div class="muted" style="margin-top:8px">Este objeto no tiene mejoras. Elige uno con +1 o más como origen.</div>');
+    const dst = xferItem();
+    if (!dst) return itemCard(sel, `<div class="muted" style="margin-top:8px">Origen elegido (+${sel.up}). Ahora toca otro objeto de tipo <b>${SLOTS[sel.slot]}</b> como destino.</div>`);
+    const r = transferResult(sel, dst), cost = transferCost(sel, dst), ok = r.lvl > (dst.up || 0);
+    const why = [];
+    if (r.diff >= 2) why.push(`${Math.floor(r.diff / 2)} por estar ${r.diff} niveles de objeto más alto`);
+    if (Math.floor((sel.up || 0) / 5)) why.push(`${Math.floor((sel.up || 0) / 5)} por transferir +${sel.up}`);
+    return itemCard(sel, '<div class="muted" style="margin-top:6px">Origen</div>') + itemCard(dst, `
+      <div class="upgrade-box"><div>Destino: <b class="up">+${dst.up || 0}</b> → <b class="up">+${r.lvl}</b>${r.loss ? ` <span class="muted">(pierde ${r.loss}: ${why.join(' y ')})</span>` : ''}. El origen queda en +0.</div>
+      <button id="btn-xfer" class="smith" ${ok && profile.gold >= cost ? '' : 'disabled'}>${ok ? `Transferir · ${fmt(cost)} oro` : `El destino ya tiene +${dst.up || 0} o más`}</button></div>`);
+  }
   if (tab === 'herrero') {
     const up = sel.up || 0, cost = upgradeCost(sel);
     let preview = '';

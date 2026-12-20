@@ -689,7 +689,7 @@ export class Rift {
     if (m.elite === 'rare') this.dropGold(m.x, m.y, 12);
     else if (m.elite === 'champion') this.dropGold(m.x, m.y, 4);
     else if (Math.random() < 0.3) this.dropGold(m.x, m.y, m.elite === 'minion' ? 1.5 : 1);
-    if (Math.random() < (m.elite ? 0.4 : 0.1) + (this.st.globe || 0) / 100) this.drops.push({ kind: 'globe', x: m.x + rand(-15, 15), y: m.y + rand(-15, 15), bob: Math.random() * 6 });
+    if (Math.random() < (m.elite ? 0.25 : 0.05)) this.drops.push({ kind: 'globe', x: m.x + rand(-15, 15), y: m.y + rand(-15, 15), bob: Math.random() * 6 });
   }
   dropGold(x, y, mult) {
     const amount = Math.max(1, Math.round(rand(2, 6) * mult * goldScale(this.L)));
@@ -745,6 +745,10 @@ export class Rift {
   damagePlayer(amount, source, melee = false) {
     const p = this.player;
     if (p.dead || p.invuln > 0 || p.buffs.egida > 0 || this.state === 'complete') return;
+    if (this.st.dodge && Math.random() < this.st.dodge / 100) {
+      this.text(p.x + rand(-6, 6), p.y - 26, 'Esquivado', '#c0e0ff', 12);
+      return;
+    }
     let d = amount * (1 - armorReduction(this.st.armor, this.L));
     if (this.st.powers.has('caparazon') && p.hp < p.maxHp * 0.5) d *= 0.65;
     if (this.cls === 'centinela' && p.buffs.fury > 0) d *= 0.7;

@@ -74,7 +74,11 @@ Dos atributos de objeto valen mucho para una clase y poco para la otra, para que
 
 ## Curación
 
-No hay regeneración pasiva en combate: la vida se recupera con la poción, los orbes de vida que sueltan las criaturas y el robo de vida. Tras 3 s sin recibir daño, la vida sube un 4% por segundo. El atributo "vida por segundo" se cambió por "probabilidad de soltar un orbe de vida al matar" (2–5%); los objetos guardados se convierten solos.
+No hay regeneración pasiva en combate: la vida se recupera con la poción, los orbes de vida que sueltan las criaturas (5% las normales, 25% las élites) y el robo de vida. Tras 3 s sin recibir daño, la vida sube un 4% por segundo. El atributo de objeto "vida por segundo" (y después "orbe de vida") se cambió por "probabilidad de esquivar" (2–5%, máximo 30%); los objetos guardados se convierten solos.
+
+## Herrero: transferir mejoras
+
+La pestaña Transferir pasa las mejoras (+N) de un objeto a otro del mismo tipo, cobrando oro. El origen queda en +0. Se pierde 1 nivel por cada 2 niveles de objeto que el destino esté por encima del origen, y 1 más por cada 5 mejoras transferidas. Solo se puede si el destino termina más alto de lo que estaba.
 
 ## Ideas para seguir
 
