@@ -4,7 +4,7 @@
 import { TILE, MAP_W, MAP_H, scale } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { generateArena } from './map.js';
-import { assaultLoot } from './loot.js';
+import { assaultLoot, assaultOrbs } from './loot.js';
 import { SPR, drawFx } from './sprites.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -360,7 +360,7 @@ export class Assault extends Rift {
       po.life -= dt; po.tick -= dt;
       if (po.tick <= 0) {
         po.tick = 0.5;
-        if (!p.dead && g && dist2(p.x, p.y, po.x, po.y) < (po.r + p.r * 0.5) ** 2) this.damagePlayer(g.dmg * 0.5, null);
+        if (!p.dead && g && dist2(p.x, p.y, po.x, po.y) < (po.r + p.r * 0.5) ** 2) this.damagePlayer(g.dmg * 0.5, null, false, 'dot');
       }
     }
     this.poisons = this.poisons.filter((po) => po.life > 0);
@@ -881,6 +881,8 @@ export class Assault extends Rift {
         this.drops.push({ kind: 'item', item: it, x: pos.x, y: pos.y, bob: Math.random() * 6 });
       });
       for (let i = 0; i < 6; i++) this.dropGold(m.x + rand(-60, 60), m.y + rand(-50, 50), 12);
+      // Susurros: los primigenios solo caen de los antiguos.
+      for (const q of assaultOrbs()) { const pos = this.clampIn(m.x + rand(-60, 60), m.y + rand(-50, 50), 30); this.dropOrb(pos.x, pos.y, q); }
       this.completeRift();
       return;
     }

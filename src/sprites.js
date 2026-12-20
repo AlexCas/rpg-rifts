@@ -463,9 +463,48 @@ export function spriteURL(name) {
   return SPR[name].frames[1 % SPR[name].frames.length].toDataURL();
 }
 
-// Icono de objeto como data URL, coloreado según la rareza.
-export function itemIcon(slot, color, cls, light = '#ffffff') {
-  const art = slot === 'arma' ? ({ centinela: 'espada', gunner: 'rifle', monje: 'nudillera' }[cls] || slot) : slot;
+// Iconos de objetos y Susurros sacados de las hojas de referencia (tools/items.py → assets/items.png).
+// SPR.items[nombre] es un lienzo de 32x32; nombre = <arte>_<rareza> u orbe_<calidad>.
+export async function loadItemArt(base = 'assets/') {
+  try {
+    const [meta, img] = await Promise.all([
+      fetch(base + 'items.json').then((r) => { if (!r.ok) throw new Error('items.json'); return r.json(); }),
+      new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = base + 'items.png'; }),
+    ]);
+    const n = meta.size;
+    SPR.items = {};
+    for (const [name, [x, y]] of Object.entries(meta.tiles)) {
+      SPR.items[name] = variant({ width: n, height: n }, (c) => c.drawImage(img, x, y, n, n, 0, 0, n, n));
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+const RARITY_TINT = { comun: '#cfcfcf', magico: '#6a8cff', raro: '#f2e04a', mitico: '#e05cff', primigenio: '#ff4d5e' };
+const itemArt = (slot, cls) => (slot === 'arma' ? ({ centinela: 'espada', gunner: 'rifle', monje: 'nudillera' }[cls] || slot) : slot);
+// Lienzo del icono de un objeto (o null si el arte no cargó).
+export function itemTile(slot, rarity, cls) {
+  return (SPR.items && SPR.items[`${itemArt(slot, cls)}_${rarity}`]) || null;
+}
+export function orbTile(q) {
+  return (SPR.items && SPR.items[`orbe_${q}`]) || null;
+}
+export function orbIcon(q) {
+  const t = orbTile(q), key = 'orbe_' + q + (t ? '' : '_x');
+  if (!iconCache[key]) iconCache[key] = t ? t.toDataURL() : build(ICONS.anillo, { k: K, t: RARITY_TINT[q], T: '#ffffff', m: '#6a6070', M: '#9a90a0', w: '#6b4a2a' }).toDataURL();
+  return iconCache[key];
+}
+
+// Icono de objeto como data URL según la rareza: el de la hoja de referencia o, si no cargó, uno teñido.
+export function itemIcon(slot, rarity, cls, light = '#ffffff') {
+  const tile = itemTile(slot, rarity, cls);
+  if (tile) {
+    const k = `${itemArt(slot, cls)}_${rarity}`;
+    if (!iconCache[k]) iconCache[k] = tile.toDataURL();
+    return iconCache[k];
+  }
+  const art = itemArt(slot, cls), color = RARITY_TINT[rarity] || rarity;
   const key = art + color;
   if (!iconCache[key]) {
     const c = build(ICONS[art], { k: K, t: color, T: light, m: '#6a6070', M: '#9a90a0', w: '#6b4a2a' });

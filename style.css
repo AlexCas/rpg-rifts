@@ -193,6 +193,12 @@ h1 { font-size: 34px; text-shadow: 3px 3px 0 #3a1a10; }
 button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 2px 0 #7a5a24; color: #ffe0a0; }
 .ench-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 2px 0; }
 .ench-row button { font-size: 11px; padding: 2px 8px; }
+.item-card .aff.sealed span { color: #a8707a; font-style: italic; }
+.orb-strip { display: flex; gap: 6px; flex-wrap: wrap; }
+.orb-stack { position: relative; width: 46px; height: 46px; border: 2px solid; border-radius: 4px; background: #17111f; display: grid; place-items: center; }
+.orb-stack.empty { opacity: 0.35; }
+.orb-stack .cnt { position: absolute; right: 2px; bottom: 0; font-size: 13px; color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
+.orb-list span { margin-left: 6px; white-space: nowrap; }
 .aff.fresh span { color: #b8ffcf; animation: fresh 1s ease-out; }
 @keyframes fresh { from { text-shadow: 0 0 8px #50ff90; } to { text-shadow: none; } }
 

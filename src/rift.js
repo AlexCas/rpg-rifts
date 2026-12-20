@@ -4,8 +4,8 @@ import {
   scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE,
 } from './config.js';
 import { generateMap } from './map.js';
-import { rollItem, armorReduction, RARITY, isMythic, goldScale } from './loot.js';
-import { SPR, drawFx, sprName, CLASS_SCALE } from './sprites.js';
+import { rollItem, armorReduction, RARITY, isMythic, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
+import { SPR, drawFx, sprName, CLASS_SCALE, itemTile, orbTile } from './sprites.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -36,6 +36,7 @@ export class Rift {
     this.xp = 0;
     this.gold = 0;
     this.loot = [];
+    this.orbs = []; // Susurros recogidos (calidades)
     this.monsters = [];
     this.projectiles = [];
     this.hazards = [];
@@ -325,7 +326,9 @@ export class Rift {
     const cdr = 1 - st.cdr / 100;
     const talCd = { nova: 0.7 * this.tal('e4'), dash: 0.3 * this.tal('v2'), shout: 0.8 * this.tal('b4'), laser: 0.3 * this.tal('l2') }[sk.id] || 0;
     const eternal = i !== 4 && p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
-    return Math.max(0.3, sk.cd - talCd) * cdr * eternal;
+    // Enfriamiento del dash (ranura 2): atributo propio, se suma a la reducción general.
+    const dash = i === 2 ? 1 - (st.dashCd || 0) / 100 : 1;
+    return Math.max(0.3, sk.cd - talCd) * cdr * eternal * dash;
   }
 
   updatePlayer(dt) {
@@ -940,12 +943,16 @@ export class Rift {
     if (m.guardian) {
       for (let i = 0; i < 6; i++) this.dropItem(m.x + rand(-60, 60), m.y + rand(-60, 60), 0.15);
       for (let i = 0; i < 5; i++) this.dropGold(m.x + rand(-50, 50), m.y + rand(-50, 50), 8);
+      for (let i = 0; i < 2; i++) this.dropOrb(m.x + rand(-50, 50), m.y + rand(-50, 50), rollOrbWeighted());
       this.completeRift();
       return;
     }
     if (m.elite === 'rare') { this.dropItem(m.x, m.y, 0.05); this.dropItem(m.x + 20, m.y, 0.05); }
     else if (m.elite === 'champion') { if (Math.random() < 0.6) this.dropItem(m.x, m.y, 0.03); }
     else if (Math.random() < 0.035) this.dropItem(m.x, m.y, 0);
+    // Susurros: probabilidad baja y menor cuanto mejor la calidad; los élites la multiplican.
+    const oq = rollOrbDrop(m.elite === 'rare' ? 10 : m.elite === 'champion' ? 5 : m.elite === 'minion' ? 1.5 : 1);
+    if (oq) this.dropOrb(m.x + rand(-12, 12), m.y + rand(-12, 12), oq);
     if (m.elite === 'rare') this.dropGold(m.x, m.y, 12);
     else if (m.elite === 'champion') this.dropGold(m.x, m.y, 4);
     else if (Math.random() < 0.3) this.dropGold(m.x, m.y, m.elite === 'minion' ? 1.5 : 1);
@@ -955,6 +962,10 @@ export class Rift {
     const amount = Math.max(1, Math.round(rand(2, 6) * mult * goldScale(this.L)));
     const dx = x + rand(-14, 14), dy = y + rand(-14, 14);
     this.drops.push({ kind: 'gold', amount, x: this.wallAt(dx, dy) ? x : dx, y: this.wallAt(dx, dy) ? y : dy, bob: Math.random() * 6 });
+  }
+  dropOrb(x, y, q) {
+    if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
+    this.drops.push({ kind: 'orb', q, x, y, bob: Math.random() * 6 });
   }
   dropItem(x, y, bonus) {
     const it = rollItem(this.L, bonus, this.cls);
@@ -993,17 +1004,20 @@ export class Rift {
     for (const d of this.drops) {
       if (d.kind === 'item') this.loot.push(d.item);
       else if (d.kind === 'gold') this.gold += d.amount;
+      else if (d.kind === 'orb') this.orbs.push(d.q);
     }
     this.drops = [];
     this.onEnd({
       completed, failed: this.failed, died: !!this.died, level: this.L, elapsed: this.elapsed, timeLeft: Math.max(0, this.time),
-      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold,
+      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold, orbs: this.orbs,
       assault: this.assaultId || null,
     });
   }
 
   // melee: el golpe viene de una criatura en contacto (para Espinas).
-  damagePlayer(amount, source, melee = false) {
+  // kind: 'proj' (proyectil: lo reduce la defensa contra proyectiles) o 'dot' (quemadura o veneno:
+  // lo reduce la resistencia a efectos).
+  damagePlayer(amount, source, melee = false, kind = null) {
     const p = this.player;
     if (p.dead || p.invuln > 0 || p.buffs.egida > 0 || this.state === 'complete') return;
     if (this.st.dodge && Math.random() < this.st.dodge / 100) {
@@ -1021,6 +1035,8 @@ export class Rift {
       this.text(p.x + rand(-6, 6), p.y - 40, 'Bloqueado', '#ffe8a0', 12);
     }
     d *= 1 - (this.st.dr || 0) / 100;
+    if (kind === 'proj') d *= 1 - (this.st.projDef || 0) / 100;
+    else if (kind === 'dot') d *= 1 - (this.st.res || 0) / 100;
     // Espinas (b3)
     if (melee && source && source.hp > 0 && this.tal('b3')) {
       const st = this.st;
@@ -1407,7 +1423,7 @@ export class Rift {
           }
         }
       } else if (!p.dead && dist2(pr.x, pr.y, p.x, p.y) < (pr.r + p.r) ** 2) {
-        this.damagePlayer(pr.dmg, pr.src);
+        this.damagePlayer(pr.dmg, pr.src, false, 'proj');
         pr.life = 0;
       }
     }
@@ -1490,7 +1506,7 @@ export class Rift {
               if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.burn(m, this.rollDamage(h.coef, m, true).amount, 1);
             }
           }
-        } else if (h.dps && dist2(p.x, p.y, h.x, h.y) < (h.r + p.r * 0.5) ** 2) this.damagePlayer(h.dps * dt, null);
+        } else if (h.dps && dist2(p.x, p.y, h.x, h.y) < (h.r + p.r * 0.5) ** 2) this.damagePlayer(h.dps * dt, null, false, 'dot');
       }
     }
     this.hazards = this.hazards.filter((h) => !h.dead);
@@ -1502,12 +1518,15 @@ export class Rift {
     if (p.dead) return;
     for (const d of this.drops) {
       d.bob += dt * 4;
-      const r = d.kind === 'item' ? 45 : d.kind === 'gold' ? 80 : 55;
+      const r = d.kind === 'item' ? 45 : d.kind === 'gold' || d.kind === 'orb' ? 80 : 55;
       if (dist2(p.x, p.y, d.x, d.y) < r * r) {
         d.taken = true;
         if (d.kind === 'gold') {
           this.gold += d.amount;
           this.text(p.x + rand(-10, 10), p.y - 34, `+${fmt(d.amount)} oro`, '#ffd23a', 12);
+        } else if (d.kind === 'orb') {
+          this.orbs.push(d.q);
+          this.text(p.x + rand(-10, 10), p.y - 40, `+1 ${ORBS[d.q].name}`, ORBS[d.q].color, 13);
         } else if (d.kind === 'globe') {
           const heal = p.maxHp * 0.25;
           p.hp = Math.min(p.maxHp, p.hp + heal);
@@ -1720,6 +1739,20 @@ export class Rift {
         if (Math.sin(d.bob * 1.5) > 0.9) { ctx.fillStyle = '#fff8c0'; ctx.fillRect(Math.round(d.x) + 3, Math.round(d.y) - 14, 3, 3); }
       } else if (d.kind === 'globe') {
         this.drawSprite(ctx, SPR.globe, 0, d.x, d.y - Math.round(Math.sin(d.bob)) * 3, 3, false);
+      } else if (d.kind === 'orb') {
+        // Susurro: flota, late y deja un halo de su color.
+        const O = ORBS[d.q], t = orbTile(d.q), y = Math.round(d.y - 14 - Math.sin(d.bob) * 4);
+        ctx.save();
+        ctx.globalAlpha = 0.35 + 0.15 * Math.sin(d.bob * 1.7);
+        ctx.fillStyle = O.color;
+        ctx.beginPath(); ctx.ellipse(d.x, d.y + 4, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        if (t) {
+          const s = 40 + Math.round(Math.sin(d.bob * 1.7) * 2);
+          ctx.drawImage(t, Math.round(d.x - s / 2), Math.round(y - s / 2), s, s);
+        } else {
+          ctx.fillStyle = O.color; ctx.beginPath(); ctx.arc(d.x, y, 8, 0, Math.PI * 2); ctx.fill();
+        }
       } else {
         const R = RARITY[d.item.rarity];
         if (isMythic(d.item.rarity)) {
@@ -1727,12 +1760,17 @@ export class Rift {
           grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, R.color + 'aa');
           ctx.fillStyle = grd; ctx.fillRect(d.x - 6, d.y - 160, 12, 160);
         }
-        ctx.fillStyle = '#000'; ctx.fillRect(d.x - 7, d.y - 7, 14, 14);
-        ctx.fillStyle = R.color; ctx.fillRect(d.x - 5, d.y - 5, 10, 10);
-        ctx.fillStyle = '#fff'; ctx.fillRect(d.x - 5, d.y - 5, 3, 3);
+        const tile = itemTile(d.item.slot, d.item.rarity, d.item.cls);
+        if (tile) ctx.drawImage(tile, Math.round(d.x - 20), Math.round(d.y - 20), 40, 40);
+        else {
+          ctx.fillStyle = '#000'; ctx.fillRect(d.x - 7, d.y - 7, 14, 14);
+          ctx.fillStyle = R.color; ctx.fillRect(d.x - 5, d.y - 5, 10, 10);
+          ctx.fillStyle = '#fff'; ctx.fillRect(d.x - 5, d.y - 5, 3, 3);
+        }
         ctx.font = '12px "Pixelify Sans", system-ui'; ctx.textAlign = 'center';
-        ctx.fillStyle = '#000'; ctx.fillText(d.item.name, d.x + 1, d.y - 11);
-        ctx.fillStyle = R.color; ctx.fillText(d.item.name, d.x, d.y - 12);
+        const ny = tile ? d.y - 24 : d.y - 12;
+        ctx.fillStyle = '#000'; ctx.fillText(d.item.name, d.x + 1, ny + 1);
+        ctx.fillStyle = R.color; ctx.fillText(d.item.name, d.x, ny);
       }
     }
 

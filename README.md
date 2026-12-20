@@ -75,6 +75,19 @@ Para probar desde la consola: `__game.startAssault('demonio' | 'sucubo' | 'necro
 
 Todos los efectos de los antiguos (explosiones, tajos, rayos, proyectiles, ondas, humo, veneno, runas de color, láseres y el ojo del miedo) son sprites animados generados con Codixel en `tools/build-art.mjs` (los `fx_` de la sección «Efectos de los antiguos»). Los avisos de las áreas (zonas rojas punteadas, conos y la luz) siguen siendo formas, para que se lean bien.
 
+## Susurros y encantadora
+
+Los **Susurros** son orbes con cinco calidades, una por rareza de objeto: común, encantado, exaltado, mítico y primigenio. Se apilan aparte del inventario (fila «Susurros» bajo el inventario) y no ocupan casillas.
+
+- **Grietas**: cada criatura tiene una probabilidad baja de soltar uno, menor cuanto mejor la calidad (común 1.2%, encantado 0.5%, exaltado 0.2%, mítico 0.06%); los élites la multiplican (campeón x5, raro x10) y el Heraldo suelta 2 garantizados.
+- **Antiguos**: sueltan 2 de calidad al azar y, con un 50%, uno **primigenio**: los primigenios solo caen aquí.
+- **Encantadora**: cambiar un atributo ya no cuesta oro; gasta un Susurro de la misma calidad que el objeto. Los objetos comunes ahora traen 1 atributo para que el Susurro común tenga uso.
+- **Línea sellada**: los objetos primigenios traen una sexta línea de atributos sellada; solo un Susurro primigenio la abre (con un atributo al azar que el objeto no tenga). Los primigenios guardados antes de este cambio también la reciben.
+
+Las probabilidades están en `ORB_DROP`, `ORB_WEIGHT` y `PRIMAL_ORB_CHANCE` de `src/loot.js`.
+
+Tres atributos nuevos de objeto: **resistencia a efectos** (reduce el daño de quemaduras y venenos: suelos de fuego y ácido de las grietas y pozos de veneno de Morthis; máx. 60%), **defensa contra proyectiles** (máx. 50%) y **reducción de enfriamiento del dash** (Paso del Velo, Embestida, Rodada o Paso del Viento; se suma a la reducción general; máx. 50%).
+
 ## Arte
 
 Todo el pixel art (personaje, criaturas, Heraldo, altares, iconos y texturas de la cueva) está dibujado en el código, en `src/sprites.js`, como filas de caracteres con su paleta. Para cambiar un sprite basta con editar sus filas.
@@ -87,6 +100,8 @@ Todo el pixel art (personaje, criaturas, Heraldo, altares, iconos y texturas de 
 - Contorno selectivo de dos tonos y luz de bordes cálida (luz desde arriba a la izquierda).
 - Animaciones con huesos del Arcanista y el Centinela: reposo (4 cuadros), caminar (4) y ataque (4).
 - Efectos de habilidades hechos en código, cuadro por cuadro: explosión de fuego, cometas, meteoro con cola, llamas, anillo de escarcha, torbellino de acero, onda de polvo, humo, curación y saetas.
+
+Los iconos de armas, equipo y Susurros salen de las hojas de referencia en `tools/ref/` con `python3 tools/items.py` (necesita Pillow y numpy): quita el fondo, reduce cada pieza a 32x32, cuantiza la paleta y pone contorno; genera `assets/items.png` y `assets/items.json`. Cada rareza tiene su propio dibujo, y el arma depende de la clase (báculo, espada, rifle o nudillera). Se ven en el inventario y también en el suelo de la grieta.
 
 Para regenerarlos: `node tools/build-art.mjs` (con `--preview` guarda hojas de vista previa en `/tmp/cx`). Si `assets/` no carga, el juego usa los sprites dibujados en código.
 
