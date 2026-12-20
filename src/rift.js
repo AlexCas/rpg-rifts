@@ -329,7 +329,9 @@ export class Rift {
       return;
     }
     if (this.state === 'complete') return;
-    p.hp = Math.min(p.maxHp, p.hp + st.regen * dt);
+    // Fuera de combate (3 s sin recibir daño) la vida se recupera sola; en combate hay que usar poción u orbes.
+    p.calmT = (p.calmT || 0) + dt;
+    if (p.calmT > 3) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.04 * dt);
 
     // Embestida en curso: el movimiento lo controla la habilidad.
     if (p.charge) {
@@ -677,7 +679,7 @@ export class Rift {
     if (m.elite === 'rare') this.dropGold(m.x, m.y, 12);
     else if (m.elite === 'champion') this.dropGold(m.x, m.y, 4);
     else if (Math.random() < 0.3) this.dropGold(m.x, m.y, m.elite === 'minion' ? 1.5 : 1);
-    if (Math.random() < (m.elite ? 0.4 : 0.08)) this.drops.push({ kind: 'globe', x: m.x + rand(-15, 15), y: m.y + rand(-15, 15), bob: Math.random() * 6 });
+    if (Math.random() < (m.elite ? 0.4 : 0.1) + (this.st.globe || 0) / 100) this.drops.push({ kind: 'globe', x: m.x + rand(-15, 15), y: m.y + rand(-15, 15), bob: Math.random() * 6 });
   }
   dropGold(x, y, mult) {
     const amount = Math.max(1, Math.round(rand(2, 6) * mult * goldScale(this.L)));
@@ -748,6 +750,7 @@ export class Rift {
       p.shield -= a; d -= a;
       if (p.shield <= 0) { p.shield = 0; p.shieldT = 0; }
     }
+    p.calmT = 0;
     if (d <= 0) return;
     p.hp -= d;
     // Juramento inquebrantable (b6)

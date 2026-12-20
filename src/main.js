@@ -365,7 +365,7 @@ function renderHub() {
     ${statRow('Daño a élites', `+${st.elite.toFixed(0)}%`)}
     ${statRow('Vida', fmt(st.maxHp))}
     ${statRow('Armadura', fmt(st.armor))}
-    ${statRow('Vida por segundo', st.regen.toFixed(1))}
+    ${statRow('Prob. de orbe de vida', `+${st.globe.toFixed(0)}%`)}
     ${statRow('Velocidad de movimiento', `+${st.ms.toFixed(0)}%`)}
     ${statRow('Daño de proyectiles', `+${st.proj.toFixed(0)}%`)}
     ${statRow('Robo de vida cuerpo a cuerpo', `${st.leech.toFixed(1)}%`)}

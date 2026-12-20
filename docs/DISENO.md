@@ -72,6 +72,10 @@ Dos atributos de objeto valen mucho para una clase y poco para la otra, para que
 - Daño de proyectiles (5–12%): saetas del Arcanista, esquirlas y ondas de acero.
 - Robo de vida cuerpo a cuerpo (0.5–1.5%): Tajo, Torbellino y Embestida del Centinela.
 
+## Curación
+
+No hay regeneración pasiva en combate: la vida se recupera con la poción, los orbes de vida que sueltan las criaturas y el robo de vida. Tras 3 s sin recibir daño, la vida sube un 4% por segundo. El atributo "vida por segundo" se cambió por "probabilidad de soltar un orbe de vida al matar" (2–5%); los objetos guardados se convierten solos.
+
 ## Ideas para seguir
 
 - **Más clases** y variantes de cada habilidad (glifos) para dar identidad a las builds.

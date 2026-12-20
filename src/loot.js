@@ -24,7 +24,7 @@ const AFFIXES = [
   { id: 'aspd', label: (v) => `+${v}% velocidad de ataque`, min: 3, max: 8 },
   { id: 'cdr', label: (v) => `+${v}% reducción de enfriamiento`, min: 3, max: 8 },
   { id: 'area', label: (v) => `+${v}% daño de habilidades de área`, min: 6, max: 16 },
-  { id: 'regen', label: (v) => `+${v} vida por segundo`, min: 0.4, max: 1.2, scaled: true, dec: 1 },
+  { id: 'globe', label: (v) => `+${v}% probabilidad de soltar un orbe de vida al matar`, min: 2, max: 5 },
   { id: 'ms', label: (v) => `+${v}% velocidad de movimiento`, min: 3, max: 7 },
   { id: 'elite', label: (v) => `+${v}% daño a élites`, min: 6, max: 15 },
   { id: 'armor', label: (v) => `+${v} armadura`, min: 8, max: 16, scaled: true },
@@ -182,7 +182,7 @@ export const PARAGON = {
 export function computeStats(profile, equipped = profile.equipped) {
   const st = {
     min: 2, max: 3, dmg: 0, life: 0, crit: 5, critDmg: 50, aspd: 0, cdr: 0,
-    area: 0, regen: 1, ms: 0, elite: 0, armor: 0, proj: 0, leech: 0, dr: 0, powers: new Set(),
+    area: 0, globe: 0, ms: 0, elite: 0, armor: 0, proj: 0, leech: 0, dr: 0, powers: new Set(),
   };
   const T = profile.talents || {};
   st.talents = T;

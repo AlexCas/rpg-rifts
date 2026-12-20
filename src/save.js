@@ -24,7 +24,7 @@ export function newCharacter(cls) {
 }
 
 function newRoot() {
-  return { version: 2, balance: 2, active: 'arcanista', chars: {} };
+  return { version: 2, balance: 3, active: 'arcanista', chars: {} };
 }
 
 // Ajustes a objetos guardados por versiones anteriores.
@@ -33,7 +33,8 @@ function fixItems(items, balance) {
   for (const it of items) {
     if (!it) continue;
     if (ren[it.rarity]) it.rarity = ren[it.rarity];
-    if (!balance) for (const a of it.affixes || []) if (a.id === 'regen') a.v = Math.max(0.1, Number((a.v * 0.4).toFixed(1)));
+    // La vida por segundo se quitó: pasa a ser probabilidad de orbe de vida.
+    for (const a of it.affixes || []) if (a.id === 'regen') { a.id = 'globe'; a.v = 2 + Math.floor(Math.random() * 4); }
   }
 }
 
@@ -49,10 +50,14 @@ function readRoot() {
         const ch = { ...newCharacter(cls), ...p, cls };
         delete ch.version; delete ch.balance;
         for (const it of [...ch.inventory, ...Object.values(ch.equipped)]) if (it && it.slot === 'arma' && !it.cls) it.cls = cls;
-        return { version: 2, balance: 2, active: cls, chars: { [cls]: ch } };
+        return { version: 2, balance: 3, active: cls, chars: { [cls]: ch } };
       }
       if (p && p.version === 2 && p.chars) {
-        for (const ch of Object.values(p.chars)) { ch.gold = ch.gold || 0; ch.talents = ch.talents || {}; }
+        for (const ch of Object.values(p.chars)) {
+          ch.gold = ch.gold || 0; ch.talents = ch.talents || {};
+          fixItems([...ch.inventory, ...Object.values(ch.equipped)], p.balance);
+        }
+        p.balance = 3;
         return p;
       }
     }
