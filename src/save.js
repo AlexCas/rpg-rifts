@@ -25,6 +25,7 @@ export function newCharacter(cls) {
     runs: 0,
     gold: 0,
     talents: {}, // id de talento -> rango
+    orbs: {}, // Susurros: calidad -> cantidad (montones, no ocupan el inventario)
   };
 }
 
@@ -38,6 +39,8 @@ function fixItems(items, balance) {
   for (const it of items) {
     if (!it) continue;
     if (ren[it.rarity]) it.rarity = ren[it.rarity];
+    // Los primigenios ganaron una línea sellada de atributos (se abre con un Susurro primigenio).
+    if (it.rarity === 'primigenio' && !it.sealed && (it.affixes || []).length < 6) it.sealed = true;
     // La vida por segundo se quitó: pasa a ser probabilidad de orbe de vida.
     // La vida por segundo y luego el orbe de vida se quitaron: pasan a ser probabilidad de esquivar.
     for (const a of it.affixes || []) if (a.id === 'regen' || a.id === 'globe') { a.id = 'dodge'; a.v = Number((2 + Math.random() * 3).toFixed(1)); }
@@ -60,7 +63,7 @@ function readRoot() {
       }
       if (p && p.version === 2 && p.chars) {
         for (const ch of Object.values(p.chars)) {
-          ch.gold = ch.gold || 0; ch.talents = ch.talents || {};
+          ch.gold = ch.gold || 0; ch.talents = ch.talents || {}; ch.orbs = ch.orbs || {};
           fixItems([...ch.inventory, ...Object.values(ch.equipped)], p.balance);
         }
         p.balance = 4;

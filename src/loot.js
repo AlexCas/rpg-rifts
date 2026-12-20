@@ -8,7 +8,7 @@ export const SLOTS = {
 };
 
 export const RARITY = {
-  comun: { name: 'Común', color: '#cfcfcf', affixes: 0, mult: 0.8 },
+  comun: { name: 'Común', color: '#cfcfcf', affixes: 1, mult: 0.8 },
   magico: { name: 'Encantado', color: '#6a8cff', affixes: 2, mult: 1 },
   raro: { name: 'Excepcional', color: '#f2e04a', affixes: 4, mult: 1.1 },
   mitico: { name: 'Mítico', color: '#e05cff', affixes: 5, mult: 1.25 },
@@ -28,6 +28,9 @@ const AFFIXES = [
   { id: 'ms', label: (v) => `+${v}% velocidad de movimiento`, min: 3, max: 7 },
   { id: 'elite', label: (v) => `+${v}% daño a élites`, min: 6, max: 15 },
   { id: 'armor', label: (v) => `+${v} armadura`, min: 8, max: 16, scaled: true },
+  { id: 'res', label: (v) => `+${v}% resistencia a efectos (quemaduras y venenos)`, min: 4, max: 10 },
+  { id: 'projDef', label: (v) => `+${v}% defensa contra proyectiles`, min: 4, max: 10 },
+  { id: 'dashCd', label: (v) => `+${v}% reducción de enfriamiento del dash`, min: 5, max: 12 },
   // Atributos de rol: valen mucho para una clase y poco para la otra.
   { id: 'proj', label: (v) => `+${v}% daño de proyectiles`, min: 5, max: 12, role: 'ranged' },
   { id: 'leech', label: (v) => `${v}% del daño cuerpo a cuerpo se convierte en vida`, min: 0.5, max: 1.5, dec: 1, role: 'melee' },
@@ -116,6 +119,8 @@ export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
     const a = pool.splice((Math.random() * pool.length) | 0, 1)[0];
     item.affixes.push({ id: a.id, v: rollAffixValue(a, item) });
   }
+  // Los primigenios traen una línea más, sellada: solo un Susurro primigenio la abre.
+  if (rarity === 'primigenio') item.sealed = true;
   const W = slot === 'arma' && WEAPONS[cls];
   if (isMythic(rarity)) {
     item.power = pick(Object.keys(POWERS));
@@ -146,6 +151,51 @@ export function assaultLoot(slot, ilvl, cls = 'arcanista', primalNames = null) {
   });
 }
 
+// ---------- Susurros (orbes del encantador) ----------
+// Una calidad por rareza de objeto: encantar un objeto gasta un Susurro de su misma calidad.
+// Se guardan como montones en profile.orbs ({ calidad: cantidad }), fuera del inventario.
+export const ORBS = {
+  comun: { name: 'Susurro común', color: RARITY.comun.color },
+  magico: { name: 'Susurro encantado', color: RARITY.magico.color },
+  raro: { name: 'Susurro exaltado', color: RARITY.raro.color },
+  mitico: { name: 'Susurro mítico', color: RARITY.mitico.color },
+  primigenio: { name: 'Susurro primigenio', color: RARITY.primigenio.color },
+};
+// Probabilidad de que una criatura normal de la grieta suelte cada Susurro (los primigenios no caen aquí).
+// Los élites multiplican la probabilidad (ver Rift.killMonster).
+export const ORB_DROP = { comun: 0.012, magico: 0.005, raro: 0.002, mitico: 0.0006 };
+// Peso de cada calidad en los Susurros garantizados (Heraldo y antiguos).
+const ORB_WEIGHT = { comun: 40, magico: 32, raro: 20, mitico: 8 };
+// Probabilidad de Susurro primigenio al derrotar a un antiguo.
+export const PRIMAL_ORB_CHANCE = 0.5;
+
+export function rollOrbDrop(mult = 1) {
+  for (const q of ['mitico', 'raro', 'magico', 'comun']) if (Math.random() < ORB_DROP[q] * mult) return q;
+  return null;
+}
+export function rollOrbWeighted() {
+  const total = Object.values(ORB_WEIGHT).reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (const [q, w] of Object.entries(ORB_WEIGHT)) { if ((r -= w) < 0) return q; }
+  return 'comun';
+}
+// Susurros que suelta un antiguo: dos de calidad al azar y, con suerte, uno primigenio.
+export function assaultOrbs() {
+  const out = [rollOrbWeighted(), rollOrbWeighted()];
+  if (Math.random() < PRIMAL_ORB_CHANCE) out.push('primigenio');
+  return out;
+}
+export const orbCount = (profile, q) => (profile.orbs && profile.orbs[q]) || 0;
+export function addOrbs(profile, list) {
+  profile.orbs = profile.orbs || {};
+  for (const q of list) profile.orbs[q] = (profile.orbs[q] || 0) + 1;
+}
+export function spendOrb(profile, q) {
+  if (orbCount(profile, q) < 1) return false;
+  profile.orbs[q]--;
+  return true;
+}
+
 // ---------- Herrero, encantador y oro ----------
 export const MAX_UPGRADE = 10;
 // Cada mejora del herrero suma +10% al daño del arma y a la armadura base, y +5% a los atributos.
@@ -165,9 +215,6 @@ export const goldScale = (L) => Math.pow(1.15, L - 1);
 export function upgradeCost(it) {
   const n = (it.up || 0) + 1;
   return Math.round(40 * Math.pow(n, 1.7) * RARITY_COST[it.rarity] * scale.item(it.ilvl));
-}
-export function enchantCost(it) {
-  return Math.round(60 * RARITY_COST[it.rarity] * scale.item(it.ilvl) * (1 + 0.5 * (it.ench || 0)));
 }
 export function salvageValue(it) {
   return Math.round(8 * RARITY_COST[it.rarity] * RARITY_COST[it.rarity] * scale.item(it.ilvl) * (1 + 0.3 * (it.up || 0)));
@@ -207,6 +254,16 @@ export function reEnchant(it, i) {
   return it.affixes[i];
 }
 
+// Abre la línea sellada de un primigenio con un atributo al azar que el objeto no tenga.
+export function unsealPrimal(it) {
+  if (!it.sealed) return null;
+  const have = new Set(it.affixes.map((a) => a.id));
+  const a = pick(AFFIXES.filter((x) => !have.has(x.id)));
+  it.affixes.push({ id: a.id, v: rollAffixValue(a, it) });
+  delete it.sealed;
+  return it.affixes.length - 1;
+}
+
 export function affixLabel(a) {
   return AFFIXES.find((x) => x.id === a.id).label(a.v);
 }
@@ -227,7 +284,8 @@ export const PARAGON = {
 export function computeStats(profile, equipped = profile.equipped) {
   const st = {
     min: 2, max: 3, dmg: 0, life: 0, crit: 5, critDmg: 50, aspd: 0, cdr: 0,
-    area: 0, dodge: 0, ms: 0, elite: 0, armor: 0, proj: 0, leech: 0, fervor: 0, dr: 0, powers: new Set(),
+    area: 0, dodge: 0, ms: 0, elite: 0, armor: 0, proj: 0, leech: 0, fervor: 0, dr: 0,
+    res: 0, projDef: 0, dashCd: 0, powers: new Set(),
   };
   const T = profile.talents || {};
   st.talents = T;
@@ -257,6 +315,9 @@ export function computeStats(profile, equipped = profile.equipped) {
   st.crit = Math.min(st.crit, 75);
   st.cdr = Math.min(st.cdr, 50);
   st.dodge = Math.min(st.dodge, 30);
+  st.res = Math.min(st.res, 60);
+  st.projDef = Math.min(st.projDef, 50);
+  st.dashCd = Math.min(st.dashCd, 50);
   st.armor = Math.round((st.armor * C.armorMult + (C.armorMult > 1 ? 15 : 0)) * (1 + 0.1 * tr(T, 'b1')) * (tr(T, 'r6') ? 0.7 : 1));
   st.attacksPerSec = C.baseAps * (1 + st.aspd / 100);
   const avg = (st.min + st.max) / 2;
