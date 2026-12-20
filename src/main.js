@@ -871,6 +871,14 @@ function drawTitleBackdrop(t) {
     ctx.lineWidth = 8;
     ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.6, t * 0.1 * (i % 2 ? 1 : -1), 0, Math.PI * 2); ctx.stroke();
   }
+  if (booting) {
+    ctx.save();
+    ctx.fillStyle = `rgba(200,180,255,${0.55 + Math.sin(t * 3) * 0.25})`;
+    ctx.font = '600 20px "Pixelify Sans", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Cargando…', cx, cy);
+    ctx.restore();
+  }
 }
 
 // Acceso de depuración desde la consola.
@@ -880,13 +888,18 @@ window.__game = {
 };
 
 initSprites();
-if (firstRun) setTimeout(() => openPanel('clase'), 0);
-// El arte generado se carga en segundo plano; al llegar, se refresca el panel abierto.
-loadArt().then((ok) => { if (ok && panel) renderHub(); });
-loadItemArt().then((ok) => { if (ok && panel) renderHub(); });
 if (touchMode) buildTouch();
-showHub();
 requestAnimationFrame(frame);
+// El campamento espera al arte generado para no mostrar un instante los sprites dibujados en código.
+// Si tarda demasiado (red lenta), se entra igual y el arte se aplica al llegar.
+let booting = true;
+const artReady = Promise.all([loadArt(), loadItemArt()]);
+Promise.race([artReady, new Promise((res) => setTimeout(res, 8000))]).then(() => {
+  booting = false;
+  showHub();
+  if (firstRun) openPanel('clase');
+  artReady.then(() => { if (panel) renderHub(); });
+});
 
 // PWA: guarda el juego para jugar sin conexión e instalarlo como app (solo fuera de un iframe y con https o localhost).
 if ('serviceWorker' in navigator && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost')) {
