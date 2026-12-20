@@ -47,7 +47,7 @@ En el campamento: toca un objeto para ver detalles y compararlo; doble clic para
 
 ## Asalto a los antiguos
 
-Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo: jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con al menos un **primigenio**: los primigenios solo caen aquí, ya no en las grietas.
+Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo (la descripción no explica las mecánicas: se descubren peleando): jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con al menos un **primigenio**: los primigenios solo caen aquí, ya no en las grietas.
 
 El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, más 3. Tienen 10 barras de vida, cada una igual a la vida de un Heraldo de ese nivel, y una mecánica al bajar a ciertas barras. El código está en `src/assault.js`.
 
@@ -57,7 +57,14 @@ El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, m�
 - **Barra 5, giro**: vuela al centro, invulnerable. Toda la arena se vuelve roja salvo un cono verde que da dos vueltas completas hacia el mismo lado (derecha o izquierda, al azar al empezar; ningún texto lo dice: se ve en las flechas del cono). Fuera del cono se recibe mucho daño.
 - **Barra 3, resplandor**: se queda en el centro y brilla en azul o rojo. Durante 5 segundos aparecen áreas de los dos colores; tocar una da la marca de ese color, y solo con la marca del color del jefe se le hace daño. Cada 10 segundos cambia de resplandor (puede repetir color) y borra la marca: hay que tomar una nueva cada vez. Termina al bajarle la tercera barra.
 
-Para probar desde la consola: `__game.startAssault('demonio', nivel)`.
+**Nyxara, la Súcubo del Velo** (suelta armas de la clase del personaje). 12 barras. Ataques normales: embestida, doble zarpazo en cono hacia el jugador, desaparece y reaparece a su espalda golpeando en un área, y rayos que caen en varias áreas.
+
+- **Barra 10, patrón**: se teletransporta al centro, invulnerable, y estalla tres veces en azul o rojo (el orden hay que memorizarlo: ningún texto lo dice). Aparece un mago, que no se puede atacar, y lanza un orbe hacia ella cada 2 s, en tandas de 5 que siempre traen los colores del patrón, desordenados. Cada orbe que la alcanza la cura (0.3 barras, sin pasar de la barra 11). Hay que atrapar los orbes en el orden del patrón: uno fuera de orden quita la mitad de la vida actual, y el segundo mata. Al completar el patrón el mago desaparece.
+- **Barra 7, orbes**: centro, invulnerable. Aparecen tres pilares (azul, verde y rojo). Lanza, uno tras otro, un orbe de cada color que persigue al jugador durante 5 s: hay que llevarlo hasta el pilar de su color. Si el orbe toca al jugador, si llega a otro pilar o si se acaba el tiempo, el jugador muere.
+- **Barra 5, conos**: centro, invulnerable. La arena se divide en 6 conos; se iluminan tres, uno tras otro. Luego, cada 5 s, el área explota y mata a quien no esté en el cono que toca, en el mismo orden (3 explosiones).
+- **Barra 2, frenesí**: ataca más rápido, pega un 20% más y embiste mucho más seguido (con embestidas más largas). Vuelven los tres pilares: hay que hacer que sus embestidas los rompan. Al romper los tres sale del frenesí.
+
+Para probar desde la consola: `__game.startAssault('demonio' | 'sucubo', nivel)`.
 
 ## Arte
 

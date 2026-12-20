@@ -1,7 +1,7 @@
 // Punto de entrada: entrada, bucle principal, HUD y el campamento (hub).
 import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE } from './config.js';
 import { Rift, fmt } from './rift.js';
-import { Assault, ANCIENTS, ANCIENT_SLOTS, BARS } from './assault.js';
+import { Assault, ANCIENTS, ANCIENT_SLOTS } from './assault.js';
 import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
   effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
@@ -157,6 +157,7 @@ function startRift(level, ancient = null) {
   paused = false;
   $('btn-abandon').textContent = ancient ? 'Abandonar asalto' : 'Abandonar grieta';
   $('hud-progress').classList.toggle('segmented', !!ancient);
+  $('hud-progress').style.setProperty('--seg', ancient ? `${100 / ANCIENTS[ancient].bars}%` : '');
   if (ancient) message(`Asalto a los antiguos · Nivel ${level}`, '#a8b8ff');
   else message(`Grieta · Profundidad ${level} · ${rift.bestiary.name}`, '#c9a0ff');
 }
@@ -312,8 +313,8 @@ function updateHud() {
     t.classList.remove('low');
     const left = r.barsLeft();
     $('hud-progress-fill').style.width = (g ? Math.max(0, g.hp) / g.maxHp * 100 : 0) + '%';
-    const mech = g && g.mech ? { pilares: 'Pilares', giro: 'Giro', colores: 'Resplandor' }[g.mech.kind] : '';
-    $('hud-progress-text').textContent = r.state === 'complete' ? (r.died ? 'Derrota' : 'Victoria') : `Barra ${left} de ${BARS}${mech ? ` · ${mech}` : ''}`;
+    const mech = g && g.mech ? { pilares: 'Pilares', giro: 'Giro', colores: 'Resplandor', patron: 'Patrón', guia: 'Orbes', simon: 'Conos', frenesi: 'Frenesí' }[g.mech.kind] : '';
+    $('hud-progress-text').textContent = r.state === 'complete' ? (r.died ? 'Derrota' : 'Victoria') : `Barra ${left} de ${r.A.bars}${mech ? ` · ${mech}` : ''}`;
     if (r.guardian && g) {
       bb.classList.remove('hidden');
       const cur = Math.max(0, g.hp - (left - 1) * g.bar);
@@ -687,8 +688,7 @@ function renderAssault() {
         <b>${A.name}, ${A.title}</b>
         <div class="anc-drop"><img class="icon-img small" src="${itemIcon(slot, RARITY.primigenio.color, profile.cls)}" alt=""> Suelta: <b style="color:${RARITY.primigenio.color}">${SLOTS[slot]}</b> de todas las rarezas, con al menos un primigenio</div>
         <div class="muted">${A.desc}</div>
-        <div class="anc-mech">${A.mechanics.map(([k, v]) => `<div><b>${k}</b> ${v}</div>`).join('')}</div>
-        <div class="muted">${BARS} barras de vida${kills[id] ? ` · Derrotado ${kills[id]} ${kills[id] > 1 ? 'veces' : 'vez'}` : ''}</div>
+        <div class="muted">${A.bars} barras de vida${kills[id] ? ` · Derrotado ${kills[id]} ${kills[id] > 1 ? 'veces' : 'vez'}` : ''}</div>
         <button class="primary" data-ancient="${id}">Desafiar</button>
       </div></div>`;
   }).join('');
