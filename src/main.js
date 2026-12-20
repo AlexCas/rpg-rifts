@@ -3,7 +3,7 @@ import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, isMythic } from './loot.js';
 import { initSprites, itemIcon, skillIcon, spriteURL } from './sprites.js';
-import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel } from './save.js';
+import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter } from './save.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -152,7 +152,7 @@ function endRift(r) {
   for (const it of r.loot) {
     if (profile.inventory.length < INV_MAX) profile.inventory.push(it); else lost++;
   }
-  saveProfile(profile);
+  saveProfile();
 
   const title = !r.completed ? 'Grieta abandonada' : r.failed ? 'La grieta se cerró' : '¡Grieta sellada!';
   const legs = r.loot.filter((i) => isMythic(i.rarity)).length;
@@ -269,6 +269,7 @@ function renderHub() {
       <button class="class-card ${profile.cls === k ? 'on' : ''}" data-cls="${k}">
         <img class="icon-img" src="${spriteURL(k === 'centinela' ? 'centinela' : 'player')}" alt="">
         <b>${c.name}</b><span>${c.role}</span>
+        <span>${(() => { const ch = peekCharacter(k); return ch ? `Rango ${ch.level} · Prof. ${ch.maxLevel}` : 'Nueva'; })()}</span>
       </button>`).join('')}</div>
     <div class="muted" style="margin:6px 0 10px">${CLASSES[profile.cls].desc}</div>
     <div class="muted">Linaje Velado · Rango de Ascensión ${profile.level} · XP ${fmt(profile.xp)}/${fmt(xpForLevel(profile.level))}</div>
@@ -295,21 +296,25 @@ function renderHub() {
         <button data-para="${k}" ${!pts || (d.cap && profile.paragon[k] >= d.cap) ? 'disabled' : ''}>+</button>
       </div>`).join('')}
     ${st.powers.size ? `<h3>Poderes míticos activos</h3>${[...st.powers].map((p) => `<div class="muted" style="color:#e05cff">• ${powerText(p, profile.cls)}</div>`).join('')}` : ''}
-    <h3></h3><button id="btn-reset" class="danger" style="font-size:12px;padding:4px 10px">Borrar progreso</button>
+    <h3></h3><button id="btn-reset" class="danger" style="font-size:12px;padding:4px 10px">Borrar progreso de esta clase</button>
   `;
   for (const b of document.querySelectorAll('[data-cls]')) {
-    b.onclick = () => { profile.cls = b.dataset.cls; saveProfile(profile); if (touchMode) buildTouch(); renderHub(); };
+    b.onclick = () => {
+      profile = loadProfile(b.dataset.cls);
+      selectedLevel = profile.maxLevel; selected = null;
+      saveProfile(); if (touchMode) buildTouch(); renderHub();
+    };
   }
   for (const b of document.querySelectorAll('[data-para]')) {
-    b.onclick = () => { profile.paragon[b.dataset.para]++; profile.unspent--; saveProfile(profile); renderHub(); };
+    b.onclick = () => { profile.paragon[b.dataset.para]++; profile.unspent--; saveProfile(); renderHub(); };
   }
   // Confirmación en dos clics (confirm() no está disponible en todos los entornos).
   $('btn-reset').onclick = (e) => {
     const b = e.currentTarget;
     if (b.dataset.armed) { profile = resetProfile(); selectedLevel = 1; selected = null; renderHub(); return; }
     b.dataset.armed = '1';
-    b.textContent = '¿Seguro? Clic otra vez para borrar';
-    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Borrar progreso'; } }, 3000);
+    b.textContent = `¿Seguro? Clic otra vez para borrar ${CLASSES[profile.cls].name}`;
+    setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Borrar progreso de esta clase'; } }, 3000);
   };
 
   // Centro: selección de profundidad
@@ -347,7 +352,7 @@ function renderHub() {
     const sel = selected && selected.from === 'eq' && selected.key === slot;
     if (!it) return `<div class="slot ${sel ? 'selected' : ''}" data-eq="${slot}">${label}</div>`;
     const c = RARITY[it.rarity].color;
-    return `<div class="slot filled ${sel ? 'selected' : ''}" data-eq="${slot}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(slot, c)}" alt=""><span class="lbl">${label}</span></div>`;
+    return `<div class="slot filled ${sel ? 'selected' : ''}" data-eq="${slot}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(slot, c, it.cls)}" alt=""><span class="lbl">${label}</span></div>`;
   }).join('');
   const invCells = [];
   for (let i = 0; i < INV_MAX; i++) {
@@ -355,7 +360,7 @@ function renderHub() {
     if (!it) { invCells.push('<div class="slot"></div>'); continue; }
     const c = RARITY[it.rarity].color;
     const sel = selected && selected.from === 'inv' && selected.key === it.id;
-    invCells.push(`<div class="slot filled ${sel ? 'selected' : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(it.slot, c)}" alt=""></div>`);
+    invCells.push(`<div class="slot filled ${sel ? 'selected' : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(it.slot, c, it.cls)}" alt=""></div>`);
   }
   $('hub-right').innerHTML = `
     <h2>Equipo</h2>
@@ -373,12 +378,12 @@ function renderHub() {
   }
   $('btn-salvage-all').onclick = () => {
     profile.inventory = profile.inventory.filter((i) => isMythic(i.rarity));
-    selected = null; saveProfile(profile); renderHub();
+    selected = null; saveProfile(); renderHub();
   };
   const be = $('btn-equip'); if (be) be.onclick = () => equip(selected.key);
   const bs = $('btn-salvage'); if (bs) bs.onclick = () => {
     profile.inventory = profile.inventory.filter((i) => i.id !== selected.key);
-    selected = null; saveProfile(profile); renderHub();
+    selected = null; saveProfile(); renderHub();
   };
 }
 
@@ -388,7 +393,7 @@ function itemCard(it, extra = '') {
   if (it.slot === 'arma') main = `<div class="main">${it.min}–${it.max} daño</div>`;
   else if (it.baseArmor) main = `<div class="main">${it.baseArmor} armadura</div>`;
   return `<div class="item-card">
-    <div class="name" style="color:${R.color}"><img class="icon-img small" src="${itemIcon(it.slot, R.color)}" alt=""> ${it.name}</div>
+    <div class="name" style="color:${R.color}"><img class="icon-img small" src="${itemIcon(it.slot, R.color, it.cls)}" alt=""> ${it.name}</div>
     <div class="sub">${R.name} · ${SLOTS[it.slot]} · Nivel de objeto ${it.ilvl}</div>
     ${main}
     ${it.affixes.map((a) => `<div class="aff">${affixLabel(a)}</div>`).join('')}
@@ -427,7 +432,7 @@ function equip(id) {
   profile.inventory.splice(idx, 1);
   if (cur) profile.inventory.splice(idx, 0, cur);
   selected = { from: 'eq', key: it.slot };
-  saveProfile(profile);
+  saveProfile();
   renderHub();
 }
 

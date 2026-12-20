@@ -79,6 +79,7 @@ const ART = {
 
 // Iconos de objetos (12x12). 't' y 'T' toman el color de la rareza.
 const ICONS = {
+  espada: ['..........kk', '.........kmk', '........kmMk', '.......kmMk.', '......kmMk..', '.....kmMk...', '.k..kmMk....', '.kkkmMk.....', '..kttk......', '.kwkkk......', 'kwk..k......', 'kk..........'],
   arma: ['..........kk', '.........kTk', '........kTtk', '.......kwkk.', '......kwk...', '.....kwk....', '....kwk.....', '...kwk......', '..kwk.......', '.kwk........', 'kwk.........', 'kk..........'],
   casco: ['............', '...kkkkkk...', '..kmMMMMmk..', '.kmMttttMmk.', '.kmttttttmk.', '.kmkkkkkkmk.', '.kmk.TT.kmk.', '.kmk....kmk.', '.kmmk..kmmk.', '..kk....kk..'],
   pecho: ['..kk....kk..', '.kmmkkkkmmk.', 'kmMtkttktMmk', 'kmMttTTttMmk', 'kmkttTTttkmk', 'kk.tttttt.kk', '...tTttTt...', '...tttttt...', '...kmmmmk...', '...kkkkkk...'],
@@ -170,10 +171,11 @@ export function spriteURL(name) {
 }
 
 // Icono de objeto como data URL, coloreado según la rareza.
-export function itemIcon(slot, color, light = '#ffffff') {
-  const key = slot + color;
+export function itemIcon(slot, color, cls, light = '#ffffff') {
+  const art = slot === 'arma' && cls === 'centinela' ? 'espada' : slot;
+  const key = art + color;
   if (!iconCache[key]) {
-    const c = build(ICONS[slot], { k: K, t: color, T: light, m: '#6a6070', M: '#9a90a0', w: '#6b4a2a' });
+    const c = build(ICONS[art], { k: K, t: color, T: light, m: '#6a6070', M: '#9a90a0', w: '#6b4a2a' });
     iconCache[key] = c.toDataURL();
   }
   return iconCache[key];

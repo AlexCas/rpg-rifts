@@ -54,6 +54,7 @@ const LEG_NAMES = {
   anillo: ['Anillo del Ojo Abierto', 'Sello del Heraldo', 'Círculo Infinito'],
   amuleto: ['Talismán de la Escarcha', 'Colgante del Juramento'],
 };
+const LEG_SWORDS = ['Mandoble del Juramento', 'Hoja del Último Umbral', 'Rompeyelmos de Skarn'];
 const PREFIX = ['Brutal', 'Sombrío', 'Ardiente', 'Gélido', 'Feroz', 'Arcano', 'Antiguo', 'Maldito'];
 const BASE = {
   arma: 'Varita', casco: 'Capucha', pecho: 'Túnica', guantes: 'Guanteletes',
@@ -74,10 +75,11 @@ export function rollRarity(bonus = 0) {
   return 'magico';
 }
 
-export function makeItem(slot, ilvl, rarity) {
+export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
   const R = RARITY[rarity];
   const s = scale.item(ilvl) * R.mult;
   const item = { id: uid++, slot, ilvl, rarity, affixes: [] };
+  if (slot === 'arma') item.cls = cls;
   if (slot === 'arma') {
     const avg = 11 * s * rnd(0.85, 1.15);
     item.min = Math.round(avg * 0.8);
@@ -96,25 +98,25 @@ export function makeItem(slot, ilvl, rarity) {
   }
   if (isMythic(rarity)) {
     item.power = pick(Object.keys(POWERS));
-    item.name = pick(LEG_NAMES[slot]);
+    item.name = pick(slot === 'arma' && cls === 'centinela' ? LEG_SWORDS : LEG_NAMES[slot]);
   } else if (rarity === 'comun') {
-    item.name = `${BASE[slot]} gastada`;
+    item.name = slot === 'arma' && cls === 'centinela' ? 'Mandoble mellado' : `${BASE[slot]} gastada`;
   } else {
-    item.name = `${BASE[slot]} ${pick(PREFIX).toLowerCase()}`;
+    item.name = `${slot === 'arma' && cls === 'centinela' ? 'Mandoble' : BASE[slot]} ${pick(PREFIX).toLowerCase()}`;
   }
   return item;
 }
 
-export function rollItem(ilvl, rarityBonus = 0) {
-  return makeItem(pick(Object.keys(SLOTS)), ilvl, rollRarity(rarityBonus));
+export function rollItem(ilvl, rarityBonus = 0, cls = 'arcanista') {
+  return makeItem(pick(Object.keys(SLOTS)), ilvl, rollRarity(rarityBonus), cls);
 }
 
 export function affixLabel(a) {
   return AFFIXES.find((x) => x.id === a.id).label(a.v);
 }
 
-export function starterGear() {
-  const w = makeItem('arma', 1, 'comun');
+export function starterGear(cls = 'arcanista') {
+  const w = makeItem('arma', 1, 'comun', cls);
   w.min = 8; w.max = 12;
   return { arma: w };
 }

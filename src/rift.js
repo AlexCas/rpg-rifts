@@ -612,7 +612,7 @@ export class Rift {
     if (Math.random() < (m.elite ? 0.4 : 0.08)) this.drops.push({ kind: 'globe', x: m.x + rand(-15, 15), y: m.y + rand(-15, 15), bob: Math.random() * 6 });
   }
   dropItem(x, y, bonus) {
-    const it = rollItem(this.L, bonus);
+    const it = rollItem(this.L, bonus, this.cls);
     if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
     this.drops.push({ kind: 'item', item: it, x, y, bob: Math.random() * 6 });
   }
