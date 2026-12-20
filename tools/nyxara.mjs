@@ -72,9 +72,10 @@ export function nyxara(P, hex) {
     b.pset(cx - 4, 32, col('s1')); b.pset(cx + 4, 32, col('s1'));
   }
 
-  function legs(b, cx, tuck, stance = 0) {
+  function legs(b, cx, tuck, stance = 0, step = [0, 0]) {
     for (const s of [-1, 1]) {
-      const hip = [cx + s * 3, 33], knee = [cx + s * (3.5 + (s > 0 ? stance : 0)), 42 - tuck * 3], foot = [cx + s * (3 + (s > 0 ? stance * 1.5 : 0)) + tuck * s, 53 - tuck * 6];
+      const up = step[s < 0 ? 0 : 1];
+      const hip = [cx + s * 3, 33], knee = [cx + s * (3.5 + (s > 0 ? stance : 0) - up * 0.5), 42 - tuck * 3 - up * 2.5], foot = [cx + s * (3 + (s > 0 ? stance * 1.5 : 0) - up * 0.5) + tuck * s, 53 - tuck * 6 - up * 4];
       b.line(hip[0], hip[1], knee[0], knee[1], col('s2'), 3);
       b.line(hip[0], hip[1] + 1, knee[0] - s, knee[1], col('s1'), 1);
       // Bota alta hasta el muslo.
@@ -95,10 +96,10 @@ export function nyxara(P, hex) {
   }
 
   // Brazo: hombro -> codo (piel) -> mano (guante). pose: 'rest', 'up', 'claw'.
-  function arm(b, cx, s, pose, glow) {
+  function arm(b, cx, s, pose, glow, swing = 0) {
     const S = [cx + s * 5, 19];
     const El = pose === 'up' ? [cx + s * 9, 13] : pose === 'claw' ? [cx + s * 10, 22] : [cx + s * 7, 26];
-    const H = pose === 'up' ? [cx + s * 10, 7] : pose === 'claw' ? [cx + s * 16, 21] : [cx + s * 8, 32];
+    const H = pose === 'up' ? [cx + s * 10, 7] : pose === 'claw' ? [cx + s * 16, 21] : [cx + s * (8 - Math.abs(swing) * 0.5), 32 - swing * 2];
     b.line(S[0], S[1], El[0], El[1], col('s2'), 2);
     b.line(El[0], El[1], H[0], H[1], col('b2'), 2);
     b.pset(El[0], El[1], col('b4'));
@@ -109,15 +110,15 @@ export function nyxara(P, hex) {
     }
   }
 
-  function front({ lift = 0, fold = 0, breath = 0, pose = ['rest', 'rest'], glow = false, tuck = 0, sw = 0, sway = 0, stance = 0, hy = 6 } = {}) {
+  function front({ lift = 0, fold = 0, breath = 0, pose = ['rest', 'rest'], glow = false, tuck = 0, sw = 0, sway = 0, stance = 0, hy = 6, step, armSwing = 0 } = {}) {
     const W = 60, H = 60, cx = 30, b = new P.Buf(W, H);
     b.oy = -4;
     wing(b, cx, -1, lift, fold); wing(b, cx, 1, lift, fold);
     hairBack(b, cx, hy, sway);
     tail(b, cx, sw);
-    legs(b, cx, tuck, stance);
+    legs(b, cx, tuck, stance, step);
     body(b, cx, breath);
-    arm(b, cx, -1, pose[0], glow); arm(b, cx, 1, pose[1], glow);
+    arm(b, cx, -1, pose[0], glow, armSwing); arm(b, cx, 1, pose[1], glow, -armSwing);
     head(b, cx, hy + breath * 0.5, glow);
     return b;
   }
@@ -169,12 +170,14 @@ export function nyxara(P, hex) {
 
   const cyc = (n, fn) => Array.from({ length: n }, (_, i) => fn(Math.sin((i / n) * Math.PI * 2), Math.cos((i / n) * Math.PI * 2), i));
   const idle = cyc(8, (s, c) => front({ lift: -1.2 - 1.4 * s, breath: 0.3 + 0.3 * s, sw: 0.8 * c, sway: 0.8 * c }));
+  // Caminar: pasos alternos, caderas y cabello que se mecen, alas que acompañan cada paso.
+  const walk = cyc(8, (s, c) => front({ step: [Math.max(0, s), Math.max(0, -s)], lift: -0.5 - 3.5 * Math.abs(s), fold: 0.2 * Math.abs(c), sw: 1.5 * s, sway: 1.2 * s, stance: 0.5 * s, armSwing: s, breath: 0.25 * Math.abs(c) }));
   const fly = cyc(8, (s, c) => { const l = -1.5 - 6.5 * c; return front({ lift: l, fold: Math.max(0, l) / 12, tuck: 1, sw: s, sway: 1 + 0.6 * s }); });
   // Garras: carga el brazo, zarpazo derecho, zarpazo izquierdo y remate con las dos.
   const claw = [['rest', 'rest', true], ['rest', 'claw'], ['claw', 'rest'], ['claw', 'claw']].map(([a, b, g], i) => front({ lift: -3 - (i % 2), pose: [a, b], glow: !!g, stance: 1, sway: i - 1.5 }));
   const cast = [0, 1, 2, 3].map((k) => front({ lift: -3 - k, pose: k ? ['up', 'up'] : ['rest', 'rest'], glow: k > 1, breath: 0.15 * k }));
   const charge = cyc(6, (s, c) => side({ wingUp: 1 + s, reach: 1 + c, legBack: 1 - c }));
-  return Object.fromEntries(Object.entries({ idle, fly, claw, cast, charge }).map(([k, v]) => [k, v.map(shade)]));
+  return Object.fromEntries(Object.entries({ idle, walk, fly, claw, cast, charge }).map(([k, v]) => [k, v.map(shade)]));
 }
 
 // Sombreado común: luz desde arriba a la izquierda dentro de cada rampa de color.

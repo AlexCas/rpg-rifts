@@ -1,6 +1,6 @@
 // Service worker: guarda el juego para jugar sin conexión.
 // Al publicar una versión nueva, sube VERSION para que los jugadores reciban los archivos nuevos.
-const VERSION = 'umbra-v20';
+const VERSION = 'umbra-v21';
 const CORE = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'src/main.js', 'src/rift.js', 'src/camp.js', 'src/loot.js', 'src/save.js', 'src/config.js',

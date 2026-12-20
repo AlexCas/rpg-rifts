@@ -505,8 +505,16 @@ export class Assault extends Rift {
       return { set: A.cast, scale: sc, frame, hover: (fl ? 8 : 3) + Math.sin(t * 3) * 3, rot: an.lean * 0.5 + Math.sin(t * 1.7) * 0.02, sy: 1 + Math.sin(t * 10) * 0.012 };
     }
     g.wasCasting = false;
+    // Se considera que camina un rato después de moverse, para no alternar paso y reposo a saltos.
+    if (moving) an.moveT = t;
+    const walking = an.moveT !== undefined && t - an.moveT < 0.25;
     const flying = (M && M.phase === 'move') || (M && M.kind === 'giro' && M.phase === 'run');
-    if (A.fly && (flying || moving)) {
+    if (A.walk && walking && !flying) {
+      // Paso: el cuerpo sube a mitad de cada paso y baja al apoyar el pie, al ritmo de los fotogramas.
+      const fps = 10, w = (fps / A.walk.frames.length) * Math.PI * 2;
+      return pick(A.walk, fps, { hover: 1 + Math.abs(Math.sin(t * w)) * 3, rot: an.lean * 0.6 + Math.sin(t * w) * 0.03, sy: 1 - Math.abs(Math.cos(t * w)) * 0.02 });
+    }
+    if (A.fly && (flying || walking)) {
       // El vaivén va al ritmo del aleteo (8 fotogramas a 14 por segundo).
       const w = (14 / A.fly.frames.length) * Math.PI * 2;
       return pick(A.fly, 14, { hover: (fl ? 8 : 12) + Math.cos(t * w) * (fl ? 3 : 5), rot: an.lean + Math.sin(t * w * 0.5) * 0.02, sy: 1 + Math.cos(t * w) * 0.02 });

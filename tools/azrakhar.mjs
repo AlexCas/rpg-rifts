@@ -67,10 +67,10 @@ export function azrakhar(P, hex) {
     b.pset(cx, hy + 10, col('g0'));
   }
 
-  function arm(b, cx, s, raised, glow) {
+  function arm(b, cx, s, raised, glow, swing = 0) {
     const S = [cx + s * 10, 17];
     const El = raised ? [cx + s * 15, 13] : [cx + s * 14, 25];
-    const H = raised ? [cx + s * 15, 6] : [cx + s * 14, 31];
+    const H = raised ? [cx + s * 15, 6] : [cx + s * (14 - Math.abs(swing) * 0.5), 31 - swing * 2];
     b.line(S[0], S[1], El[0], El[1], col('d2'), 3);
     b.line(El[0], El[1], H[0], H[1], col('d2'), 3);
     b.line(S[0] + s, S[1], El[0] + s, El[1], col('d3'), 1);
@@ -105,9 +105,11 @@ export function azrakhar(P, hex) {
     b.pset(cx - 7, 21, col('g0')); b.pset(cx + 7, 21, col('g0')); b.pset(cx - 3, 29, col('g0')); b.pset(cx + 3, 29, col('g0'));
   }
 
-  function legs(b, cx, tuck) {
+  // step: cuánto se levanta cada pie (izquierdo, derecho) al caminar.
+  function legs(b, cx, tuck, step = [0, 0]) {
     for (const s of [-1, 1]) {
-      const hip = [cx + s * 4, 34], knee = [cx + s * 7, 39 - tuck * 3], foot = [cx + s * (6 + tuck), 45 - tuck * 5];
+      const up = step[s < 0 ? 0 : 1];
+      const hip = [cx + s * 4, 34], knee = [cx + s * (7 - up), 39 - tuck * 3 - up * 2.5], foot = [cx + s * (6 + tuck - up * 0.5), 45 - tuck * 5 - up * 4];
       b.blob(hip[0], hip[1] + 1, 3.8, col('d2'));
       b.blob(hip[0] - s * 0.5, hip[1], 1.8, col('d3'));
       b.line(hip[0], hip[1], knee[0], knee[1], col('d2'), 3);
@@ -127,14 +129,14 @@ export function azrakhar(P, hex) {
     b.pset(t[0], t[1] - 1, col('d4'));
   }
 
-  function front({ lift = 0, fold = 0, breath = 0, raised = false, glow = false, tuck = 0, sw = 0, hy = 2 } = {}) {
+  function front({ lift = 0, fold = 0, breath = 0, raised = false, glow = false, tuck = 0, sw = 0, hy = 2, step, armSwing = 0 } = {}) {
     const W = 62, H = 54, cx = 31, b = new P.Buf(W, H);
     b.oy = -6; // deja sitio arriba para las alas y los cuernos
     wing(b, cx, -1, lift, fold); wing(b, cx, 1, lift, fold);
     tail(b, cx, sw);
-    legs(b, cx, tuck);
+    legs(b, cx, tuck, step);
     torso(b, cx, breath, glow);
-    arm(b, cx, -1, raised, glow); arm(b, cx, 1, raised, glow);
+    arm(b, cx, -1, raised, glow, armSwing); arm(b, cx, 1, raised, glow, -armSwing);
     head(b, cx, hy + breath * 0.5, glow);
     return b;
   }
@@ -207,8 +209,11 @@ export function azrakhar(P, hex) {
   // Ciclos con muchos fotogramas y parámetros senoidales: el bucle no tiene saltos.
   const cyc = (n, fn) => Array.from({ length: n }, (_, i) => fn(Math.sin((i / n) * Math.PI * 2), Math.cos((i / n) * Math.PI * 2), i));
   const idle = cyc(8, (s, c) => front({ lift: -1.5 - 1.6 * s, breath: 0.4 + 0.4 * s, sw: 0.8 * c }));
+  // Caminar: los pies se alternan, el cuerpo sube y baja en el juego, las alas se abren y cierran
+  // dos veces por ciclo (una por paso), la cola y los brazos se balancean al contrario que las piernas.
+  const walk = cyc(8, (s, c) => front({ step: [Math.max(0, s), Math.max(0, -s)], lift: -0.5 - 3.5 * Math.abs(s), fold: 0.2 * Math.abs(c), sw: 1.5 * s, armSwing: s, breath: 0.3 * Math.abs(c) }));
   const fly = cyc(8, (s, c) => { const l = -2 - 7.5 * c; return front({ lift: l, fold: Math.max(0, l) / 12, tuck: 1, sw: s, hy: 2 }); });
   const cast = [0, 1, 2, 3].map((k) => front({ lift: -2 - k * 0.8, raised: k > 0, glow: k > 1, breath: 0.2 * k }));
   const charge = cyc(6, (s, c) => side({ wingUp: 1 + s, reach: 1 + c, legBack: 1 - c }));
-  return Object.fromEntries(Object.entries({ idle, fly, cast, charge }).map(([k, v]) => [k, v.map(shade)]));
+  return Object.fromEntries(Object.entries({ idle, walk, fly, cast, charge }).map(([k, v]) => [k, v.map(shade)]));
 }
