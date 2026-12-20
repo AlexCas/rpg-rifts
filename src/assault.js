@@ -117,7 +117,7 @@ export class Assault extends Rift {
     g.hp = g.maxHp = g.bar * A.bars;
     g.dmg = g.baseDmg = 20 * scale.dmg(L);
     g.r = A.r; g.speed = A.speed; g.color = A.color; g.progress = 0; g.xp = 60 * A.bars; g.atkCd = 1.9;
-    g.aggro = true; g.atkT = 2.5; g.mech = null; g.done = {}; g.lastMove = null;
+    g.aggro = true; g.atkT = 2.5; g.fearCd = 8; g.mech = null; g.done = {}; g.lastMove = null;
     this.guardian = g;
     this.boss = g;
     this.shake = 12;
@@ -216,6 +216,7 @@ export class Assault extends Rift {
 
   updateGuardian(g, dt, d) {
     const p = this.player;
+    if (g.fearCd > 0) g.fearCd -= dt;
     if (g.mech) { this.updateMech(g, dt); if (g.mech && (!FIGHTING[g.mech.kind] || g.mech.phase === 'move')) return; }
     const anchored = !!g.mech && g.mech.kind === 'colores'; // en la barra 3 de Azrakhar se queda en el centro
     if (g.volley) { this.updateVolley(g, dt); return; }
@@ -248,6 +249,9 @@ export class Assault extends Rift {
       const moves = anchored ? this.A.anchoredMoves : this.A.moves;
       let mv = pick(moves);
       if (mv === g.lastMove) mv = pick(moves);
+      // El miedo (Morthis) tiene su propio enfriamiento para no encadenarlo contra las clases a melee.
+      if (mv === 'fear' && g.fearCd > 0) mv = pick(moves.filter((m) => m !== 'fear' && m !== g.lastMove));
+      if (mv === 'fear') g.fearCd = FEAR_CD;
       // En frenesí embiste mucho más a menudo.
       if (g.frenzy && Math.random() < 0.6) mv = 'charge';
       g.move = g.lastMove = mv;
@@ -1301,6 +1305,7 @@ const SIMON_TIME = 5; // segundos entre explosiones de los conos (barra 5)
 const REAP_R = 200, REAP_ARC = 1.9; // guadañazos
 const WALL_W = 170, WALL_LEN = 520; // muro de proyectiles (medio ancho, alcance)
 const FEAR_R = 280; // área del ojo
+const FEAR_CD = 14; // segundos mínimos entre dos miedos de Morthis
 const MARK_TIME = 2, POISON_R = 70, POISON_LIFE = 10; // marca roja y pozo de veneno
 const FARO_STEP = Math.PI / 9, FARO_LOCK = 0.21; // giro por golpe (20°) y tolerancia para fijarse
 const CAGE_PULL = 45; // velocidad con la que arrastra cada jaula
