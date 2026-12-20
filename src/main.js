@@ -220,7 +220,7 @@ function updateHud() {
   const r = rift, p = r.player;
   $('hud-level').textContent = `Grieta · Profundidad ${r.L}`;
   const t = $('hud-timer');
-  t.textContent = r.failed ? 'FRACASADA' : clock(r.time);
+  t.textContent = r.failed ? 'CERRADA' : clock(r.time);
   t.classList.toggle('low', r.time < 60);
   const pct = Math.min(100, (r.progress / PROGRESS_GOAL) * 100);
   $('hud-progress-fill').style.width = pct + '%';

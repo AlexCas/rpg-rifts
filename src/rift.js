@@ -253,7 +253,7 @@ export class Rift {
     const name = pick(['Vorgath', 'Mirelda', 'Skarn', 'Ulvash', 'Tessmor', 'Ozzkar']);
     const g = this.spawnMonster('brute', pos, { guardian: true, name: `${name}, Heraldo de la Grieta` });
     g.hp = g.maxHp = 40 * 38 * scale.hp(L);
-    g.dmg = 14 * scale.dmg(L);
+    g.dmg = 20 * scale.dmg(L);
     g.r = 40; g.speed = 70; g.color = '#d9302a'; g.progress = 0; g.xp = 200; g.atkCd = 2.2;
     g.aggro = true;
     this.guardian = g;
@@ -266,10 +266,7 @@ export class Rift {
     if (this.state !== 'complete') {
       this.time -= dt;
       this.elapsed += dt;
-      if (this.time <= 0 && !this.failed) {
-        this.failed = true;
-        this.onMessage('Se acabó el tiempo. La grieta se ha cerrado sobre ti.', '#ff5040');
-      }
+      if (this.time <= 0 && !this.failed) this.closeRift();
     } else if (this.endTimer > 0) {
       this.endTimer -= dt;
       if (this.endTimer <= 0) this.finish(true);
@@ -485,7 +482,7 @@ export class Rift {
         if (hit) {
           this.shake = Math.max(this.shake, 2);
           // Pasiva del Centinela: cada golpe de Tajo devuelve un poco de vida.
-          p.hp = Math.min(p.maxHp, p.hp + p.maxHp * Math.min(0.05, 0.012 * hit));
+          p.hp = Math.min(p.maxHp, p.hp + p.maxHp * Math.min(0.01, 0.003 * hit));
         }
         if (st.powers.has('eco')) {
           this.projectiles.push({ x: p.x + Math.cos(a) * 20, y: p.y - 6 + Math.sin(a) * 20, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480,
@@ -629,6 +626,21 @@ export class Rift {
     this.onMessage(this.failed ? 'Heraldo derrotado (fuera de tiempo)' : '¡Grieta sellada!', this.failed ? '#ffb070' : '#ffd23a');
     this.endTimer = 3.0;
   }
+  // Se acabó el tiempo: la grieta se cierra, las criaturas desaparecen y el jugador sale con lo recogido.
+  closeRift() {
+    this.failed = true;
+    this.state = 'complete';
+    this.time = 0;
+    for (const m of this.monsters) this.effects.push({ kind: 'poof', x: m.x, y: m.y, t: 0.5, color: '#555' });
+    this.guardian = null;
+    this.monsters = [];
+    this.hazards = [];
+    this.projectiles = [];
+    this.shake = 10;
+    this.onMessage('Se acabó el tiempo. La grieta se cierra…', '#ff5040');
+    this.endTimer = 2.5;
+  }
+
   finish(completed) {
     if (this.ended) return;
     this.ended = true;

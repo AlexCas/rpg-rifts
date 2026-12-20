@@ -7,6 +7,7 @@ export function newProfile() {
   return {
     version: 1,
     cls: 'arcanista',
+    balance: 2,
     maxLevel: 1,
     level: 1,
     xp: 0,
@@ -29,6 +30,13 @@ export function loadProfile() {
         const ren = { legendario: 'mitico', ancestral: 'primigenio' };
         for (const it of [...p.inventory, ...Object.values(p.equipped)]) if (it && ren[it.rarity]) it.rarity = ren[it.rarity];
         p.cls = p.cls || 'arcanista';
+        // Ajuste de balance 2: la regeneración de vida de los objetos se redujo a 0.4x.
+        if (!p.balance) {
+          for (const it of [...p.inventory, ...Object.values(p.equipped)]) {
+            for (const a of it?.affixes || []) if (a.id === 'regen') a.v = Math.max(0.1, Number((a.v * 0.4).toFixed(1)));
+          }
+          p.balance = 2;
+        }
         return p;
       }
     }

@@ -15,16 +15,17 @@ export const PROGRESS_PLACED = 165;
 // lo que crea un "muro" natural que el jugador empuja optimizando su build.
 export const scale = {
   hp: (L) => Math.pow(1.17, L - 1),
-  dmg: (L) => Math.pow(1.075, L - 1),
+  // El daño crece al mismo ritmo que la vida y armadura del equipo, para que la defensa no se dispare.
+  dmg: (L) => Math.pow(1.11, L - 1),
   item: (L) => Math.pow(1.12, L - 1),
   xp: (L) => 1 + 0.25 * (L - 1),
 };
 
 export const MONSTERS = {
-  grunt: { name: 'Gnarlo', hp: 40, dmg: 6, speed: 95, radius: 14, color: '#c47a45', progress: 1, kind: 'melee', range: 28, atkCd: 1.1, xp: 4 },
-  swarm: { name: 'Larva del pozo', hp: 14, dmg: 3, speed: 150, radius: 9, color: '#9bc24a', progress: 0.4, kind: 'melee', range: 22, atkCd: 0.8, xp: 1.5 },
-  archer: { name: 'Osario tirador', hp: 30, dmg: 7, speed: 85, radius: 13, color: '#d9d3b0', progress: 1, kind: 'ranged', range: 320, atkCd: 1.8, xp: 4 },
-  brute: { name: 'Cornúpeta', hp: 170, dmg: 16, speed: 62, radius: 24, color: '#8a4fb8', progress: 4, kind: 'slam', range: 70, atkCd: 2.4, xp: 14 },
+  grunt: { name: 'Gnarlo', hp: 40, dmg: 8, speed: 95, radius: 14, color: '#c47a45', progress: 1, kind: 'melee', range: 28, atkCd: 1.1, xp: 4 },
+  swarm: { name: 'Larva del pozo', hp: 14, dmg: 4, speed: 150, radius: 9, color: '#9bc24a', progress: 0.4, kind: 'melee', range: 22, atkCd: 0.8, xp: 1.5 },
+  archer: { name: 'Osario tirador', hp: 30, dmg: 10, speed: 85, radius: 13, color: '#d9d3b0', progress: 1, kind: 'ranged', range: 320, atkCd: 1.8, xp: 4 },
+  brute: { name: 'Cornúpeta', hp: 170, dmg: 22, speed: 62, radius: 24, color: '#8a4fb8', progress: 4, kind: 'slam', range: 70, atkCd: 2.4, xp: 14 },
 };
 
 export const ELITE_AFFIXES = {
