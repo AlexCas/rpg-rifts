@@ -172,6 +172,14 @@ export const ART = {
       ['..........b............b..........', '...........b..........b...........', '...........bb........bb...........', '............bBB....BBb............', '............kkbBkkBbkk............', '............krrRRRRrrk............', '..kkkk......krRRRRRRrk......kkkk..', '.kWWWWkk....krEeRReErk....kkWWWWk.', 'kWwwwwWWkk..krRRRRRRrk..kkWWwwwwWk', 'kWwwwwwwwWk..krdccdrk..kWwwwwwwwWk', 'kWwwwwwwwwWkkkrrddrrkkkWwwwwwwwwWk', 'kWwwwwwwwwwkRhRRrrRRhRkwwwwwwwwwWk', 'kWwwwwwwwwkRhRRRrrRRRhRkwwwwwwwwWk', 'kWwkwwkwwkRRhRRRrrRRRhRRkwwkwwkwWk', 'kWk.kk.kkkRhRRrrrrrrRRhRkkk.kk.kWk', 'kk......kcRRRRrrddrrRRRRck......kk', '.......kcckRRrrddddrrRRkcck.......', '........kk.kRrrddddrrRk.kk........', '..........kRrrkk..kkrrRk..........', '..........kRrrk....krrRk..........', '.........kRrrrk....krrrRk.........', '.........kcckck....kckcck.........'],
     ],
   },
+  // Nyxara, la Súcubo del Velo: humanoide de piel rosada, cuernos de hueso y alas violetas.
+  sucubo: {
+    pal: { k: K, b: '#e0d0b0', B: '#a8987a', h: '#2a1030', s: '#c87890', S: '#a05070', e: '#ff60c0', m: '#e04070', W: '#5a1a4a', w: '#2e0c2a', d: '#1e0a22', D: '#3a1440', g: '#c9a040', c: '#e8d8e0' },
+    frames: [
+      ['...........b......b...........', '..........bb......bb..........', '..........bBkkkkkkBb..........', '..........kkhhhhhhkk..........', 'W........khhhhhhhhhhk........W', 'WW......khhhhhhhhhhhhk......WW', 'WwW.....khhsssssssshhk.....WwW', 'WwwW....khseSssssSeshk....WwwW', 'WwwwW...khhsssssssshhk...WwwwW', 'WwwwwW..khhhssmmsshhhk..WwwwwW', 'WwwwwwW.khhkksssskkhhk.WwwwwwW', 'WwwwwwwWkkkdssddssdkkkWwwwwwwW', 'WwwkwwwwkssdddDDdddsskwwwwkwwW', 'Wwk.kwwkssksdgDDgdsksskwwk.kwW', 'Wk...kkss.kdDDDDDDdk.sskk...kW', 'W.......kckddddddddkck.......W', '........kcksDDddDDskck........', '.........kksdDDDDdskk.........', '..........kdddDDdddk..........', '..........kddDDDDddk..........', '..........kddddddddk..........', '..........kssk..kssk..........', '..........kssk..kssk..........', '..........ksk....ksk..........', '..........kSk....kSk..........', '.........kddk....kddk.........'],
+      ['...........b......b...........', '..........bb......bb..........', '..........bBkkkkkkBb..........', '..........kkhhhhhhkk..........', '.........khhhhhhhhhhk.........', '........khhhhhhhhhhhhk........', '..kkkk..khhsssssssshhk..kkkk..', '.kWWWWkkkhseSssssSeshkkkWWWWk.', 'kWwwwwwWkhhsssssssshhkWwwwwwWk', 'kWwwwwwwWkhhssmmsshhkWwwwwwwWk', 'kWwwwwwwwkhkksssskkhkwwwwwwwWk', 'kWwwwwwwwwkkdsddsdkkwwwwwwwwWk', 'kWwkwwkwwkssddDDddsskwwkwwkwWk', 'kWk.kk.kkssksdDDdsksskk.kk.kWk', 'kk......kssdgDDDDgdssk......kk', '........kckddddddddkck........', '........kcksDDddDDskck........', '.........kksdDDDDdskk.........', '..........kdddDDdddk..........', '..........kddDDDDddk..........', '..........kddddddddk..........', '..........kssk..kssk..........', '..........kssk..kssk..........', '..........ksk....ksk..........', '..........kSk....kSk..........', '.........kddk....kddk.........'],
+    ],
+  },
   // Mago del culto: encapuchado que canaliza un rayo frío hacia su pilar.
   mago: {
     pal: { k: K, P: '#3a2a6a', p: '#24184a', e: '#7fe8ff', b: '#7fe8ff', B: '#d8fcff', g: '#8a70d0' },
@@ -334,7 +342,7 @@ export const sprName = (cls) => (cls === 'arcanista' || !cls ? 'player' : cls);
 const iconCache = {};
 
 // Sprites base y variantes de color (élites y altares). El generador de arte (tools/build-art.mjs) usa la misma lista.
-export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
+export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'sucubo', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
 export const VARIANTS = {
   grunt_marcado: ['grunt', { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' }],
   archer_marcado: ['archer', { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' }],
@@ -354,6 +362,9 @@ export const VARIANTS = {
   ahogado_jefe: ['ahogado', { a: '#5a4210', A: '#9a7a20' }],
   sirena_jefe: ['sirena', { a: '#5a4210', A: '#9a7a20' }],
   cangrejo_jefe: ['cangrejo', { r: '#5a4210', R: '#9a7a20' }],
+  pilar_azul: ['pilar', { C: '#a8d4ff', c: '#3a7aff', r: '#4a9aff' }],
+  pilar_verde: ['pilar', { C: '#b0ffc0', c: '#30c050', r: '#50e070' }],
+  pilar_rojo: ['pilar', { C: '#ffb0a0', c: '#e03030', r: '#ff5040' }],
   altar_ira: ['altar', { c: '#ff4040', C: '#ffa0a0' }],
   altar_viento: ['altar', { c: '#40d0ff', C: '#b0f0ff' }],
   altar_egida: ['altar', { c: '#f0e060', C: '#fff8c0' }],

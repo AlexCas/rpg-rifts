@@ -134,12 +134,14 @@ export function rollItem(ilvl, rarityBonus = 0, cls = 'arcanista') {
 
 // Botín del Asalto a los antiguos: solo objetos de la ranura del antiguo, de todas las rarezas,
 // con al menos un primigenio garantizado (y una pequeña probabilidad de un segundo).
+// primalNames: lista de nombres, o un objeto { clase: lista } para las armas.
 export function assaultLoot(slot, ilvl, cls = 'arcanista', primalNames = null) {
   const rarities = ['primigenio', 'comun', 'magico', 'raro', 'mitico', rollRarity(0.15), rollRarity(0.15)];
   if (Math.random() < 0.08) rarities.push('primigenio');
   return rarities.map((r) => {
     const it = makeItem(slot, ilvl, r, cls);
-    if (r === 'primigenio' && primalNames) it.name = pick(primalNames);
+    const names = Array.isArray(primalNames) ? primalNames : primalNames && primalNames[cls];
+    if (r === 'primigenio' && names) it.name = pick(names);
     return it;
   });
 }

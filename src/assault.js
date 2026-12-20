@@ -16,20 +16,41 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export const ARENA_R = 13;
 const CX = (MAP_W * TILE) / 2, CY = (MAP_H * TILE) / 2, R = ARENA_R * TILE;
 
-// Barras de vida del antiguo: cada una vale lo que la vida entera de un Heraldo de su nivel.
-export const BARS = 10;
+// Cada barra de vida de un antiguo vale lo que la vida entera de un Heraldo de su nivel.
 const GUARDIAN_HP = 40 * 38;
 
 // Antiguos. slot: la ranura de los objetos que suelta. Los que no tienen entrada aquí aparecen como "Próximamente".
+//  - bars: barras de vida. thresholds: [mecánica, barra a la que se activa].
+//  - moves: patrones normales; anchoredMoves: los que usa quieto en el centro (si tiene mecánicas así).
 export const ANCIENTS = {
   demonio: {
-    name: 'Azrakhar', title: 'el Ala Carmesí', slot: 'casco', spr: 'demonio',
+    name: 'Azrakhar', title: 'el Ala Carmesí', slot: 'casco', spr: 'demonio', r: 46, speed: 85, color: '#a01818',
+    bars: 10, thresholds: [['pilares', 7], ['giro', 5], ['colores', 3]],
+    moves: ['blast', 'nova', 'volley', 'charge'], anchoredMoves: ['blast', 'nova', 'volley'],
     desc: 'Demonio alado de sangre antigua. Llama a sus magos, gira con fuego a su alrededor y solo cede ante el color de su resplandor.',
     primalNames: ['Cuernos de Azrakhar', 'Yelmo del Ala Carmesí', 'Corona del Antiguo Alado'],
     mechanics: [
       ['Barra 7', 'Pilares: acaba con los magos y destruye los pilares que lo curan.'],
       ['Barra 5', 'Giro: quédate en el cono verde mientras rota.'],
       ['Barra 3', 'Resplandor: toca el área de su color para poder herirlo.'],
+    ],
+  },
+  sucubo: {
+    name: 'Nyxara', title: 'la Súcubo del Velo', slot: 'arma', spr: 'sucubo', r: 40, speed: 105, color: '#a05070',
+    bars: 12, thresholds: [['patron', 10], ['guia', 7], ['simon', 5], ['frenesi', 2]],
+    moves: ['charge', 'claws', 'blink', 'bolts'],
+    desc: 'Súcubo de alas violetas que se desvanece y reaparece a tu espalda. Pone a prueba tu memoria y castiga cada error con la muerte.',
+    primalNames: {
+      arcanista: ['Báculo de Nyxara', 'Cetro del Deseo Velado'],
+      centinela: ['Mandoble de la Súcubo', 'Hoja del Ala Violeta'],
+      gunner: ['Rifle del Beso Abisal', 'Trueno de Nyxara'],
+      monje: ['Puños de Nyxara', 'Nudilleras del Ala Violeta'],
+    },
+    mechanics: [
+      ['Barra 10', 'Patrón: memoriza sus estallidos y atrapa los orbes del mago en ese orden.'],
+      ['Barra 7', 'Orbes: guía el orbe que te persigue hasta el pilar de su color, sin dejar que te toque.'],
+      ['Barra 5', 'Conos: recuerda los conos que se iluminan y párate en ellos en el mismo orden.'],
+      ['Barra 2', 'Frenesí: haz que sus embestidas rompan los tres pilares.'],
     ],
   },
 };
@@ -39,7 +60,11 @@ export const ANCIENT_SLOTS = ['casco', 'arma', 'pecho', 'guantes', 'botas', 'ani
 const COLORS = {
   azul: { name: 'azul', main: '#4a9aff', light: '#a8d4ff', glow: 'rgba(70,150,255,' },
   rojo: { name: 'roja', main: '#ff3a3a', light: '#ffb0a0', glow: 'rgba(255,60,50,' },
+  verde: { name: 'verde', main: '#40e070', light: '#b0ffc0', glow: 'rgba(60,220,110,' },
 };
+// Mecánicas en las que el jefe sigue atacando (las demás lo dejan quieto e invulnerable).
+const FIGHTING = { colores: true, frenesi: true };
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export class Assault extends Rift {
   constructor(opts) {
@@ -52,7 +77,8 @@ export class Assault extends Rift {
     // Toda la arena se ve en el minimapa desde el principio.
     this.explored.fill(1);
     this.newlyExplored = this.map.floor.slice();
-    this.pools = []; // áreas de color de la barra 3
+    this.pools = []; // áreas de color de la barra 3 de Azrakhar
+    this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = []; // mecánicas de Nyxara
     this.bowls = [];
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2 + Math.PI / 10;
@@ -90,9 +116,9 @@ export class Assault extends Rift {
     const g = this.spawnMonster('brute', { x: CX, y: CY - R * 0.3 }, { guardian: true, name: `${A.name}, ${A.title}` });
     g.spr = A.spr; g.sprScale = 5; g.shot = '#ff5040';
     g.bar = GUARDIAN_HP * scale.hp(L);
-    g.hp = g.maxHp = g.bar * BARS;
-    g.dmg = 20 * scale.dmg(L);
-    g.r = 46; g.speed = 85; g.color = '#a01818'; g.progress = 0; g.xp = 600; g.atkCd = 1.9;
+    g.hp = g.maxHp = g.bar * A.bars;
+    g.dmg = g.baseDmg = 20 * scale.dmg(L);
+    g.r = A.r; g.speed = A.speed; g.color = A.color; g.progress = 0; g.xp = 60 * A.bars; g.atkCd = 1.9;
     g.aggro = true; g.atkT = 2.5; g.mech = null; g.done = {}; g.lastMove = null;
     this.guardian = g;
     this.boss = g;
@@ -101,13 +127,13 @@ export class Assault extends Rift {
   }
   barsLeft() { const g = this.boss; return g ? Math.max(0, Math.ceil(g.hp / g.bar - 1e-6)) : 0; }
 
-  // Umbral de la siguiente mecánica: al bajar a 7, 5 y 3 barras.
+  // Umbral de la siguiente mecánica (al bajar a ciertas barras).
   nextThreshold(g) {
-    for (const [k, frac] of [['pilares', 0.7], ['giro', 0.5], ['colores', 0.3]]) if (!g.done[k]) return { k, hp: frac * g.maxHp };
+    for (const [k, bars] of this.A.thresholds) if (!g.done[k]) return { k, hp: bars * g.bar };
     return null;
   }
   targetable(m) {
-    if (m.invuln) return false;
+    if (m.invuln || m.hidden) return false;
     if (m.shieldT > 0) return false;
     const g = this.boss;
     if (m === g && g.mech && g.mech.kind === 'colores' && this.player.colorBuff !== g.tint) return false;
@@ -116,19 +142,20 @@ export class Assault extends Rift {
   damageMonster(m, hit, opts = {}) {
     const g = this.boss;
     if (m === g && m.hp > 0) {
+      if (g.hidden) return;
       if (g.mech && g.mech.kind === 'colores' && !g.invuln && this.player.colorBuff !== g.tint) {
         if (Math.random() < 0.3) this.text(m.x, m.y - m.r - 10, this.player.colorBuff ? 'Color equivocado' : 'Sin efecto', COLORS[g.tint].light, 12);
         return;
       }
       // Ningún golpe se salta una mecánica: la vida se detiene en el umbral.
       const th = !g.mech && this.nextThreshold(g);
-      if (th && m.hp - hit.amount <= th.hp) {
+      if (th && m.hp - hit.amount <= th.hp + g.bar * 1e-6) {
         super.damageMonster(m, { ...hit, amount: Math.max(0, m.hp - th.hp) }, opts);
         this.startMech(g, th.k);
         return;
       }
       super.damageMonster(m, hit, opts);
-      if (g.mech && g.mech.kind === 'colores' && g.hp <= 0.2 * g.maxHp && g.hp > 0) this.endMech(g);
+      if (g.mech && g.mech.kind === 'colores' && g.hp <= 2 * g.bar && g.hp > 0) this.endMech(g);
       return;
     }
     super.damageMonster(m, hit, opts);
@@ -138,28 +165,42 @@ export class Assault extends Rift {
     g.done[kind] = true;
     g.mech = { kind, phase: 'move', t: 0 };
     g.invuln = true;
-    g.windup = 0; g.charging = 0; g.volley = null; g.move = null;
+    g.windup = 0; g.charging = 0; g.volley = null; g.move = null; g.hidden = false;
     this.shake = 8;
+    const N = this.A.name;
     const msg = {
-      pilares: `${this.A.name} llama a sus magos: ¡acaba con ellos y destruye los pilares!`,
-      giro: `${this.A.name} va a girar: ¡quédate en el cono verde!`,
-      colores: `${this.A.name} resplandece: ¡toca el área de su color para poder herirlo!`,
+      pilares: `${N} llama a sus magos: ¡acaba con ellos y destruye los pilares!`,
+      giro: `${N} va a girar: ¡quédate en el cono verde!`,
+      colores: `${N} resplandece: ¡toca el área de su color para poder herirlo!`,
+      patron: `${N} estalla en colores: memoriza el orden y atrapa los orbes del mago en ese orden.`,
+      guia: `${N} invoca tres pilares: lleva cada orbe al pilar de su color sin que te toque.`,
+      simon: `${N} divide la arena: recuerda los conos que se iluminan y párate en ellos en orden.`,
+      frenesi: `¡${N} entra en frenesí! Haz que sus embestidas rompan los pilares.`,
     }[kind];
+    if (kind === 'frenesi') {
+      // El frenesí no la lleva al centro ni la hace invulnerable.
+      g.invuln = false; g.mech.phase = 'run';
+      g.frenzy = true; g.dmg = g.baseDmg * 1.2;
+      this.spawnColorPillars();
+    }
     this.onMessage(msg, '#d0b0ff');
   }
   endMech(g) {
     const kind = g.mech && g.mech.kind;
-    g.mech = null; g.invuln = false; g.tint = null; g.atkT = 1.2;
+    g.mech = null; g.invuln = false; g.tint = null; g.atkT = 1.2; g.flashColor = null;
+    g.frenzy = false; g.dmg = g.baseDmg;
     this.player.colorBuff = null;
     this.pools = [];
+    this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = [];
     if (kind === 'colores') this.onMessage(`${this.A.name} pierde su resplandor`, '#ffd23a');
+    else if (kind === 'frenesi') this.onMessage(`${this.A.name} sale del frenesí`, '#ffd23a');
     else this.onMessage(`${this.A.name} vuelve a ser vulnerable`, '#ffd23a');
   }
 
   updateGuardian(g, dt, d) {
     const p = this.player;
-    if (g.mech) { this.updateMech(g, dt); if (g.mech && (g.mech.kind !== 'colores' || g.mech.phase === 'move')) return; }
-    const anchored = !!g.mech; // en la barra 3 se queda en el centro
+    if (g.mech) { this.updateMech(g, dt); if (g.mech && (!FIGHTING[g.mech.kind] || g.mech.phase === 'move')) return; }
+    const anchored = !!g.mech && g.mech.kind === 'colores'; // en la barra 3 de Azrakhar se queda en el centro
     if (g.volley) { this.updateVolley(g, dt); return; }
     if (g.windup > 0) {
       g.windup -= dt;
@@ -169,19 +210,33 @@ export class Assault extends Rift {
     if (g.charging > 0) {
       g.charging -= dt;
       this.move(g, g.cvx * dt, g.cvy * dt);
+      // Frenesí: la embestida rompe los pilares que toca.
+      for (const pl of this.cpillars || []) {
+        if (!pl.alive || dist2(g.x, g.y, pl.x, pl.y) > (g.r + pl.r) ** 2) continue;
+        pl.alive = false;
+        this.effects.push({ kind: 'poof', x: pl.x, y: pl.y, t: 0.5, color: COLORS[pl.color].main });
+        this.effects.push({ kind: 'ring', x: pl.x, y: pl.y, r: 90, t: 0.5, max: 0.5, color: COLORS[pl.color].main });
+        this.shake = Math.max(this.shake, 10);
+        const left = this.cpillars.filter((q) => q.alive).length;
+        if (left) this.onMessage(`Pilar roto: quedan ${left}`, '#d0b0ff');
+        else if (g.mech && g.mech.kind === 'frenesi') { g.charging = 0; this.endMech(g); return; }
+      }
       if (!g.chargeHit && dist2(g.x, g.y, p.x, p.y) < (g.r + p.r) ** 2) { g.chargeHit = true; this.damagePlayer(g.dmg * 1.6, g, true); }
       if (Math.random() < 0.6) this.effects.push({ kind: 'poof', x: g.x, y: g.y + 20, t: 0.3, color: '#5a1418' });
       return;
     }
     if (g.atkT <= 0 && !p.dead) {
       const enraged = this.barsLeft() <= 2;
-      g.atkT = g.atkCd * (anchored ? 1.3 : enraged ? 0.8 : 1);
-      const moves = anchored ? ['blast', 'nova', 'volley'] : ['blast', 'nova', 'volley', 'charge'];
+      g.atkT = g.atkCd * (anchored ? 1.3 : g.frenzy ? 0.75 : enraged ? 0.8 : 1);
+      const moves = anchored ? this.A.anchoredMoves : this.A.moves;
       let mv = pick(moves);
       if (mv === g.lastMove) mv = pick(moves);
+      // En frenesí embiste mucho más a menudo.
+      if (g.frenzy && Math.random() < 0.6) mv = 'charge';
       g.move = g.lastMove = mv;
       g.aimA = Math.atan2(p.y - g.y, p.x - g.x);
-      g.windup = { blast: 0.35, nova: 0.9, volley: 0.9, charge: 0.85 }[mv];
+      g.windup = { blast: 0.35, nova: 0.9, volley: 0.9, charge: 0.85, claws: 0.6, blink: 0.4, bolts: 0.45 }[mv];
+      if (mv === 'blink') { g.hidden = true; this.effects.push({ kind: 'poof', x: g.x, y: g.y, t: 0.4, color: '#5a1a4a' }); }
       return;
     }
     if (anchored) return;
@@ -213,9 +268,59 @@ export class Assault extends Rift {
     } else if (g.move === 'volley') {
       g.volley = { a: g.aimA, n: 4, t: 0 };
     } else if (g.move === 'charge') {
-      g.cvx = Math.cos(g.aimA) * 930; g.cvy = Math.sin(g.aimA) * 930; g.charging = CHARGE_LEN / 930; g.chargeHit = false;
+      g.cvx = Math.cos(g.aimA) * 930; g.cvy = Math.sin(g.aimA) * 930; g.charging = this.chargeLen(g) / 930; g.chargeHit = false;
       this.shake = Math.max(this.shake, 6);
+    } else if (g.move === 'claws' || g.move === 'claws2') {
+      // Doble zarpazo en cono hacia el jugador; el segundo vuelve a apuntar.
+      this.effects.push({ kind: 'slash', x: g.x, y: g.y - 20, a: g.aimA, arc: CLAW_ARC, r: CLAW_R, t: 0.22, max: 0.22, dir: g.move === 'claws' ? 1 : -1, color: '#ff70c0' });
+      if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (CLAW_R + p.r) ** 2 && Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), g.aimA)) < CLAW_ARC / 2) this.damagePlayer(g.dmg * 1.4, g, true);
+      this.shake = Math.max(this.shake, 4);
+      if (g.move === 'claws') { g.move = 'claws2'; g.aimA = Math.atan2(p.y - g.y, p.x - g.x); g.windup = 0.45; }
+    } else if (g.move === 'blink') {
+      // Reaparece a la espalda del jugador y golpea en un área.
+      const back = p.facing + Math.PI, pos = this.clampIn(p.x + Math.cos(back) * 90, p.y + Math.sin(back) * 90, g.r);
+      g.x = pos.x; g.y = pos.y; g.hidden = false;
+      this.effects.push({ kind: 'poof', x: g.x, y: g.y, t: 0.4, color: '#5a1a4a' });
+      g.move = 'blinkHit'; g.windup = 0.7;
+    } else if (g.move === 'blinkHit') {
+      this.effects.push({ kind: 'ring', x: g.x, y: g.y, r: BLINK_R, t: 0.35, max: 0.35, color: '#ff3070' });
+      if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (BLINK_R + p.r) ** 2) this.damagePlayer(g.dmg * 2, g, true);
+      this.shake = Math.max(this.shake, 7);
+    } else if (g.move === 'bolts') {
+      // Rayos que caen en varias áreas: una sobre el jugador y el resto por la arena.
+      const cols = [[9, '#a040ff'], [4, '#ff80e0'], [2, '#ffffff']];
+      for (let i = 0; i < 7; i++) {
+        let x, y;
+        if (i === 0) { x = p.x; y = p.y; } else {
+          const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * (R - 60);
+          x = CX + Math.cos(a) * d; y = CY + Math.sin(a) * d;
+        }
+        const t = 1.0 + i * 0.09;
+        this.hazards.push({ owner: 'enemy', x, y, r: 70, t, max: t, dmg: g.dmg * 1.8, color: '#c050ff', kind: 'blast', bolt: cols });
+      }
     }
+  }
+  chargeLen(g) { return g.frenzy ? CHARGE_LEN * 1.25 : CHARGE_LEN; }
+
+  // Daño que ignora armadura, esquiva y escudos (mecánicas que castigan errores).
+  trueDamage(amount, why) {
+    const p = this.player;
+    if (p.dead || this.state === 'complete') return;
+    p.hp -= amount; p.flash = 0.2;
+    this.text(p.x, p.y - 30, `-${fmt(amount)}`, '#ff3030', 16);
+    this.shake = Math.max(this.shake, 8);
+    if (p.hp <= 0.5) { if (why) this.onMessage(why, '#ff4040'); this.playerDies(); }
+  }
+  killPlayer(why) { this.trueDamage(this.player.hp + 1, why); }
+
+  // Pilares de colores de Nyxara (barras 7 y 2).
+  spawnColorPillars() {
+    this.cpillars = ['azul', 'verde', 'rojo'].map((color, i) => {
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / 3;
+      const x = CX + Math.cos(a) * R * 0.62, y = CY + Math.sin(a) * R * 0.62;
+      this.effects.push({ kind: 'poof', x, y, t: 0.5, color: COLORS[color].main });
+      return { x, y, color, r: 26, alive: true };
+    });
   }
   // Ráfaga dentro del rectángulo rojo: filas de proyectiles hacia donde estaba el jugador.
   updateVolley(g, dt) {
@@ -256,9 +361,24 @@ export class Assault extends Rift {
         g.invuln = false;
         M.cycle = 0;
         this.colorCycle(g);
+      } else if (M.kind === 'patron') {
+        // Tres estallidos de color que hay que memorizar.
+        M.seq = [0, 1, 2].map(() => (Math.random() < 0.5 ? 'azul' : 'rojo'));
+        M.flashI = 0; M.flashT = 0.9; M.step = 'show';
+      } else if (M.kind === 'guia') {
+        this.spawnColorPillars();
+        M.order = shuffle(['azul', 'verde', 'rojo']); M.idx = 0; M.pause = 1.6;
+      } else if (M.kind === 'simon') {
+        M.n = 6; M.rot = Math.random() * Math.PI * 2;
+        M.seq = [];
+        while (M.seq.length < 3) { const c = (Math.random() * M.n) | 0; if (c !== M.seq[M.seq.length - 1]) M.seq.push(c); }
+        M.showI = 0; M.showT = 1.0; M.step = 'show'; M.lit = -1;
       }
       return;
     }
+    if (M.kind === 'patron') this.updatePattern(g, M, dt);
+    else if (M.kind === 'guia') this.updateGuide(g, M, dt);
+    else if (M.kind === 'simon') this.updateSimon(g, M, dt);
     if (M.kind === 'pilares') {
       // Cada mago vivo cura al jefe a través de su pilar (sin pasar de la barra 8).
       const mages = this.monsters.filter((m) => m.role === 'mago' && m.hp > 0);
@@ -311,6 +431,118 @@ export class Assault extends Rift {
       }
     }
   }
+  // Barra 10 de Nyxara: patrón de estallidos y orbes del mago.
+  updatePattern(g, M, dt) {
+    const p = this.player;
+    if (M.step === 'show') {
+      M.flashT -= dt;
+      if (g.flashColor && M.flashT < 0.45) g.flashColor = null;
+      if (M.flashT > 0) return;
+      if (M.flashI < 3) {
+        const c = M.seq[M.flashI++];
+        g.flashColor = c;
+        this.effects.push({ kind: 'ring', x: g.x, y: g.y - 30, r: 170, t: 0.6, max: 0.6, color: COLORS[c].main });
+        this.effects.push({ kind: 'ring', x: g.x, y: g.y - 30, r: 110, t: 0.45, max: 0.45, color: COLORS[c].light });
+        this.shake = Math.max(this.shake, 6);
+        M.flashT = 1.0;
+        return;
+      }
+      // Aparece el mago (no se le puede atacar) y empieza a lanzar orbes cada 2 s.
+      const a = Math.random() * Math.PI * 2;
+      this.mageSpot = { x: CX + Math.cos(a) * R * 0.82, y: CY + Math.sin(a) * R * 0.82 };
+      this.effects.push({ kind: 'poof', x: this.mageSpot.x, y: this.mageSpot.y, t: 0.5, color: '#7fe8ff' });
+      this.horbs = []; M.batch = []; M.throwT = 1.0; M.got = 0; M.wrong = 0; M.step = 'orbs';
+      return;
+    }
+    M.throwT -= dt;
+    if (M.throwT <= 0) {
+      M.throwT = 2;
+      // Tandas de 5 orbes: siempre traen los colores del patrón, mezclados con otros dos.
+      if (!M.batch.length) M.batch = shuffle([...M.seq, Math.random() < 0.5 ? 'azul' : 'rojo', Math.random() < 0.5 ? 'azul' : 'rojo']);
+      const m = this.mageSpot;
+      this.horbs.push({ x: m.x, y: m.y - 30, color: M.batch.shift() });
+    }
+    const cap = (this.thresholdBars('patron') + 1) * g.bar;
+    for (const o of this.horbs) {
+      const dx = g.x - o.x, dy = g.y - 40 - o.y, d = Math.hypot(dx, dy);
+      o.x += (dx / d) * HEAL_ORB_SPEED * dt; o.y += (dy / d) * HEAL_ORB_SPEED * dt;
+      if (!p.dead && dist2(o.x, o.y, p.x, p.y - 10) < (14 + p.r) ** 2) {
+        o.dead = true;
+        if (o.color === M.seq[M.got]) {
+          M.got++;
+          this.effects.push({ kind: 'ring', x: p.x, y: p.y, r: 46, t: 0.4, max: 0.4, color: '#ffffff' });
+          if (M.got >= 3) { this.effects.push({ kind: 'poof', x: this.mageSpot.x, y: this.mageSpot.y, t: 0.5, color: '#7fe8ff' }); this.endMech(g); return; }
+        } else {
+          M.wrong++;
+          if (M.wrong >= 2) this.killPlayer('Dos orbes en el orden equivocado…');
+          else this.trueDamage(p.hp * 0.5);
+          if (p.dead) return;
+        }
+      } else if (d < 26) {
+        o.dead = true;
+        const before = g.hp;
+        g.hp = Math.min(cap, Math.max(g.hp, g.hp + g.bar * HEAL_ORB));
+        if (g.hp > before) this.text(g.x + rand(-20, 20), g.y - 80, `+${fmt(g.hp - before)}`, '#60ff90', 14);
+        this.effects.push({ kind: 'ring', x: g.x, y: g.y - 40, r: 50, t: 0.35, max: 0.35, color: '#60ff90' });
+      }
+    }
+    this.horbs = this.horbs.filter((o) => !o.dead);
+  }
+  thresholdBars(k) { const t = this.A.thresholds.find((x) => x[0] === k); return t ? t[1] : 0; }
+
+  // Barra 7 de Nyxara: orbe que persigue al jugador y hay que llevar al pilar de su color.
+  updateGuide(g, M, dt) {
+    const p = this.player;
+    if (!this.gorb) {
+      M.pause -= dt;
+      if (M.pause > 0) return;
+      this.gorb = { x: g.x, y: g.y - 50, color: M.order[M.idx], t: GUIDE_TIME };
+      this.effects.push({ kind: 'ring', x: g.x, y: g.y - 50, r: 60, t: 0.4, max: 0.4, color: COLORS[this.gorb.color].main });
+      return;
+    }
+    const o = this.gorb;
+    o.t -= dt;
+    const dx = p.x - o.x, dy = p.y - 10 - o.y, d = Math.hypot(dx, dy) || 1;
+    o.x += (dx / d) * GUIDE_SPEED * dt; o.y += (dy / d) * GUIDE_SPEED * dt;
+    if (!p.dead && d < 16 + p.r) { this.gorb = null; this.killPlayer('El orbe te ha consumido'); return; }
+    for (const pl of this.cpillars) {
+      if (dist2(o.x, o.y, pl.x, pl.y - 30) > (pl.r + 18) ** 2) continue;
+      this.gorb = null;
+      if (pl.color !== o.color) { this.killPlayer(`${this.A.name} castiga el error`); return; }
+      this.effects.push({ kind: 'ring', x: pl.x, y: pl.y - 30, r: 80, t: 0.5, max: 0.5, color: COLORS[pl.color].main });
+      M.idx++; M.pause = 1.4;
+      if (M.idx >= 3) this.endMech(g);
+      return;
+    }
+    if (o.t <= 0) { this.gorb = null; this.killPlayer('Se acabó el tiempo del orbe'); }
+  }
+
+  // Barra 5 de Nyxara: Simón dice con conos alrededor del jefe.
+  coneOf(g, M, x, y) {
+    const a = Math.atan2(y - g.y, x - g.x) - M.rot, w = (Math.PI * 2) / M.n;
+    return ((Math.floor(a / w) % M.n) + M.n) % M.n;
+  }
+  updateSimon(g, M, dt) {
+    const p = this.player;
+    if (M.boomT > 0) M.boomT -= dt;
+    if (M.step === 'show') {
+      M.showT -= dt;
+      if (M.showT > 0.35) return;
+      if (M.showT > 0) { M.lit = -1; return; }
+      if (M.showI < 3) { M.lit = M.seq[M.showI++]; M.showT = 1.15; return; }
+      M.step = 'play'; M.i = 0; M.left = SIMON_TIME; M.lit = -1;
+      return;
+    }
+    M.left -= dt;
+    if (M.left > 0) return;
+    const want = M.seq[M.i];
+    M.boomT = 0.6; M.boomSafe = want;
+    this.shake = 12;
+    if (!p.dead && this.coneOf(g, M, p.x, p.y) !== want) { this.killPlayer('No estabas en el cono correcto'); return; }
+    M.i++; M.left = SIMON_TIME;
+    if (M.i >= 3) this.endMech(g);
+  }
+
   inSafeCone(g, M) {
     const p = this.player;
     return Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), M.a)) < SPIN_ARC / 2;
@@ -390,6 +622,10 @@ export class Assault extends Rift {
     }
     super.killMonster(m);
   }
+  playerDies() {
+    super.playerDies();
+    this.pools = []; this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = [];
+  }
   completeRift() {
     this.state = 'complete';
     this.guardian = null;
@@ -397,6 +633,7 @@ export class Assault extends Rift {
     this.hazards = [];
     this.projectiles = [];
     this.pools = [];
+    this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = [];
     this.player.colorBuff = null;
     this.shake = 15;
     this.onMessage(`¡${this.A.name} ha caído!`, '#ffd23a');
@@ -515,16 +752,28 @@ export class Assault extends Rift {
         if (tele === 'nova') {
           ctx.beginPath(); ctx.arc(g.x, g.y, NOVA_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         } else if (tele === 'volley' || tele === 'charge') {
-          const len = tele === 'volley' ? VOLLEY_LEN : CHARGE_LEN + g.r, w = tele === 'volley' ? VOLLEY_W : g.r;
+          const len = tele === 'volley' ? VOLLEY_LEN : this.chargeLen(g) + g.r, w = tele === 'volley' ? VOLLEY_W : g.r;
           ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.aimA);
           ctx.beginPath(); ctx.rect(0, -w, len, w * 2); ctx.fill(); ctx.stroke();
           ctx.restore();
+        } else if (tele === 'claws' || tele === 'claws2') {
+          ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.arc(g.x, g.y, CLAW_R, g.aimA - CLAW_ARC / 2, g.aimA + CLAW_ARC / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else if (tele === 'blinkHit') {
+          ctx.beginPath(); ctx.arc(g.x, g.y, BLINK_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         }
         ctx.setLineDash([]);
       }
-      // Resplandor del color del jefe (barra 3).
-      if (g.tint) {
-        const C = COLORS[g.tint];
+      // Conos de Nyxara (barra 5).
+      if (M && M.kind === 'simon' && M.phase === 'run') this.renderSimon(ctx, g, M, now);
+      // Frenesí: aura roja.
+      if (g.frenzy) {
+        ctx.strokeStyle = '#ff3040'; ctx.lineWidth = 4; ctx.globalAlpha = 0.5 + 0.3 * Math.sin(now * 14);
+        ctx.beginPath(); ctx.ellipse(g.x, g.y + g.r * 0.55, g.r * 1.5, g.r * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      // Resplandor del color del jefe (barra 3 de Azrakhar, estallidos de Nyxara).
+      if (g.tint || g.flashColor) {
+        const C = COLORS[g.tint || g.flashColor];
         ctx.globalCompositeOperation = 'lighter';
         const gg = ctx.createRadialGradient(g.x, g.y - 40, 0, g.x, g.y - 40, 150);
         gg.addColorStop(0, C.glow + (0.45 + 0.15 * Math.sin(now * 5)) + ')'); gg.addColorStop(1, C.glow + '0)');
@@ -541,9 +790,80 @@ export class Assault extends Rift {
     ctx.restore();
   }
 
+  renderSimon(ctx, g, M, now) {
+    const w = (Math.PI * 2) / M.n, RR = R + 4;
+    for (let i = 0; i < M.n; i++) {
+      const a0 = M.rot + i * w, a1 = a0 + w;
+      let fill = null, alpha = 0;
+      if (M.lit === i) { fill = '#e8d0ff'; alpha = 0.45; }
+      else if (M.boomT > 0) { fill = i === M.boomSafe ? '#40ff70' : '#ff2020'; alpha = 0.45 * (M.boomT / 0.6); }
+      if (fill) {
+        ctx.globalAlpha = alpha; ctx.fillStyle = fill;
+        ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.arc(g.x, g.y, RR, a0, a1); ctx.closePath(); ctx.fill();
+      }
+      ctx.globalAlpha = 0.7; ctx.strokeStyle = '#b080ff'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x + Math.cos(a0) * RR, g.y + Math.sin(a0) * RR); ctx.stroke();
+    }
+    // Cuenta atrás hasta la próxima explosión.
+    if (M.step === 'play') {
+      const k = Math.max(0, M.left / SIMON_TIME);
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = k < 0.3 ? '#ff5050' : '#e0c8ff'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(g.x, g.y - 30, 105, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 3; i++) { ctx.globalAlpha = i < M.i ? 0.35 : 1; ctx.fillRect(Math.round(g.x - 22 + i * 18) - 5, Math.round(g.y - 150), 10, 10); }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Orbes de colores con brillo.
+  drawOrb(ctx, x, y, color, r, now) {
+    const C = COLORS[color];
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const gg = ctx.createRadialGradient(x, y, 0, x, y, r * 2.4);
+    gg.addColorStop(0, C.glow + '0.7)'); gg.addColorStop(1, C.glow + '0)');
+    ctx.fillStyle = gg; ctx.fillRect(x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8);
+    ctx.restore();
+    ctx.fillStyle = '#0d0910'; ctx.beginPath(); ctx.arc(x, y, r + 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.main; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = C.light; ctx.fillRect(Math.round(x - r * 0.45), Math.round(y - r * 0.55), Math.max(2, Math.round(r * 0.4)), Math.max(2, Math.round(r * 0.4)));
+  }
+
   renderOver(ctx, now) {
     const g = this.boss;
     if (!g || g.hp <= 0) return;
+    // Pilares de colores (barras 7 y 2 de Nyxara).
+    for (const pl of this.cpillars || []) {
+      if (!pl.alive) continue;
+      const set = SPR['pilar_' + pl.color];
+      if (set) this.drawSprite(ctx, set, 0, pl.x, pl.y + 6, 4, false);
+    }
+    // Mago y orbes de curación (barra 10).
+    if (this.mageSpot) {
+      const m = this.mageSpot;
+      this.shadow(ctx, m.x, m.y + 2, 16);
+      this.drawSprite(ctx, SPR.mago, Math.floor(now * 3) % 2, m.x, m.y + 4, 3, m.x > g.x);
+    }
+    for (const o of this.horbs || []) this.drawOrb(ctx, o.x, o.y, o.color, 9, now);
+    const M = g.mech;
+    if (M && M.kind === 'patron' && M.step === 'orbs') {
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 3; i++) {
+        ctx.globalAlpha = i < M.got ? 1 : 0.3;
+        ctx.fillRect(Math.round(g.x - 22 + i * 18) - 5, Math.round(g.y - 150), 10, 10);
+      }
+      ctx.globalAlpha = 1;
+    }
+    // Orbe que persigue (barra 7) con su tiempo restante.
+    if (this.gorb) {
+      const o = this.gorb;
+      this.drawOrb(ctx, o.x, o.y, o.color, 13, now);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.globalAlpha = 0.9;
+      ctx.beginPath(); ctx.arc(o.x, o.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, o.t / GUIDE_TIME)); ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (M && M.kind === 'guia' && M.phase === 'run' && M.idx < 3 && M.pause < 1) {
+      this.drawOrb(ctx, g.x, g.y - 50, M.order[M.idx], 4 + 9 * (1 - Math.max(0, M.pause)), now);
+    }
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // Rayos: mago → pilar (frío) y pilar → jefe (cura).
@@ -572,6 +892,11 @@ const CHARGE_LEN = 420;
 const SPIN_LAP = 8; // segundos por vuelta del cono
 const SPIN_ARC = 0.95; // ancho del cono seguro (radianes, unos 54°)
 const COLOR_CYCLE = 10;
+const CLAW_R = 165, CLAW_ARC = 1.7; // doble zarpazo
+const BLINK_R = 125; // golpe al reaparecer a la espalda
+const HEAL_ORB_SPEED = 120, HEAL_ORB = 0.3; // orbes del mago (barra 10): velocidad y curación en barras
+const GUIDE_SPEED = 160, GUIDE_TIME = 5; // orbe que persigue (barra 7)
+const SIMON_TIME = 5; // segundos entre explosiones de los conos (barra 5)
 // Curación por mago vivo, en fracción de una barra por segundo. Con un juego limpio (unos 20 s para
 // los 4 magos y pilares) el jefe recupera alrededor de media barra.
 const MAGE_HEAL = 0.01; // segundos entre resplandores de la barra 3

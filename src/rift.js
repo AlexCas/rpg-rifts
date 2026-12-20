@@ -1040,22 +1040,25 @@ export class Rift {
       source.hp = Math.min(source.maxHp, source.hp + d * 3);
     }
     if (d >= 1) this.text(p.x + rand(-6, 6), p.y - 26, `-${fmt(d)}`, '#ff4a4a', 13);
-    if (p.hp <= 0) {
-      // Morir expulsa de la grieta: se sale con lo recogido hasta ahora.
-      p.hp = 0; p.dead = true; p.deaths++;
-      p.respawn = Infinity;
-      this.died = true;
-      this.failed = true;
-      this.state = 'complete';
-      this.guardian = null;
-      for (const m of this.monsters) this.effects.push({ kind: 'poof', x: m.x, y: m.y, t: 0.4, color: '#555' });
-      this.monsters = [];
-      this.hazards = [];
-      this.projectiles = [];
-      this.onMessage('Has caído. La grieta te expulsa…', '#ff4040');
-      this.shake = 8;
-      this.endTimer = 2.5;
-    }
+    if (p.hp <= 0) this.playerDies();
+  }
+
+  // Morir expulsa de la grieta: se sale con lo recogido hasta ahora.
+  playerDies() {
+    const p = this.player;
+    p.hp = 0; p.dead = true; p.deaths++;
+    p.respawn = Infinity;
+    this.died = true;
+    this.failed = true;
+    this.state = 'complete';
+    this.guardian = null;
+    for (const m of this.monsters) this.effects.push({ kind: 'poof', x: m.x, y: m.y, t: 0.4, color: '#555' });
+    this.monsters = [];
+    this.hazards = [];
+    this.projectiles = [];
+    this.onMessage('Has caído. La grieta te expulsa…', '#ff4040');
+    this.shake = 8;
+    this.endTimer = 2.5;
   }
 
   updateMonsters(dt) {
@@ -1425,6 +1428,7 @@ export class Rift {
             this.damagePlayer(h.dmg, null);
           }
           if (!h.fxDone) this.effects.push({ kind: 'ring', x: h.x, y: h.y, r: h.r, t: 0.3, max: 0.3, color: h.color });
+          if (h.bolt) this.effects.push({ kind: 'bolt', x: h.x, y: h.y, t: 0.3, max: 0.3, cols: h.bolt });
           if (!h.life) h.dead = true;
         }
         continue;
@@ -1724,7 +1728,7 @@ export class Rift {
     // Entidades ordenadas por profundidad (y)
     const ents = [];
     for (const m of this.monsters) {
-      if (m.x < camX - 100 || m.x > camX + W + 100 || m.y < camY - 140 || m.y > camY + H + 100) continue;
+      if (m.hidden || m.x < camX - 100 || m.x > camX + W + 100 || m.y < camY - 140 || m.y > camY + H + 100) continue;
       ents.push(m);
     }
     ents.push(p);
@@ -1956,7 +1960,7 @@ export class Rift {
         let x = e.x, y = e.y - 260;
         const pts = [[x, y]];
         for (let i = 1; i <= 7; i++) pts.push([e.x + ((i * 37) % 23 - 11) * (i < 7 ? 1 : 0), e.y - 260 + (260 * i) / 7]);
-        for (const [w, col] of [[9, '#ffb040'], [4, '#fff0a0'], [2, '#ffffff']]) {
+        for (const [w, col] of e.cols || [[9, '#ffb040'], [4, '#fff0a0'], [2, '#ffffff']]) {
           ctx.globalAlpha = k; ctx.strokeStyle = col; ctx.lineWidth = w;
           ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.stroke();
         }
