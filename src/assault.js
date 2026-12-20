@@ -16,8 +16,8 @@ const angDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 export const ARENA_R = 13;
 const CX = (MAP_W * TILE) / 2, CY = (MAP_H * TILE) / 2, R = ARENA_R * TILE;
 
-// Cada barra de vida de un antiguo vale lo que la vida entera de un Heraldo de su nivel.
-const GUARDIAN_HP = 40 * 38;
+// Cada barra de vida de un antiguo vale el 90% de la vida entera de un Heraldo de su nivel.
+const GUARDIAN_HP = 40 * 38 * 0.9;
 
 // Antiguos. slot: la ranura de los objetos que suelta. Los que no tienen entrada aquí aparecen como "Próximamente".
 //  - bars: barras de vida. thresholds: [mecánica, barra a la que se activa].
