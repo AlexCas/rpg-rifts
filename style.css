@@ -192,3 +192,26 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
 .ench-row button { font-size: 11px; padding: 2px 8px; }
 .aff.fresh span { color: #b8ffcf; animation: fresh 1s ease-out; }
 @keyframes fresh { from { text-shadow: 0 0 8px #50ff90; } to { text-shadow: none; } }
+
+/* ---------- Campamento ---------- */
+#camp-ui { position: fixed; inset: 0; pointer-events: none; }
+#camp-buttons { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
+#camp-buttons button { font-size: 15px; padding: 8px 14px; position: relative; }
+#camp-buttons button.badge::after { content: ''; position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; background: #ffd23a; border: 2px solid #0d0910; }
+#camp-gold { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; color: #ffd23a; font-size: 18px; text-shadow: 2px 2px 0 #000; }
+#camp-hint { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); font-size: 15px; color: #e6dccb; text-shadow: 2px 2px 0 #000; white-space: nowrap; }
+#camp-hint kbd { background: #241c2e; border: 1px solid #4a3a5e; padding: 0 6px; color: #f0d9a8; }
+#camp-act { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); pointer-events: auto; font-size: 18px; }
+#touch.in-camp #touch-btns, #touch.in-camp #tpause { display: none; }
+#touch.in-camp #stick-zone { top: 60px; width: 60%; }
+#hub { background: rgba(5,3,8,0.7); }
+.panel.modal { position: relative; width: min(560px, 96vw); max-height: 92vh; overflow-y: auto; margin: auto; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.modal-head h2 { margin: 0; font-size: 24px; }
+#panel-close { width: 40px; height: 40px; padding: 0; font-size: 18px; }
+#hub-center .gr-select { margin-top: 6px; }
+@media (max-width: 600px) {
+  #camp-hint { white-space: normal; width: 90vw; text-align: center; bottom: 110px; font-size: 13px; }
+  #camp-buttons button { font-size: 13px; padding: 8px 10px; }
+  #camp-gold { top: 62px; left: 14px; right: auto; font-size: 15px; }
+}

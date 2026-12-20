@@ -63,6 +63,53 @@ const ART = {
       ['........................', '..h.....h......h.....h..', '..hh....hh....hh....hh..', '...hh...hkkkkkkh...hh...', '....hhkkgAAAAAAgkkhh....', '.....kaAAAAAAAAAAak.....', '.....kaAkkkkkkkkAak.....', '.....kakyykkkkyykak.....', '.....kaAkkkkkkkkAak.....', '......kaAAAAAAAAak......', '..kkkkkkaagaagaakkkkkk..', '.kAAakcccCCCCCCcccakAAk.', 'kAAAakcccCCggCCcccakAAAk', 'kaAAkkccCCCggCCCcckkAAak', 'kaak.kccCCCCCCCCcck.kaak', '.kk..kcccCCCCCCccck..kk.', '.....kdccccccccccdk.....', '.....kaaAk.kk.kAaak.....', '....kaaAak....kaAaak....', '....kkkkk......kkkkk....'],
     ],
   },
+  // ----- Campamento -----
+  herrero: {
+    pal: { k: K, s: '#b07a5a', S: '#d09a78', b: '#8a5a2a', B: '#c08040', a: '#4a3020', A: '#6a4a30', h: '#7a7a8a', H: '#b0b0c0', w: '#5a3a20', e: '#1a1010', p: '#3a2a2a' },
+    frames: [
+      ['................', '.....kkkkk......', '....kSSSSSk.....', '....kSeSeSk.....', '....ksSSSsk..kk.', '...kbBbbbBbk.khk', '...kbbBBBbbkkHhk', '..kskbbbbbkskwkk', '.kSskaAAAaksskw.', '.ksk.kaAAak.kkw.', '..kk.kaAAak..kw.', '.....kaaaak.....', '.....kpkkpk.....', '.....kpk.kpk....', '....kkk...kkk...', '................'],
+      ['................', '................', '.....kkkkk......', '....kSSSSSk..kk.', '....kSeSeSk.khk.', '....ksSSSskkHhk.', '...kbBbbbBbkkwk.', '..kskbBBBbkskw..', '.kSskbbbbbksskw.', '.ksk.kaAAak.kkw.', '..kk.kaAAak..kw.', '.....kaaaak.....', '.....kpkkpk.....', '.....kpk.kpk....', '....kkk...kkk...', '................'],
+    ],
+  },
+  encantadora: {
+    pal: { k: K, t: '#1f5a5a', T: '#2f8a80', g: '#c9a040', s: '#c8a088', e: '#a0fff0', o: '#7ff0e0', O: '#e8fffa', w: '#5a3a20', d: '#123838' },
+    frames: [
+      ['.......k......kk', '......kTk....kOk', '.....kTTk....kok', '....kTTTTk....k.', '...kTTTTTTk...w.', '..kkkkkkkkkk..w.', '....ksesesk...w.', '....ksssssk...w.', '...ktTTgTTtk.kw.', '..ktTTTgTTTtkkw.', '..ktTTTgTTTtk.w.', '..kttTTgTTttk.w.', '..ktTTTTTTTtk.w.', '..kdttttttttdkw.', '..kkkkkkkkkkkk..', '................'],
+      ['.......k.....kk.', '......kTk...kOk.', '.....kTTk...kok.', '....kTTTTk...k..', '...kTTTTTTk..w..', '..kkkkkkkkkk.w..', '....ksesesk..w..', '....ksssssk..w..', '...ktTTgTTtkkw..', '..ktTTTgTTTtkw..', '..ktTTTgTTTtkw..', '..kttTTgTTttkw..', '..ktTTTTTTTtkw..', '..kdttttttttdkw.', '..kkkkkkkkkkkk..', '................'],
+    ],
+  },
+  tent: {
+    pal: { k: K, c: '#5a4a3a', C: '#7a6648', d: '#2a2018', r: '#6a1820', w: '#4a3020' },
+    frames: [['...........kk...........', '..........kCck..........', '.........kCCcck.........', '........kCCCccck........', '.......kCCCCcccck.......', '......kCCCCrccccck......', '.....kCCCCCrcccccck.....', '....kCCCCCkdkcccccck....', '...kCCCCCkdddkcccccck...', '..kCCCCCkdddddkcccccck..', '.kCCCCCkdddddddkcccccck.', 'kCCCCCkdddddddddkcccccck', 'kkkkkkkkkkkkkkkkkkkkkkkk', '.w....................w.']],
+  },
+  tree: {
+    pal: { k: K, g: '#1c3424', G: '#2a4a32', h: '#3a6040', t: '#3a2818' },
+    frames: [['......kk......', '.....kGgk.....', '....kGGggk....', '....khGggk....', '...kGGGgggk...', '..kGhGGggggk..', '...kkGGggkk...', '..kGGhGGgggk..', '.kGhGGGgggggk.', 'kGGGGGGggggggk', '.kkGhGGgggkk..', '.kGGGGGGggggk.', 'kGhGGGGgggggggk', 'kkkkkkkkkkkkkk', '.....ktk......', '.....ktk......', '....kkkkk.....']],
+  },
+  forge: {
+    pal: { k: K, s: '#3a3444', S: '#5a5266', f: '#ff7a20', F: '#ffd060', d: '#1a1418' },
+    frames: [['..kkkkkkkkkkkk..', '.kSSSSSSSSSSSSk.', '.kSssssssssssSk.', '.kSsskkkkkkssSk.', '.kSskfFFFFfksSk.', '.kSskFFffFFksSk.', '.kSskfffffFksSk.', '.kSskkkkkkkksSk.', '.kSssssssssssSk.', 'kSSSSSSSSSSSSSSk', 'kddddddddddddddk', 'kkkkkkkkkkkkkkkk']],
+  },
+  anvil: {
+    pal: { k: K, m: '#4a4a58', M: '#8a8a9c', d: '#2a2a34', w: '#4a3020' },
+    frames: [['kkkkkkkkkkk.', 'kMMMMMMMMMMk', '.kmmmmmmmmk.', '...kmmmmk...', '...kmddmk...', '..kwwwwwwk..', '..kkkkkkkk..']],
+  },
+  table: {
+    pal: { k: K, w: '#4a3020', W: '#6a4a30', o: '#7ff0e0', O: '#e8fffa', c: '#1f5a5a', g: '#c9a040' },
+    frames: [['.....kkkk.......', '....kOooOk......', '....koOook......', '....kooook......', '.....kkkk.......', '....kgggg k.....', 'kkkkkkkkkkkkkkkk', 'kWWWWWWWWWWWWWWk', 'kccccccccccccccck', '.kwk........kwk.', '.kwk........kwk.', '.kkk........kkk.']],
+  },
+  logs: {
+    pal: { k: K, w: '#5a3a20', W: '#7a5230', s: '#3a3444' },
+    frames: [['.kk......kk.', 'kWWkk..kkWWk', 'kwwWWkkWWwwk', '.kkwwWWwwkk.', 'skkkkkkkkkks', '.ss......ss.']],
+  },
+  crate: {
+    pal: { k: K, w: '#5a3a20', W: '#7a5230' },
+    frames: [['kkkkkkkkkk', 'kWWWWWWWWk', 'kWkwwwwkWk', 'kWwkwwkwWk', 'kWwwkkwwWk', 'kWwwkkwwWk', 'kWwkwwkwWk', 'kWkwwwwkWk', 'kWWWWWWWWk', 'kkkkkkkkkk']],
+  },
+  rock: {
+    pal: { k: K, s: '#3a3444', S: '#5a5266' },
+    frames: [['..kkkk..', '.kSSssk.', 'kSSsssskk', 'kSsssssk', '.kkkkkk.']],
+  },
   altar: {
     pal: { k: K, s: '#3a3444', S: '#5a5266', d: '#221e2a' },
     frames: [['.....kk.....', '....kCck....', '...kCCcck...', '...kCccck...', '....kCck....', '.....kk.....', '............', '..kkkkkkkk..', '..kSSSSSSk..', '...ksSSsk...', '...ksssdk...', '...ksssdk...', '..kSssssdk..', '.kSSsssssdk.', '.kkkkkkkkkk.']],
@@ -150,7 +197,7 @@ export const SPR = {};
 const iconCache = {};
 
 export function initSprites() {
-  for (const k of ['player', 'centinela', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold']) SPR[k] = makeSet(ART[k]);
+  for (const k of ['player', 'centinela', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock']) SPR[k] = makeSet(ART[k]);
   // Variantes de color para élites.
   SPR.grunt_marcado = makeSet(ART.grunt, { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' });
   SPR.archer_marcado = makeSet(ART.archer, { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' });
@@ -163,6 +210,7 @@ export function initSprites() {
     SPR.altars[key] = makeSet(ART.altar, { c: col[0], C: col[1] });
   }
   SPR.tiles = makeTiles();
+  SPR.camp = makeCampTiles();
   SPR.glow = makeGlow(110, '255,150,60');
 }
 
@@ -252,3 +300,42 @@ function makeGlow(r, rgb) {
   x.fillStyle = g; x.fillRect(0, 0, r * 2, r * 2);
   return c;
 }
+
+// Suelo del campamento: hierba nocturna y caminos de tierra.
+function makeCampTiles() {
+  const grass = [], dirt = [];
+  for (let v = 0; v < 6; v++) {
+    const r = rng(500 + v * 31);
+    grass.push(variant({ width: 20, height: 20 }, (x) => {
+      x.fillStyle = '#16241c'; x.fillRect(0, 0, 20, 20);
+      for (let i = 0; i < 26; i++) {
+        x.fillStyle = r() < 0.5 ? '#1e3226' : r() < 0.5 ? '#24402c' : '#101a14';
+        const px = (r() * 20) | 0, py = (r() * 20) | 0;
+        x.fillRect(px, py, 1, 2);
+      }
+      if (r() < 0.25) { x.fillStyle = '#6a6a9a'; x.fillRect((r() * 18) | 0, (r() * 18) | 0, 1, 1); }
+    }));
+    dirt.push(variant({ width: 20, height: 20 }, (x) => {
+      x.fillStyle = '#3a2c22'; x.fillRect(0, 0, 20, 20);
+      for (let i = 0; i < 18; i++) {
+        x.fillStyle = r() < 0.5 ? '#4a382a' : '#2a2018';
+        x.fillRect((r() * 20) | 0, (r() * 20) | 0, 2, 1);
+      }
+      if (r() < 0.5) { x.fillStyle = '#5a5060'; x.fillRect((r() * 18) | 0, (r() * 18) | 0, 2, 2); }
+    }));
+  }
+  return { grass, dirt };
+}
+
+// Dibujo común de sprites: anclado por los pies en (x, y), con escala, giro y volteo.
+export function drawSpr(ctx, set, frame, x, y, scale, flip = false, sx = 1, sy = 1, rot = 0, white = false) {
+  const f = (white ? set.white : flip ? set.flipped : set.frames)[frame % set.frames.length];
+  const w = set.w * scale, h = set.h * scale;
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  if (rot) ctx.rotate(rot);
+  ctx.scale(sx * (white && flip ? -1 : 1), sy);
+  ctx.drawImage(f, -w / 2, -h, w, h);
+  ctx.restore();
+}
+export function glowSprite() { return SPR.glow; }

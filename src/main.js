@@ -6,6 +6,7 @@ import {
   effAffix, effMin, effMax, effArmor, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
 } from './loot.js';
 import { initSprites, itemIcon, skillIcon, spriteURL } from './sprites.js';
+import { Camp } from './camp.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter } from './save.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,6 +20,8 @@ let paused = false;
 let selectedLevel = Math.max(1, profile.maxLevel);
 let selected = null; // { from: 'inv'|'eq', key }
 let tab = 'equipo'; // equipo | herrero | encantador
+let camp = null;
+let panel = null; // panel abierto del campamento
 const INV_MAX = 40;
 
 // ---------- Entrada ----------
@@ -38,6 +41,7 @@ document.body.classList.toggle('touch', touchMode);
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
+  if (k === 'escape' && panel) { closePanel(); return; }
   if (k === 'escape' && rift && !rift.ended) { togglePause(); return; }
   if (!input.keys.has(k)) input.pressed.add(k);
   input.keys.add(k);
@@ -121,7 +125,9 @@ $('tpause').addEventListener('click', () => { if (rift && !rift.ended) togglePau
 // ---------- Grieta ----------
 function startRift(level) {
   const stats = computeStats(profile);
-  $('hub').classList.add('hidden');
+  closePanel();
+  $('camp-ui').classList.add('hidden');
+  $('touch').classList.remove('in-camp');
   $('results').classList.add('hidden');
   $('hud').classList.remove('hidden');
   $('messages').innerHTML = '';
@@ -258,8 +264,46 @@ function updateHud() {
 
 // ---------- Campamento ----------
 function showHub() {
+  if (!camp) camp = new Camp(profile.cls);
+  camp.cls = profile.cls;
+  $('camp-ui').classList.remove('hidden');
+  if (touchMode) { $('touch').classList.remove('hidden'); $('touch').classList.add('in-camp'); stickEnd(); }
+  updateCampUI();
+}
+
+const PANEL_TITLES = {
+  equipo: 'Inventario y equipo', stats: 'Personaje', clase: 'Clase',
+  herrero: 'Herrero', encantador: 'Encantadora', grieta: 'Grieta del Velo',
+};
+function openPanel(mode) {
+  panel = mode;
+  if (mode === 'equipo' || mode === 'herrero' || mode === 'encantador') tab = mode;
+  selected = null;
+  input.keys.clear(); input.stick.x = input.stick.y = 0;
   $('hub').classList.remove('hidden');
   renderHub();
+  $('hub').scrollTop = 0;
+}
+function closePanel() {
+  panel = null;
+  $('hub').classList.add('hidden');
+  if (camp) updateCampUI();
+}
+$('panel-close').onclick = closePanel;
+$('hub').addEventListener('click', (e) => { if (e.target === $('hub')) closePanel(); });
+for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => openPanel(b.dataset.open);
+$('camp-act').addEventListener('click', () => { if (camp && camp.near) openPanel(camp.near.id); });
+
+let lastHint = '';
+function updateCampUI() {
+  $('camp-gold').textContent = `${fmt(profile.gold || 0)} oro`;
+  $('btn-stats').classList.toggle('badge', profile.unspent > 0);
+  const n = camp && camp.near;
+  const hint = n ? (touchMode ? '' : `<kbd>E</kbd> ${n.name}: ${n.hint}`) : (touchMode ? 'Usa el joystick para caminar hasta un personaje o la grieta' : '<kbd>W A S D</kbd> para caminar · acércate a un personaje o a la grieta');
+  if (hint !== lastHint) { $('camp-hint').innerHTML = hint; lastHint = hint; }
+  const act = $('camp-act');
+  act.classList.toggle('hidden', !(touchMode && n));
+  if (n) act.textContent = n.id === 'grieta' ? 'Entrar' : `Hablar: ${n.name}`;
 }
 
 function statRow(label, value) {
@@ -271,13 +315,6 @@ function renderHub() {
   // Columna izquierda: personaje
   const pts = profile.unspent;
   $('hub-left').innerHTML = `
-    <div class="class-pick">${Object.entries(CLASSES).map(([k, c]) => `
-      <button class="class-card ${profile.cls === k ? 'on' : ''}" data-cls="${k}">
-        <img class="icon-img" src="${spriteURL(k === 'centinela' ? 'centinela' : 'player')}" alt="">
-        <b>${c.name}</b><span>${c.role}</span>
-        <span>${(() => { const ch = peekCharacter(k); return ch ? `Rango ${ch.level} · Prof. ${ch.maxLevel}` : 'Nueva'; })()}</span>
-      </button>`).join('')}</div>
-    <div class="muted" style="margin:6px 0 10px">${CLASSES[profile.cls].desc}</div>
     <div class="muted">Linaje Velado · Rango de Ascensión ${profile.level} · XP ${fmt(profile.xp)}/${fmt(xpForLevel(profile.level))}</div>
     <h3>Daño por segundo (${skillsOf()[0].name})</h3>
     <div class="big-dps">${fmt(st.dps)}</div>
@@ -302,12 +339,22 @@ function renderHub() {
         <button data-para="${k}" ${!pts || (d.cap && profile.paragon[k] >= d.cap) ? 'disabled' : ''}>+</button>
       </div>`).join('')}
     ${st.powers.size ? `<h3>Poderes míticos activos</h3>${[...st.powers].map((p) => `<div class="muted" style="color:#e05cff">• ${powerText(p, profile.cls)}</div>`).join('')}` : ''}
+  `;
+  $('hub-class').innerHTML = `
+    <div class="class-pick">${Object.entries(CLASSES).map(([k, c]) => `
+      <button class="class-card ${profile.cls === k ? 'on' : ''}" data-cls="${k}">
+        <img class="icon-img" src="${spriteURL(k === 'centinela' ? 'centinela' : 'player')}" alt="">
+        <b>${c.name}</b><span>${c.role}</span>
+        <span>${(() => { const ch = peekCharacter(k); return ch ? `Rango ${ch.level} · Prof. ${ch.maxLevel}` : 'Nueva'; })()}</span>
+      </button>`).join('')}</div>
+    <div class="muted" style="margin:6px 0 10px">${CLASSES[profile.cls].desc}</div>
     <h3></h3><button id="btn-reset" class="danger" style="font-size:12px;padding:4px 10px">Borrar progreso de esta clase</button>
   `;
   for (const b of document.querySelectorAll('[data-cls]')) {
     b.onclick = () => {
       profile = loadProfile(b.dataset.cls);
       selectedLevel = profile.maxLevel; selected = null;
+      if (camp) camp.cls = profile.cls;
       saveProfile(); if (touchMode) buildTouch(); renderHub();
     };
   }
@@ -328,7 +375,6 @@ function renderHub() {
   const sk = skillsOf();
   const best = profile.best[L];
   $('hub-center').innerHTML = `
-    <h1 class="center">Grietas de Umbra</h1>
     <div class="gr-info center">Las grietas del Velo se abren bajo el campamento. Elige la profundidad, llena la barra de progreso destruyendo a las criaturas, derrota al Heraldo antes de que la grieta se cierre y desciende más hondo.</div>
     <div class="gr-select">
       <button id="gr-down" ${L <= 1 ? 'disabled' : ''}>−</button>
@@ -368,10 +414,8 @@ function renderHub() {
     const sel = selected && selected.from === 'inv' && selected.key === it.id;
     invCells.push(`<div class="slot filled ${sel ? 'selected' : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(it.slot, c, it.cls)}" alt=""></div>`);
   }
-  const TABS = { equipo: 'Equipo', herrero: 'Herrero', encantador: 'Encantador' };
   $('hub-right').innerHTML = `
-    <div class="tabs">${Object.entries(TABS).map(([k, n]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}
-      <span class="gold">${fmt(profile.gold || 0)} oro</span></div>
+    <div class="tabs"><span class="gold">${fmt(profile.gold || 0)} oro</span></div>
     ${tab === 'herrero' ? '<div class="muted tab-help">El herrero mejora un objeto hasta +10: cada nivel da +10% al daño del arma y a la armadura, y +5% a sus atributos.</div>' : ''}
     ${tab === 'encantador' ? '<div class="muted tab-help">El encantador cambia un atributo del objeto por otro al azar que no tenga. Cada encantamiento en el mismo objeto cuesta más.</div>' : ''}
     <h3>Equipado</h3>
@@ -416,6 +460,11 @@ function renderHub() {
       saveProfile(); renderHub();
     };
   }
+  // Mostrar sólo la sección del panel abierto.
+  const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center' }[panel] || 'hub-right';
+  for (const id of ['hub-left', 'hub-class', 'hub-center', 'hub-right']) $(id).classList.toggle('hidden', id !== show);
+  $('panel-title').textContent = PANEL_TITLES[panel] || '';
+  updateCampUI();
 }
 let lastEnch = null;
 
@@ -495,7 +544,7 @@ function equip(id) {
 // ---------- Bucle ----------
 let last = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
   if (rift) {
     if (rift.cam) {
@@ -506,6 +555,19 @@ function frame(now) {
     const k = dpr * zoom;
     rift.render(ctx, canvas.width / k, canvas.height / k, minimap, k);
     updateHud();
+  } else if (camp) {
+    if (!panel) {
+      camp.update(dt, input);
+      const n = camp.near;
+      if (n && (input.pressed.has('e') || input.pressed.has('enter') || input.pressed.has(' '))) openPanel(n.id);
+      else if (input.pressed.has('click0') && camp.cam) {
+        const s = camp.spotAt(input.mouse.x / (zoom) + camp.cam.x, input.mouse.y / (zoom) + camp.cam.y);
+        if (s && n && s.id === n.id) openPanel(s.id);
+      }
+      updateCampUI();
+    }
+    const k = dpr * zoom;
+    camp.render(ctx, canvas.width / k, canvas.height / k, k);
   } else {
     drawTitleBackdrop(now / 1000);
   }
@@ -528,7 +590,7 @@ function drawTitleBackdrop(t) {
 
 // Acceso de depuración desde la consola.
 window.__game = {
-  get rift() { return rift; }, get profile() { return profile; }, startRift, renderHub,
+  get rift() { return rift; }, get profile() { return profile; }, get camp() { return camp; }, startRift, renderHub, openPanel, closePanel,
 };
 
 initSprites();
