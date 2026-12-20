@@ -1,5 +1,6 @@
 :root { --ui: "Pixelify Sans", system-ui, sans-serif; }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
 html, body { margin: 0; height: 100%; background: #07060a; color: #e6dccb; font-family: var(--ui); overflow: hidden; user-select: none; }
 canvas#game { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
 .hidden { display: none !important; }
