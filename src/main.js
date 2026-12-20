@@ -8,13 +8,14 @@ import {
 import { initSprites, loadArt, itemIcon, skillIcon, spriteURL } from './sprites.js';
 import { Camp } from './camp.js';
 import { TALENTS, talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP } from './talents.js';
-import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter } from './save.js';
+import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun } from './save.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
 const ctx = canvas.getContext('2d');
 const minimap = $('minimap');
 
+let firstRun = isFirstRun(); // primera vez: se pide elegir clase
 let profile = loadProfile();
 let rift = null;
 let paused = false;
@@ -226,6 +227,13 @@ function message(text, color = '#fff') {
   $('messages').appendChild(el);
   setTimeout(() => el.remove(), 3000);
 }
+// Aviso breve sobre el campamento.
+function toast(text) {
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 4500);
+}
 function lootLine(it) {
   const el = document.createElement('div');
   el.className = 'loot-line';
@@ -298,6 +306,8 @@ function openPanel(mode) {
   $('hub').scrollTop = 0;
 }
 function closePanel() {
+  // La primera vez, cerrar el selector deja la clase marcada y guarda la partida.
+  if (firstRun && panel === 'clase') { firstRun = false; saveProfile(); renderHub(); }
   panel = null;
   $('hub').classList.add('hidden');
   if (camp) updateCampUI();
@@ -402,7 +412,15 @@ function renderHub() {
     b.textContent = '¿Seguro? Clic otra vez';
     setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = `Reiniciar (${fmt(respecCost(profile))} oro)`; } }, 3000);
   };
-  $('hub-class').innerHTML = `
+  $('hub-class').innerHTML = firstRun ? `
+    <div class="gr-info center" style="margin-bottom:10px">Bienvenido al campamento. Antes de descender a las grietas, elige quién eres. Cada clase tiene su propio equipo y progreso, y puedes cambiar cuando quieras desde el botón Clase.</div>
+    <div class="class-pick first">${Object.entries(CLASSES).map(([k, c]) => `
+      <button class="class-card on" data-cls="${k}">
+        <img class="icon-img" src="${spriteURL(k === 'centinela' ? 'centinela' : 'player')}" alt="">
+        <b>${c.name}</b><span>${c.role}</span>
+        <span class="muted cdesc">${c.desc}</span>
+        <span class="pick">Elegir</span>
+      </button>`).join('')}</div>` : `
     <div class="class-pick">${Object.entries(CLASSES).map(([k, c]) => `
       <button class="class-card ${profile.cls === k ? 'on' : ''}" data-cls="${k}">
         <img class="icon-img" src="${spriteURL(k === 'centinela' ? 'centinela' : 'player')}" alt="">
@@ -417,14 +435,16 @@ function renderHub() {
       profile = loadProfile(b.dataset.cls);
       selectedLevel = profile.maxLevel; selected = null;
       if (camp) camp.cls = profile.cls;
-      saveProfile(); if (touchMode) buildTouch(); renderHub();
+      saveProfile(); if (touchMode) buildTouch();
+      if (firstRun) { firstRun = false; closePanel(); toast(`Has elegido ${CLASSES[profile.cls].name}. Camina hasta la grieta del centro para empezar.`); return; }
+      renderHub();
     };
   }
   for (const b of document.querySelectorAll('[data-para]')) {
     b.onclick = () => { profile.paragon[b.dataset.para]++; profile.unspent--; saveProfile(); renderHub(); };
   }
   // Confirmación en dos clics (confirm() no está disponible en todos los entornos).
-  $('btn-reset').onclick = (e) => {
+  if ($('btn-reset')) $('btn-reset').onclick = (e) => {
     const b = e.currentTarget;
     if (b.dataset.armed) { profile = resetProfile(); selectedLevel = 1; selected = null; renderHub(); return; }
     b.dataset.armed = '1';
@@ -562,7 +582,7 @@ function renderHub() {
   // Mostrar sólo la sección del panel abierto.
   const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center' }[panel] || 'hub-right';
   for (const id of ['hub-left', 'hub-class', 'hub-center', 'hub-right']) $(id).classList.toggle('hidden', id !== show);
-  $('panel-title').textContent = PANEL_TITLES[panel] || '';
+  $('panel-title').textContent = panel === 'clase' && firstRun ? 'Elige tu clase' : PANEL_TITLES[panel] || '';
   updateCampUI();
 }
 let lastEnch = null;
@@ -717,6 +737,7 @@ window.__game = {
 };
 
 initSprites();
+if (firstRun) setTimeout(() => openPanel('clase'), 0);
 // El arte generado se carga en segundo plano; al llegar, se refresca el panel abierto.
 loadArt().then((ok) => { if (ok && panel) renderHub(); });
 if (touchMode) buildTouch();

@@ -243,3 +243,9 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
 .role.mine { border-color: #e0b050; color: #ffe8b0; }
 .slot .upb { position: absolute; bottom: 1px; left: 3px; color: #ffd23a; font-size: 11px; text-shadow: 1px 1px 0 #000; }
 .results-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.class-pick.first .class-card { opacity: 1; padding: 12px 8px; gap: 6px; }
+.class-pick.first .class-card img { width: 72px; }
+.class-pick.first .cdesc { font-size: 12px; line-height: 1.35; text-align: center; }
+.class-pick.first .pick { margin-top: 4px; padding: 3px 12px; border: 2px solid #e0b050; color: #ffe8b0; }
+.toast { position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); z-index: 60; max-width: 86vw; padding: 10px 16px; background: #17111f; border: 2px solid #e0b050; color: #ffe8b0; text-align: center; animation: toast 4.5s forwards; pointer-events: none; }
+@keyframes toast { 0% { opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }

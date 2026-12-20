@@ -6,6 +6,11 @@ import { CLASSES } from './config.js';
 const KEY = 'rpg-rifts-profile-v1';
 let root = null;
 
+// ¿Es la primera vez que se abre el juego en este navegador? (no hay partida guardada)
+export function isFirstRun() {
+  try { return !localStorage.getItem(KEY); } catch (e) { return false; }
+}
+
 export function newCharacter(cls) {
   return {
     cls,
