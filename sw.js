@@ -1,11 +1,11 @@
 // Service worker: guarda el juego para jugar sin conexión.
 // Al publicar una versión nueva, sube VERSION para que los jugadores reciban los archivos nuevos.
-const VERSION = 'umbra-v23';
+const VERSION = 'umbra-v24';
 const CORE = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'src/main.js', 'src/rift.js', 'src/camp.js', 'src/loot.js', 'src/save.js', 'src/config.js',
   'src/map.js', 'src/sprites.js', 'src/talents.js', 'src/assault.js',
-  'assets/art.png', 'assets/art.json', 'assets/icon-192.png', 'assets/icon-512.png',
+  'assets/art.png', 'assets/art.json', 'assets/items.png', 'assets/items.json', 'assets/icon-192.png', 'assets/icon-512.png',
 ];
 
 self.addEventListener('install', (e) => {

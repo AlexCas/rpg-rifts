@@ -4,9 +4,10 @@ import { Rift, fmt } from './rift.js';
 import { Assault, ANCIENTS, ANCIENT_SLOTS } from './assault.js';
 import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
-  effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
+  effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
+  ORBS, orbCount, addOrbs, spendOrb, unsealPrimal,
 } from './loot.js';
-import { initSprites, loadArt, itemIcon, skillIcon, spriteURL, sprName } from './sprites.js';
+import { initSprites, loadArt, loadItemArt, itemIcon, orbIcon, skillIcon, spriteURL, sprName } from './sprites.js';
 import { Camp } from './camp.js';
 import { TALENTS, talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun } from './save.js';
@@ -180,6 +181,7 @@ function endRift(r) {
   for (const it of r.loot) {
     if (profile.inventory.length < INV_MAX) profile.inventory.push(it); else lost++;
   }
+  addOrbs(profile, r.orbs || []);
   saveProfile();
 
   const title = !r.completed ? 'Grieta abandonada' : r.died ? 'Has caído' : r.failed ? 'La grieta se cerró' : '¡Grieta sellada!';
@@ -192,6 +194,7 @@ function endRift(r) {
     <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${legs ? ` (${legs} mítico${legs > 1 ? 's' : ''})` : ''}</b></div>
+    ${orbsRow(r.orbs)}
     ${unlocked ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">Desbloqueada hasta la profundidad ${profile.maxLevel} (+${unlocked})</div>` : ''}
     ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
     ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
@@ -219,6 +222,7 @@ function endAssault(r) {
   for (const it of r.loot) {
     if (profile.inventory.length < INV_MAX) profile.inventory.push(it); else lost++;
   }
+  addOrbs(profile, r.orbs || []);
   const won = r.completed && !r.failed;
   if (won) profile.ancients = { ...(profile.ancients || {}), [r.assault]: (profile.ancients?.[r.assault] || 0) + 1 };
   saveProfile();
@@ -233,6 +237,7 @@ function endAssault(r) {
     <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${primals ? ` <span style="color:${RARITY.primigenio.color}">(${primals} primigenio${primals > 1 ? 's' : ''})</span>` : ''}</b></div>
+    ${orbsRow(r.orbs)}
     ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
     ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
     <div class="results-actions">
@@ -460,6 +465,9 @@ function renderHub() {
     ${statRow('Velocidad de movimiento', `+${st.ms.toFixed(0)}%`)}
     ${statRow('Daño de proyectiles', `+${st.proj.toFixed(0)}%`)}
     ${statRow('Robo de vida cuerpo a cuerpo', `${st.leech.toFixed(1)}%`)}
+    ${statRow('Resistencia a efectos', `${st.res.toFixed(0)}%`)}
+    ${statRow('Defensa contra proyectiles', `${st.projDef.toFixed(0)}%`)}
+    ${statRow(`Enfriamiento de ${skillsOf()[2].name}`, `-${st.dashCd.toFixed(0)}%`)}
     ${profile.cls === 'monje' ? statRow('Daño por carga de Fervor', `+${FERVOR_PER_CHARGE + st.fervor}%`) : ''}
     ${st.dr ? statRow('Reducción de daño (talentos)', `${st.dr}%`) : ''}
     </div><div>
@@ -567,7 +575,7 @@ function renderHub() {
     const dst = xferTo && xferTo.from === 'eq' && xferTo.key === slot;
     if (!it) return `<div class="slot ${sel ? 'selected' : ''}" data-eq="${slot}">${label}</div>`;
     const c = RARITY[it.rarity].color;
-    return `<div class="slot filled ${sel ? 'selected' : ''} ${dst ? 'marked' : ''}" data-eq="${slot}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(slot, c, it.cls)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}${dst ? '<span class="check">→</span>' : ''}<span class="lbl">${label}</span></div>`;
+    return `<div class="slot filled ${sel ? 'selected' : ''} ${dst ? 'marked' : ''}" data-eq="${slot}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(slot, it.rarity, it.cls)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}${dst ? '<span class="check">→</span>' : ''}<span class="lbl">${label}</span></div>`;
   }).join('');
   const invCells = [];
   for (let i = 0; i < INV_MAX; i++) {
@@ -577,7 +585,7 @@ function renderHub() {
     const shop = tab === 'herrero' && smithTab === 'tienda';
     const sel = shop ? sellSel.has(it.id) : selected && selected.from === 'inv' && selected.key === it.id;
     const dst = xferTo && xferTo.from === 'inv' && xferTo.key === it.id;
-    invCells.push(`<div class="slot filled ${sel ? (shop ? 'marked' : 'selected') : ''} ${dst ? 'marked' : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(it.slot, c, it.cls)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}${shop && sel ? '<span class="check">✓</span>' : ''}${dst ? '<span class="check">→</span>' : ''}</div>`);
+    invCells.push(`<div class="slot filled ${sel ? (shop ? 'marked' : 'selected') : ''} ${dst ? 'marked' : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(it.slot, it.rarity, it.cls)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}${shop && sel ? '<span class="check">✓</span>' : ''}${dst ? '<span class="check">→</span>' : ''}</div>`);
   }
   const shop = tab === 'herrero' && smithTab === 'tienda';
   const sellItems = profile.inventory.filter((i) => sellSel.has(i.id));
@@ -589,7 +597,7 @@ function renderHub() {
     ${tab === 'herrero' && smithTab === 'transferir' ? '<div class="muted tab-help">Pasa las mejoras de un objeto a otro del mismo tipo. El origen queda en +0. Se pierde 1 nivel por cada 2 niveles de objeto que el destino esté por encima, y 1 más por cada 5 mejoras transferidas.</div>' : ''}
     ${tab === 'herrero' && smithTab === 'mejorar' ? '<div class="muted tab-help">El herrero mejora un objeto hasta +10: cada nivel da +10% al daño del arma y a la armadura, y +5% a sus atributos.</div>' : ''}
     ${shop ? '<div class="muted tab-help">Marca los objetos del inventario que quieras vender y el herrero te los compra. El precio depende de la rareza, el nivel y las mejoras.</div>' : ''}
-    ${tab === 'encantador' ? '<div class="muted tab-help">El encantador cambia un atributo del objeto por otro al azar que no tenga. Cada encantamiento en el mismo objeto cuesta más.</div>' : ''}
+    ${tab === 'encantador' ? '<div class="muted tab-help">La encantadora cambia un atributo del objeto por otro al azar que no tenga. Cada cambio gasta un Susurro de la misma calidad que el objeto. Los Susurros caen en las grietas; los primigenios, solo de los antiguos, y abren la línea sellada de los objetos primigenios.</div>' : ''}
     <div class="inv-layout"><div class="inv-main">
     ${shop ? '' : `<h3>Equipado</h3>
     <div class="equip-grid">${eqCells}</div>`}
@@ -598,6 +606,7 @@ function renderHub() {
       <button id="sell-pick">Marcar todo menos míticos</button>
       <button id="sell-clear" ${sellSel.size ? '' : 'disabled'}>Desmarcar</button></div>` : ''}
     <div class="inv-grid">${invCells.join('')}</div>
+    ${shop ? '' : `<h3>Susurros</h3>${orbStrip()}`}
     </div><div class="inv-side">
     ${shop ? `<div class="sell-box">
       <div>${sellItems.length ? `${sellItems.length} objeto${sellItems.length > 1 ? 's' : ''} marcado${sellItems.length > 1 ? 's' : ''}${sellItems.some((i) => isMythic(i.rarity)) ? ' <span style="color:#e05cff">(incluye míticos)</span>' : ''}` : 'Toca objetos para marcarlos.'}</div>
@@ -655,13 +664,19 @@ function renderHub() {
   };
   for (const b of document.querySelectorAll('[data-ench]')) {
     b.onclick = () => {
-      const it = selectedItem(); const cost = enchantCost(it);
-      if (profile.gold < cost) return;
-      profile.gold -= cost; reEnchant(it, Number(b.dataset.ench));
+      const it = selectedItem();
+      if (!it || !spendOrb(profile, it.rarity)) return;
+      reEnchant(it, Number(b.dataset.ench));
       lastEnch = { id: it.id, i: Number(b.dataset.ench) };
       saveProfile(); renderHub();
     };
   }
+  const bun = $('btn-unseal'); if (bun) bun.onclick = () => {
+    const it = selectedItem();
+    if (!it || !it.sealed || !spendOrb(profile, 'primigenio')) return;
+    lastEnch = { id: it.id, i: unsealPrimal(it) };
+    saveProfile(); renderHub();
+  };
   // Mostrar sólo la sección del panel abierto.
   const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center', asalto: 'hub-center' }[panel] || 'hub-right';
   for (const id of ['hub-left', 'hub-class', 'hub-center', 'hub-right']) $(id).classList.toggle('hidden', id !== show);
@@ -679,7 +694,7 @@ function renderAssault() {
     const id = Object.keys(ANCIENTS).find((k) => ANCIENTS[k].slot === slot);
     if (!id) {
       return `<div class="ancient-card soon">
-        <div class="anc-pic"><img class="icon-img" src="${itemIcon(slot, RARITY.primigenio.color, profile.cls)}" alt=""></div>
+        <div class="anc-pic"><img class="icon-img" src="${itemIcon(slot, 'primigenio', profile.cls)}" alt=""></div>
         <div><b>???</b><div class="muted">Suelta: ${SLOTS[slot]} · Próximamente</div></div></div>`;
     }
     const A = ANCIENTS[id];
@@ -687,7 +702,7 @@ function renderAssault() {
       <div class="anc-pic"><img src="${spriteURL(A.spr)}" alt=""></div>
       <div>
         <b>${A.name}, ${A.title}</b>
-        <div class="anc-drop"><img class="icon-img small" src="${itemIcon(slot, RARITY.primigenio.color, profile.cls)}" alt=""> Suelta: <b style="color:${RARITY.primigenio.color}">${SLOTS[slot]}</b> de todas las rarezas, con al menos un primigenio</div>
+        <div class="anc-drop"><img class="icon-img small" src="${itemIcon(slot, 'primigenio', profile.cls)}" alt=""> Suelta: <b style="color:${RARITY.primigenio.color}">${SLOTS[slot]}</b> de todas las rarezas, con al menos un primigenio</div>
         <div class="muted">${A.desc}</div>
         <div class="muted">${A.bars} barras de vida${kills[id] ? ` · Derrotado ${kills[id]} ${kills[id] > 1 ? 'veces' : 'vez'}` : ''}</div>
         <button class="primary" data-ancient="${id}">Desafiar</button>
@@ -698,6 +713,18 @@ function renderAssault() {
     <div class="gr-info center" style="margin:6px 0 10px">Nivel de los antiguos: <b>${L}</b> <span class="muted">(tu mayor profundidad sellada +3)</span> · Sin límite de tiempo</div>
     <div class="ancient-list">${cards}</div>`;
   for (const b of document.querySelectorAll('[data-ancient]')) b.onclick = () => startRift(L, b.dataset.ancient);
+}
+
+// Susurros recogidos en una partida, agrupados por calidad.
+function orbsRow(list) {
+  if (!list || !list.length) return '';
+  const n = {};
+  for (const q of list) n[q] = (n[q] || 0) + 1;
+  return `<div class="results-row"><span>Susurros</span><b class="orb-list">${Object.keys(ORBS).filter((q) => n[q]).map((q) => `<span title="${ORBS[q].name}"><img class="icon-img small" src="${orbIcon(q)}" alt="">×${n[q]}</span>`).join(' ')}</b></div>`;
+}
+// Montones de Susurros del personaje (no ocupan casillas del inventario).
+function orbStrip() {
+  return `<div class="orb-strip">${Object.entries(ORBS).map(([q, o]) => `<div class="orb-stack ${orbCount(profile, q) ? '' : 'empty'}" title="${o.name}" style="border-color:${o.color}"><img class="icon-img" src="${orbIcon(q)}" alt=""><span class="cnt">${orbCount(profile, q)}</span></div>`).join('')}</div>`;
 }
 
 function flashGold(n) {
@@ -723,10 +750,11 @@ function itemCard(it, extra = '', opts = {}) {
   if (it.slot === 'arma') main = `<div class="main">${effMin(it)}–${effMax(it)} daño</div>`;
   else if (it.baseArmor) main = `<div class="main">${effArmor(it)} armadura</div>`;
   return `<div class="item-card">
-    <div class="name" style="color:${R.color}"><img class="icon-img small" src="${itemIcon(it.slot, R.color, it.cls)}" alt=""> ${it.name}${it.up ? ` <span class="up">+${it.up}</span>` : ''}</div>
+    <div class="name" style="color:${R.color}"><img class="icon-img small" src="${itemIcon(it.slot, it.rarity, it.cls)}" alt=""> ${it.name}${it.up ? ` <span class="up">+${it.up}</span>` : ''}</div>
     <div class="sub">${R.name} · ${SLOTS[it.slot]} · Nivel de objeto ${it.ilvl}</div>
     ${main}
-    ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}${(() => { const r = affixRole(a); return r ? ` <span class="role ${roleFits(r, profile.cls) ? 'mine' : ''}">${roleName(r)}</span>` : ''; })()}</span>${opts.ench ? `<button data-ench="${i}" ${profile.gold < opts.ench ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
+    ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}${(() => { const r = affixRole(a); return r ? ` <span class="role ${roleFits(r, profile.cls) ? 'mine' : ''}">${roleName(r)}</span>` : ''; })()}</span>${opts.ench ? `<button data-ench="${i}" ${opts.orbs < 1 ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
+    ${it.sealed ? `<div class="aff sealed ${opts.ench ? 'ench-row' : ''}"><span>Línea sellada · se abre con un ${ORBS.primigenio.name}</span>${opts.ench ? `<button id="btn-unseal" ${orbCount(profile, 'primigenio') < 1 ? 'disabled' : ''}>Abrir</button>` : ''}</div>` : ''}
     ${it.power ? `<div class="power">${powerText(it.power, profile.cls)}</div>` : ''}
     ${extra}
   </div>`;
@@ -762,8 +790,9 @@ function renderSelected(st) {
          <button id="btn-upgrade" class="smith" ${profile.gold < cost ? 'disabled' : ''}>Mejorar · ${fmt(cost)} oro</button></div>`);
   }
   if (tab === 'encantador') {
-    const cost = enchantCost(sel);
-    return itemCard(sel, `<div class="muted" style="margin-top:8px">Cambiar un atributo cuesta <b style="color:#ffd23a">${fmt(cost)} oro</b>${sel.ench ? ` (encantado ${sel.ench} ${sel.ench > 1 ? 'veces' : 'vez'})` : ''}.</div>`, { ench: cost });
+    const O = ORBS[sel.rarity], have = orbCount(profile, sel.rarity);
+    const none = !sel.affixes.length ? '<div class="muted" style="margin-top:8px">Este objeto no tiene atributos que cambiar.</div>' : '';
+    return itemCard(sel, none || `<div class="muted" style="margin-top:8px">Cambiar un atributo gasta un <b style="color:${O.color}"><img class="icon-img small" src="${orbIcon(sel.rarity)}" alt=""> ${O.name}</b> (tienes ${have})${sel.ench ? ` · encantado ${sel.ench} ${sel.ench > 1 ? 'veces' : 'vez'}` : ''}.</div>`, { ench: true, orbs: have });
   }
   if (selected.from === 'eq') {
     const it = profile.equipped[selected.key];
@@ -854,6 +883,7 @@ initSprites();
 if (firstRun) setTimeout(() => openPanel('clase'), 0);
 // El arte generado se carga en segundo plano; al llegar, se refresca el panel abierto.
 loadArt().then((ok) => { if (ok && panel) renderHub(); });
+loadItemArt().then((ok) => { if (ok && panel) renderHub(); });
 if (touchMode) buildTouch();
 showHub();
 requestAnimationFrame(frame);
