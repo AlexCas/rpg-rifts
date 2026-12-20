@@ -7,6 +7,9 @@
 import { createRequire } from 'module';
 import { writeFileSync, mkdirSync } from 'fs';
 import { ART, K, SPRITE_NAMES, VARIANTS } from '../src/sprites.js';
+import { azrakhar } from './azrakhar.mjs';
+import { nyxara } from './nyxara.mjs';
+import { morthis } from './morthis.mjs';
 
 const require = createRequire(import.meta.url);
 const P = require('./vendor/codixel/pixel.js');
@@ -427,6 +430,41 @@ function lightning(W, H, frames, cols, seed = 5) {
   return out;
 }
 
+// Estela de embestida: llamarada alargada que se afina hacia atrás (mira a la derecha).
+function streak(L, H, frames, cols, seed = 12) {
+  const out = [];
+  for (let i = 0; i < frames; i++) {
+    const u = i / (frames - 1), fade = 1 - u;
+    out.push(fieldFrame(L, H, (dx, dy, x) => {
+      const t = x / L; // 0 atrás, 1 delante
+      const half = (H / 2) * (0.25 + 0.75 * Math.pow(t, 0.7)) * (1 - 0.3 * u);
+      const n = fbm(x * 0.15 - u * 3, dy * 0.4, 3, seed);
+      const v = 1 - Math.abs(dy) / Math.max(0.5, half);
+      if (v <= 0) return 0;
+      return (v * (0.35 + 0.75 * t) + (n - 0.5) * 0.6) * (0.35 + 0.65 * fade);
+    }, cols, { cut: 0.2 + 0.25 * u }));
+  }
+  return out;
+}
+
+// Calavera envuelta en fuego verde (muro de Morthis): llama que sube y calavera delante.
+function skullFire(frames) {
+  const W = 14, H = 18, out = [];
+  const fl = new P.Flame({ height: 15, width: 5, cols: VENOM.slice(1), swayAmp: 1.5, bits: 0.7, seed: 19, speed: 4 });
+  for (let i = 0; i < frames * 3; i++) {
+    const b = new P.Buf(W, H);
+    fl.draw(b, W / 2, H - 2, i * 0.11);
+    if (i < frames * 2) continue;
+    b.blob(W / 2, H - 6, 3.6, hex('#c8f0c0'), 1, 0);
+    b.blob(W / 2, H - 4, 2.4, hex('#a0d8a0'), 1, 0);
+    b.pset(W / 2 - 1.5, H - 6, hex('#0a2010')); b.pset(W / 2 + 1.5, H - 6, hex('#0a2010'));
+    b.pset(W / 2 - 1.5, H - 7, hex('#3aff6a')); b.pset(W / 2 + 1.5, H - 7, hex('#3aff6a'));
+    b.pset(W / 2, H - 3, hex('#0a2010'));
+    out.push(b);
+  }
+  return out;
+}
+
 // Charco de veneno que burbujea (bucle). Visto desde arriba, achatado.
 function venomPool(R, frames) {
   const W = R * 2 + 2, H = Math.round(R * 1.5) + 2, out = [];
@@ -529,14 +567,29 @@ entries.fx_holy = burst(40, 8, HOLY, { seed: 21, tongues: 0.6, hollow: 0.85 });
 entries.fx_spark = burst(8, 4, HOLY, { seed: 23, tongues: 0.9, hollow: 0.4 });
 entries.fx_impact = burst(8, 5, DUST, { seed: 14, tongues: 0.9, hollow: 0.7 });
 // Antiguos
-entries.fx_hellfire = burst(30, 9, CRIMSON, { seed: 31, tongues: 0.7, hollow: 0.6 });
-entries.fx_vburst = burst(24, 8, VIOLET, { seed: 33, tongues: 0.8, hollow: 0.75 });
-entries.fx_vbolt = lightning(22, 80, 5, VIOLET);
+// Azrakhar pintado con Codixel (hoja de referencia): reposo, vuelo, brazos en alto y embestida de perfil.
+// Nyxara y Morthis igual, cada uno desde su propia hoja de referencia.
+for (const [spr, paint, lit] of [['demonio', azrakhar, [70, 40, 50]], ['sucubo', nyxara, [70, 36, 64]], ['necro', morthis, [40, 60, 50]]]) {
+  const anims = paint(P, hex), pol = (f) => polish(f, { lit, rim: 0.18 });
+  const sheet = [];
+  for (const [k, fr] of Object.entries(anims)) {
+    entries[`ba_${spr}_${k}`] = fr.map(pol);
+    entries[`ba_${spr}_${k}`].forEach((f, i) => sheet.push({ buf: f, label: i ? '' : k.toUpperCase(), scale: 5 }));
+  }
+  P.save(P.sheet(sheet, { cols: 4, gap: 6 }), `/tmp/cx/prev-${spr}.png`);
+}
+entries.fx_hellfire = burst(30, 9, CRIMSON, { seed: 31, tongues: 1.15, hollow: 0.75 });
+entries.fx_streak_red = streak(40, 14, 5, CRIMSON.slice(1));
+entries.fx_streak_pink = streak(40, 14, 5, PINK.slice(1), 13);
+// Rayos de Nyxara en carmesí rosado, como en su hoja de referencia.
+const BLOODPINK = ramp(['#1a0410', '#5a0a2a', '#b01a4a', '#ff3a6a', '#ffa0c0', '#ffffff']);
+entries.fx_vburst = burst(24, 8, BLOODPINK, { seed: 33, tongues: 1.1, hollow: 0.8 });
+entries.fx_vbolt = lightning(22, 80, 5, BLOODPINK);
 entries.fx_claw = crescent(30, 6, PINK, 1.7, { thick: 0.26, seed: 7 });
 entries.fx_reap = crescent(36, 7, VENOM, 1.9, { thick: 0.3, seed: 9 });
 entries.fx_darkreap = crescent(40, 7, VENOM, 1.2, { thick: 0.34, seed: 10 });
 entries.fx_ember = orb(5, 4, CRIMSON.slice(1));
-entries.fx_soul = orb(5, 4, VENOM.slice(1));
+entries.fx_soul = skullFire(4);
 entries.fx_orb_azul = orb(6, 4, BLUE.slice(1));
 entries.fx_orb_rojo = orb(6, 4, RED.slice(1));
 entries.fx_orb_verde = orb(6, 4, GREEN.slice(1));

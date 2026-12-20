@@ -1798,17 +1798,24 @@ export class Rift {
       this.shadow(ctx, m.x, m.y + m.r * 0.55, m.r * 1.05);
       // Sprite con animación procedimental: rebote al caminar, respiración, agacharse antes de golpear,
       // estocada al golpear y aplastamiento al recibir daño.
-      const { set, scale } = this.spriteFor(m);
       const moving = m.px !== undefined && (Math.abs(m.px - m.x) + Math.abs(m.py - m.y)) > 0.15 && !(m.kx || m.ky);
+      const look = this.spriteFor(m, now, moving), { set, scale } = look;
       m.px = m.x; m.py = m.y;
       const ph = now * (m.speed / 9) + m.seed;
-      const frame = moving && m.frozen <= 0 ? Math.floor(ph / 1.6) % set.frames.length : 0;
-      const flip = p.x < m.x;
+      // Un jefe con animaciones propias elige su fotograma y su orientación.
+      const frame = look.frame !== undefined ? look.frame : moving && m.frozen <= 0 ? Math.floor(ph / 1.6) % set.frames.length : 0;
+      const flip = look.flip !== undefined ? look.flip : p.x < m.x;
       let fx = m.x, feet = m.y + m.r * 0.6, sx = 1, sy = 1, rot = 0;
       if (m.frozen <= 0) {
-        if (moving) { feet -= Math.abs(Math.sin(ph)) * scale * 1.2; rot = Math.sin(ph) * 0.06; }
+        if (look.frame !== undefined) {
+          // Movimiento continuo del jefe (flotar, respirar, inclinarse), sin saltos de píxel.
+          if (look.hover) feet -= look.hover;
+          if (look.rot) rot = look.rot;
+          if (look.sy) { sy = look.sy; sx = 2 - look.sy; }
+        }
+        else if (moving) { feet -= Math.abs(Math.sin(ph)) * scale * 1.2; rot = Math.sin(ph) * 0.06; }
         else { sy = 1 + Math.sin(now * 3 + m.seed) * 0.03; sx = 2 - sy; }
-        if (m.windup > 0) { sx *= 1.08; sy *= 0.9; rot = (flip ? 0.12 : -0.12); }
+        if (m.windup > 0 && look.frame === undefined) { sx *= 1.08; sy *= 0.9; rot = (flip ? 0.12 : -0.12); }
         if (m.strikeT > 0) {
           const k = m.strikeT / 0.15, ang = Math.atan2(p.y - m.y, p.x - m.x);
           fx += Math.cos(ang) * 10 * k; feet += Math.sin(ang) * 10 * k; rot = (flip ? -0.15 : 0.15) * k;
