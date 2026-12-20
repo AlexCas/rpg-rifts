@@ -15,6 +15,12 @@ import { arcanista } from './arcanista.mjs';
 import { centinela } from './centinela.mjs';
 import { gunner } from './gunner.mjs';
 import { monje } from './monje.mjs';
+import { gnarlo, larva, tirador, cornupeta, heraldo } from './mobs/osario.mjs';
+import { obrera, chispa, escupidor, mantis, reina } from './mobs/colmena.mjs';
+import { ahogado, sanguijuela, sirena, cangrejo, leviatan } from './mobs/abismo.mjs';
+import { herrero, encantadora } from './mobs/campamento.mjs';
+import { decor } from './mobs/decor.mjs';
+import { recolor, ELITE } from './mobs/comun.mjs';
 
 const require = createRequire(import.meta.url);
 const P = require('./vendor/codixel/pixel.js');
@@ -411,6 +417,45 @@ function runeCircle(R, frames, cols) {
   return out;
 }
 
+// ---------- Bestiarios, NPC y campamento (tools/mobs) ----------
+// Cada criatura pintada desde su hoja de referencia: idle, walk y attack (los jefes, también cast).
+// Se guardan como ma_<sprite>_<animación>; los élites (marcado, jefe) son la misma pintura recoloreada.
+// rampas: tonos del cuerpo que cambian de color en los élites (los brillos se quedan).
+const MOBS = {
+  grunt: [gnarlo, [['#170f0b', '#2e1e14', '#4a3020', '#6a4630', '#8e6444', '#b48a60']]],
+  swarm: [larva],
+  archer: [tirador, [['#4a4436', '#8a8268', '#c4bc98', '#ece6c8'], ['#0e0c10', '#1e1a20', '#302a32', '#463e46']]],
+  brute: [cornupeta, [['#140a1c', '#261434', '#3e2254', '#5a3478', '#7a4c9c', '#a070c0']]],
+  guardian: [heraldo],
+  escarabajo: [obrera, [['#0c0a0c', '#1a1618', '#2a2426', '#3e3634', '#564a44', '#74645a']]],
+  chispa: [chispa],
+  escupidor: [escupidor, [['#0c0a0c', '#1a1618', '#2a2426', '#3e3634', '#564a44', '#74645a']]],
+  mantis: [mantis, [['#0c0a0c', '#1a1618', '#2a2426', '#3e3634', '#564a44', '#74645a']]],
+  reina: [reina],
+  ahogado: [ahogado, [['#0e1a1a', '#1c3030', '#2c4a46', '#3e6660', '#56847a', '#78a89a']]],
+  sanguijuela: [sanguijuela],
+  sirena: [sirena, [['#0e1a1a', '#1c3030', '#2c4a46', '#3e6660', '#56847a', '#78a89a']]],
+  cangrejo: [cangrejo, [['#16100c', '#3a3024', '#6a5a40', '#9a8660', '#c8b488']]],
+  leviatan: [leviatan],
+  herrero: [herrero],
+  encantadora: [encantadora],
+};
+const MOB_LIT = [70, 54, 80];
+const mobEntries = {};
+for (const [spr, [paint, ramps]] of Object.entries(MOBS)) {
+  const anims = paint(P, hex), sheet = [];
+  const put = (name, k, fr) => { mobEntries[`ma_${name}_${k}`] = fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.2 })); };
+  for (const [k, fr] of Object.entries(anims)) {
+    put(spr, k, fr);
+    mobEntries[`ma_${spr}_${k}`].forEach((f, i) => sheet.push({ buf: f, label: i ? '' : k.toUpperCase(), scale: 5 }));
+    if (ramps) for (const [v, [dk, lt]] of Object.entries(ELITE)) put(`${spr}_${v}`, k, recolor(P, hex, fr, ramps, dk, lt));
+  }
+  P.save(P.sheet(sheet, { cols: 8, gap: 6 }), `/tmp/cx/prev-${spr}.png`);
+}
+// Decorado del campamento: cp_<nombre>. Las baldosas (t_) no llevan contorno.
+const campEntries = {};
+for (const [k, fr] of Object.entries(decor(P, hex))) campEntries[`cp_${k}`] = k.startsWith('t_') ? fr : fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.16 }));
+
 // ---------- Atlas ----------
 const entries = {}; // nombre -> lista de Buf del mismo tamaño
 for (const k of SPRITE_NAMES) entries[k] = ART[k].frames.map((f) => polish(fromRows(f, ART[k].pal), ['player', 'centinela', 'gunner', 'monje'].includes(k) ? {} : { lit: [70, 54, 80], rim: 0.22 }));
@@ -482,8 +527,10 @@ for (const [k, c] of Object.entries(FAM)) {
   if (k !== 'violet') entries['fx_puff_' + k] = puff(11, 7, c.slice(0, 5), k.length + 2);
 }
 
+Object.assign(entries, mobEntries, campEntries);
+
 // Empaquetado simple por filas.
-const MAXW = 1024;
+const MAXW = 2048;
 let x = 0, y = 0, rowH = 0;
 const meta = {}, placed = [];
 for (const [name, frames] of Object.entries(entries)) {

@@ -5,49 +5,69 @@ const T = 40;
 const W = 24, H = 16; // baldosas
 export const CAMP_W = W * T, CAMP_H = H * T;
 
+// Disposición según la hoja de referencia del campamento: el taller del Herrero a la izquierda, la Grieta
+// de Umbra en el centro, el arco del Asalto entre dos estatuas al norte, la Encantadora sobre su plaza de
+// piedra a la derecha, tiendas arriba a la derecha y la fogata abajo.
+const GX = 12 * T, GY = 7.4 * T; // centro del estrado de la Grieta
+const PX = 8.4 * T, PY = 4.3 * T; // base del arco del Asalto
+const HX = 5 * T, HY = 9.5 * T; // Herrero (con su yunque)
+const EX = 17.7 * T, EY = 9.6 * T; // Encantadora
+const FX = 13 * T, FY = 12.6 * T; // fogata
+
 // Lugares con los que se puede interactuar.
 const SPOTS = [
-  { id: 'herrero', name: 'Herrero', hint: 'Mejorar equipo', x: 5.5 * T, y: 8.6 * T, r: 85 },
-  { id: 'encantador', name: 'Encantadora', hint: 'Cambiar atributos', x: 18.5 * T, y: 8.6 * T, r: 85 },
-  { id: 'grieta', name: 'Grieta del Velo', hint: 'Elegir profundidad', x: 12 * T, y: 7 * T, r: 95 },
-  { id: 'asalto', name: 'Asalto a los antiguos', hint: 'Elegir antiguo', x: 17.5 * T, y: 4.6 * T, r: 85 },
+  { id: 'herrero', name: 'Herrero', hint: 'Mejorar equipo', x: HX + 10, y: HY, r: 85 },
+  { id: 'encantador', name: 'Encantadora', hint: 'Cambiar atributos', x: EX + 20, y: EY, r: 85 },
+  { id: 'grieta', name: 'Grieta del Velo', hint: 'Elegir profundidad', x: GX, y: GY, r: 95 },
+  { id: 'asalto', name: 'Asalto a los antiguos', hint: 'Elegir antiguo', x: PX, y: PY + 10, r: 85 },
 ];
-// Portal del Asalto a los antiguos (base del arco).
-const PX = 17.5 * T, PY = 4.6 * T;
 
-// Decorado: [sprite, x, y, escala, colisión (radio)]
+// Decorado: [sprite, x, y (base), radio de colisión, voltear]. Los sprites de Codixel van a escala 2.
 const PROPS = [
-  ['tent', 3.5 * T, 4 * T, 3, 46], ['tent', 20.5 * T, 4 * T, 3, 46], ['tent', 7 * T, 13.6 * T, 3, 46],
-  ['forge', 4 * T, 7.6 * T, 3, 30], ['anvil', 6.6 * T, 9.6 * T, 3, 18],
-  ['table', 19.8 * T, 9.4 * T, 3, 26],
-  ['crate', 2.6 * T, 10.4 * T, 3, 16], ['crate', 3.4 * T, 10.9 * T, 3, 16], ['crate', 21.3 * T, 12 * T, 3, 16],
-  ['rock', 15.5 * T, 13.4 * T, 3, 12], ['rock', 9.2 * T, 3.2 * T, 3, 12],
-  ['logs', 12 * T, 12.2 * T, 3, 24],
+  ['pared', 4.2 * T, 7.1 * T, 0], ['forja', 7 * T, 7.4 * T, 30], ['banco', 7.6 * T, 10.6 * T, 26],
+  ['barril', 2.4 * T, 9.4 * T, 12], ['caja', 2.6 * T, 10.7 * T, 14], ['caja', 3.3 * T, 11.2 * T, 14], ['farol', 2.3 * T, 7.6 * T, 6],
+  ['estatua', 10.6 * T, 4.4 * T, 18], ['estatua', 13.4 * T, 4.4 * T, 18],
+  ['tienda', 18.4 * T, 3.8 * T, 40], ['tienda', 21.2 * T, 5.4 * T, 40], ['tienda', 8.4 * T, 14.3 * T, 40],
+  ['caja', 16.6 * T, 5.6 * T, 14], ['barril', 17.3 * T, 6.2 * T, 12], ['barril', 16.5 * T, 6.6 * T, 12],
+  ['mesa', 19.6 * T, 9.9 * T, 30], ['cristal', 21.3 * T, 9.3 * T, 8], ['farol', 15.6 * T, 8 * T, 6],
+  ['caja', 21.8 * T, 11.6 * T, 14], ['caja', 22.3 * T, 12.2 * T, 14],
+  ['tronco', 11.2 * T, 12.4 * T, 20], ['tronco', 14.4 * T, 13.4 * T, 20], ['olla', 14.9 * T, 12.2 * T, 10], ['barril', 15.8 * T, 12.6 * T, 12],
+  ['farol', 9.8 * T, 12.6 * T, 6], ['caja', 6.6 * T, 13.4 * T, 14], ['caja', 7.1 * T, 14.1 * T, 14],
+  ['roca', 15.5 * T, 14.4 * T, 10], ['roca', 3.4 * T, 13.4 * T, 10], ['arbusto', 19.5 * T, 13.6 * T, 0], ['arbusto', 4.6 * T, 4.8 * T, 0], ['arbusto', 15.5 * T, 3.4 * T, 0],
 ];
+// Si no carga el arte de Codixel, se usan los sprites viejos.
+const OLD = { pared: null, forja: 'forge', banco: 'table', barril: 'crate', caja: 'crate', farol: 'torch', estatua: 'rock', tienda: 'tent', mesa: 'table', cristal: 'candle', tronco: 'logs', olla: 'anvil', roca: 'rock', arbusto: null, pino: 'tree' };
 const TREES = [];
-for (let x = 0; x < W; x += 1.3) { TREES.push([x * T + 20, 1.1 * T]); TREES.push([x * T + 10, H * T - 0.2 * T]); }
-for (let y = 2.2; y < H - 1; y += 1.4) { TREES.push([0.5 * T, y * T]); TREES.push([W * T - 0.5 * T, y * T]); }
+for (let x = 0; x < W; x += 1.3) { TREES.push([x * T + 20, 1.3 * T, (x * 7) % 2]); TREES.push([x * T + 10, H * T + 0.2 * T, (x * 3) % 2]); }
+for (let y = 2.4; y < H - 1; y += 1.4) { TREES.push([0.5 * T, y * T, (y * 5) % 2]); TREES.push([W * T - 0.5 * T, y * T, (y * 3) % 2]); }
 
-// Camino de tierra: la fogata, la grieta y las dos estaciones.
-function isDirt(tx, ty) {
-  if (tx >= 11 && tx <= 12 && ty >= 6 && ty <= 14) return true; // fogata → grieta
-  if (ty >= 8 && ty <= 9 && tx >= 4 && tx <= 20) return true; // herrero ↔ encantadora
-  const dx = tx - 11.5, dy = ty - 7;
-  return dx * dx + dy * dy < 7; // claro de la grieta
+// Suelo: tierra en los caminos y claros, losas en el taller y en la plaza de la Encantadora, hierba en el resto.
+function groundAt(tx, ty) {
+  if (tx >= 2 && tx <= 8 && ty >= 7 && ty <= 11) return 'losa'; // taller
+  if (tx >= 16 && tx <= 21 && ty >= 8 && ty <= 11) return 'losa'; // plaza de la Encantadora
+  const dg = (tx + 0.5 - 12) ** 2 / 9 + (ty + 0.5 - 7.4) ** 2 / 5;
+  if (dg < 1.7) return 'tierra'; // claro de la Grieta (el estrado de piedra es parte del sprite)
+  if (tx >= 11 && tx <= 12 && ty >= 3 && ty <= 15) return 'tierra'; // camino norte-sur
+  if (ty >= 9 && ty <= 10 && tx >= 8 && tx <= 16) return 'tierra'; // taller ↔ plaza
+  const df = (tx + 0.5 - 13) ** 2 / 6 + (ty + 0.5 - 12.6) ** 2 / 3;
+  if (df < 1) return 'tierra'; // claro de la fogata
+  if (ty >= 4 && ty <= 5 && tx >= 7 && tx <= 14) return 'tierra'; // explanada del arco
+  return 'hierba';
 }
 
 export class Camp {
   constructor(cls) {
     this.cls = cls;
-    this.p = { x: 12 * T, y: 13.6 * T, r: 12, facing: -Math.PI / 2, animT: 0, moving: false };
+    this.p = { x: 11.5 * T, y: 14 * T, r: 12, facing: -Math.PI / 2, animT: 0, moving: false };
     this.camX = this.p.x; this.camY = this.p.y;
     this.near = null;
     this.t = 0;
     this.shade = new Uint8Array(W * H).map((_, i) => (i * 2654435761) >>> 24);
-    this.solids = PROPS.filter((p) => p[4]).map((p) => ({ x: p[1], y: p[2] - p[4] * 0.4, r: p[4] }));
-    this.solids.push({ x: 12 * T, y: 7 * T, r: 34 }); // centro de la grieta
-    this.solids.push({ x: PX - 30, y: PY - 6, r: 14 }, { x: PX + 30, y: PY - 6, r: 14 }, { x: PX, y: PY - 8, r: 20 }); // portal
-    this.solids.push({ x: 5.5 * T, y: 8.3 * T, r: 14 }, { x: 18.5 * T, y: 8.3 * T, r: 14 }); // NPC
+    this.solids = PROPS.filter((p) => p[3]).map((p) => ({ x: p[1], y: p[2] - p[3] * 0.4, r: p[3] }));
+    for (let x = 1.6; x <= 6.8; x += 0.8) this.solids.push({ x: x * T, y: 6.9 * T, r: 14 }); // pared del taller
+    this.solids.push({ x: GX, y: GY - 10, r: 34 }); // vórtice de la grieta
+    this.solids.push({ x: PX - 36, y: PY - 6, r: 14 }, { x: PX + 36, y: PY - 6, r: 14 }); // pilares del arco
+    this.solids.push({ x: HX - 14, y: HY - 6, r: 14 }, { x: HX + 34, y: HY - 6, r: 16 }, { x: EX, y: EY - 6, r: 14 }); // NPC y yunque
   }
 
   update(dt, input) {
@@ -103,70 +123,77 @@ export class Camp {
     ctx.translate(-ox, -oy);
     const t = this.t;
 
+    const C = SPR.cp;
     for (let ty = 0; ty < H; ty++) {
       for (let tx = 0; tx < W; tx++) {
-        const s = this.shade[ty * W + tx];
-        ctx.drawImage((isDirt(tx, ty) ? SPR.camp.dirt : SPR.camp.grass)[s % 6], tx * T, ty * T, T, T);
+        const s = this.shade[ty * W + tx], k = groundAt(tx, ty);
+        if (C) ctx.drawImage(C['t_' + k].frames[s % 6], tx * T, ty * T, T, T);
+        else ctx.drawImage((k === 'hierba' ? SPR.camp.grass : SPR.camp.dirt)[s % 6], tx * T, ty * T, T, T);
       }
-    }
-
-    // Grieta del Velo (centro): anillos de píxeles que giran sobre un núcleo oscuro.
-    const gx = 12 * T, gy = 7 * T;
-    ctx.fillStyle = 'rgba(0,0,0,0.5)';
-    ctx.beginPath(); ctx.ellipse(gx, gy + 18, 54, 16, 0, 0, Math.PI * 2); ctx.fill();
-    for (let ring = 0; ring < 3; ring++) {
-      const n = 22 + ring * 6, R = 44 - ring * 12;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + t * (ring % 2 ? -1.2 : 0.9);
-        const px = gx + Math.cos(a) * R, py = gy + Math.sin(a) * R * 0.75;
-        ctx.fillStyle = ring === 0 ? (i % 3 ? '#7a4ae0' : '#c9a0ff') : ring === 1 ? '#5a2ab0' : '#2a104a';
-        const sz = ring === 0 ? 6 : 5;
-        ctx.fillRect(Math.round(px) - sz / 2, Math.round(py) - sz / 2, sz, sz);
-      }
-    }
-    ctx.fillStyle = '#0a0414';
-    ctx.beginPath(); ctx.ellipse(gx, gy, 14, 10, 0, 0, Math.PI * 2); ctx.fill();
-    for (let i = 0; i < 8; i++) { // motas que suben
-      const ph = (t * 0.6 + i / 8) % 1;
-      ctx.fillStyle = `rgba(200,160,255,${1 - ph})`;
-      ctx.fillRect(Math.round(gx + Math.sin(i * 2.3 + t) * 30), Math.round(gy - ph * 70), 3, 3);
     }
 
     // Objetos ordenados por profundidad, con el jugador y los NPC.
     const draw = [];
-    for (const [k, x, y, sc] of PROPS) draw.push({ y, f: () => { this.shadow(ctx, x, y, SPR[k].w * sc * 0.4); drawSpr(ctx, SPR[k], 0, x, y, sc); } });
-    for (const [x, y] of TREES) draw.push({ y, f: () => drawSpr(ctx, SPR.tree, 0, x, y, 3) });
-    const bob = (ph) => Math.floor(t * 2 + ph) % 2;
-    draw.push({ y: 8.6 * T, f: () => { this.shadow(ctx, 5.5 * T, 8.6 * T, 14); drawSpr(ctx, SPR.herrero, bob(0), 5.5 * T, 8.6 * T, 3, false); } });
-    draw.push({ y: 8.6 * T, f: () => { this.shadow(ctx, 18.5 * T, 8.6 * T, 14); drawSpr(ctx, SPR.encantadora, bob(0.5), 18.5 * T, 8.6 * T, 3, true); } });
-    const p = this.p;
+    const fr = (set, fps, ph = 0) => Math.floor(t * fps + ph) % set.frames.length;
+    const prop = (k, x, y, flip = false, ph = 0) => {
+      if (C && C[k]) { const set = C[k]; this.shadow(ctx, x, y, set.w * 0.75); drawSpr(ctx, set, fr(set, 8, ph), x, y, 2, flip); return; }
+      const o = OLD[k];
+      if (o && SPR[o]) { this.shadow(ctx, x, y, SPR[o].w * 1.2); drawSpr(ctx, SPR[o], 0, x, y, 3, flip); }
+    };
+    PROPS.forEach(([k, x, y], i) => draw.push({ y, f: () => prop(k, x, y, false, i * 1.7) }));
+    // Pinos del borde: dos variantes (la segunda más alta), alternando el lado al que miran.
+    TREES.forEach(([x, y, v], i) => draw.push({ y, f: () => (C ? drawSpr(ctx, C.pino, v > 0.5 ? 1 : 0, x, y, 2, i % 2 === 1) : drawSpr(ctx, SPR.tree, 0, x, y, 3)) }));
+    // Fogata.
+    draw.push({ y: FY, f: () => (C ? drawSpr(ctx, C.fogata, fr(C.fogata, 10), FX, FY + 8, 2) : drawSpr(ctx, SPR.logs, 0, FX, FY, 3)) });
+    // NPC: el Herrero martilla en su yunque; la Encantadora conjura mirando a su mesa.
+    const M = SPR.manim;
+    draw.push({ y: HY, f: () => {
+      this.shadow(ctx, HX + 10, HY, 34);
+      if (M && M.herrero) drawSpr(ctx, M.herrero.idle, fr(M.herrero.idle, 7), HX + 10, HY + 4, 2, false);
+      else drawSpr(ctx, SPR.herrero, Math.floor(t * 2) % 2, HX, HY, 3, false);
+    } });
+    draw.push({ y: EY, f: () => {
+      this.shadow(ctx, EX, EY, 16);
+      if (M && M.encantadora) drawSpr(ctx, M.encantadora.idle, fr(M.encantadora.idle, 6), EX, EY + 4, 2, false);
+      else drawSpr(ctx, SPR.encantadora, Math.floor(t * 2 + 0.5) % 2, EX, EY, 3, true);
+    } });
+    // Pergaminos que flotan alrededor de la mesa.
+    if (C) for (let i = 0; i < 4; i++) {
+      const a = t * 0.6 + i * (Math.PI / 2), x = 19.6 * T + Math.cos(a) * 46, y = 8.4 * T + Math.sin(a) * 16 + Math.sin(t * 2 + i) * 5;
+      draw.push({ y: 9.9 * T + Math.sin(a) * 4, f: () => drawSpr(ctx, C.pergamino, 0, x, y, 2, i % 2 === 1, 1, 1, Math.sin(t * 1.5 + i) * 0.15) });
+    }
+    draw.push({ y: GY + 20, f: () => this.renderRift(ctx, GX, GY) });
     draw.push({ y: PY, f: () => this.renderPortal(ctx) });
+    const p = this.p;
     draw.push({ y: p.y, f: () => this.renderPlayer(ctx) });
     draw.sort((a, b) => a.y - b.y);
     for (const d of draw) d.f();
+    if (!C) { this.flame(ctx, FX, FY - 14, 1); this.flame(ctx, 7 * T, 7.4 * T - 18, 0.55); }
 
-    // Fuego de la fogata y de la forja
-    this.flame(ctx, 12 * T, 12.2 * T - 14, 1);
-    this.flame(ctx, 4 * T, 7.6 * T - 18, 0.55);
-
-    // Luces
+    // Luces cálidas de la fogata, la forja y los faroles.
     ctx.globalCompositeOperation = 'lighter';
     const G = SPR.glow;
     const light = (x, y, s, a) => { ctx.globalAlpha = a; ctx.drawImage(G, x - G.width * s / 2, y - G.height * s / 2, G.width * s, G.height * s); };
-    light(12 * T, 12 * T - 20, 2.6, 0.75 + Math.sin(t * 11) * 0.08);
-    light(4 * T, 7.6 * T - 20, 1.4, 0.7 + Math.sin(t * 13) * 0.1);
+    light(FX, FY - 20, 2.6, 0.75 + Math.sin(t * 11) * 0.08);
+    light(7 * T, 7.4 * T - 26, 1.5, 0.7 + Math.sin(t * 13) * 0.1);
+    light(HX + 34, HY - 18, 0.8, 0.45 + Math.sin(t * 9) * 0.1);
+    for (const [k, x, y] of PROPS) if (k === 'farol') light(x + 14, y - 58, 0.7, 0.55 + Math.sin(t * 7 + x) * 0.06);
+    light(4.2 * T + 2, 7.1 * T - 46, 0.5, 0.5);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    // Brillo violeta de la grieta y turquesa del cristal (tintes con 'lighter' sobre un círculo)
+    // Brillo violeta de la grieta, turquesa de la mesa y azul del arco (tintes con 'lighter' sobre un círculo)
     ctx.globalCompositeOperation = 'lighter';
     const tint = (x, y, r, c) => {
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, c); g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     };
-    tint(gx, gy, 150 + Math.sin(t * 2) * 10, 'rgba(110,60,200,0.35)');
-    tint(19.6 * T, 9.4 * T - 36, 70, 'rgba(80,220,200,0.35)');
-    tint(PX, PY - 44, 110 + Math.sin(t * 2.4) * 8, 'rgba(70,110,255,0.32)');
+    tint(GX, GY - 40, 160 + Math.sin(t * 2) * 10, 'rgba(120,60,210,0.38)');
+    tint(19.6 * T, 9.9 * T - 30, 80, 'rgba(70,220,200,0.32)');
+    tint(21.3 * T, 9.3 * T - 62, 40, 'rgba(80,240,230,0.35)');
+    tint(EX + 10, EY - 34, 40, 'rgba(70,230,210,0.3)');
+    tint(PX, PY - 64, 110 + Math.sin(t * 2.4) * 8, 'rgba(70,110,255,0.32)');
     ctx.globalCompositeOperation = 'source-over';
+    const gx = GX, gy = GY - 20;
 
     // Indicador sobre el lugar cercano
     if (this.near) {
@@ -174,7 +201,7 @@ export class Camp {
       const label = `${s.name}`;
       ctx.font = '15px "Pixelify Sans", system-ui';
       ctx.textAlign = 'center';
-      const y = s.id === 'grieta' ? gy - 70 : s.id === 'asalto' ? s.y - 112 : s.y - 70 - Math.abs(Math.sin(t * 4)) * 4;
+      const y = s.id === 'grieta' ? gy - 80 : s.id === 'asalto' ? s.y - 160 : s.y - 100 - Math.abs(Math.sin(t * 4)) * 4;
       const w = ctx.measureText(label).width + 18;
       ctx.fillStyle = 'rgba(10,6,14,0.85)'; ctx.fillRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);
       ctx.strokeStyle = '#e0b050'; ctx.lineWidth = 2; ctx.strokeRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);
@@ -195,9 +222,46 @@ export class Camp {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
+  // Grieta de Umbra: vórtice violeta sobre su estrado (Codixel) o anillos de píxeles si no cargó el arte.
+  renderRift(ctx, gx, gy) {
+    const t = this.t;
+    if (SPR.cp && SPR.cp.portal) {
+      const S = SPR.cp.portal;
+      drawSpr(ctx, S, Math.floor(t * 10) % S.frames.length, gx, gy + 20, 2);
+      for (let i = 0; i < 8; i++) { // motas que suben
+        const ph = (t * 0.6 + i / 8) % 1;
+        ctx.fillStyle = `rgba(200,160,255,${1 - ph})`;
+        ctx.fillRect(Math.round(gx + Math.sin(i * 2.3 + t) * 30), Math.round(gy - 40 - ph * 70), 3, 3);
+      }
+      return;
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath(); ctx.ellipse(gx, gy + 18, 54, 16, 0, 0, Math.PI * 2); ctx.fill();
+    for (let ring = 0; ring < 3; ring++) {
+      const n = 22 + ring * 6, R = 44 - ring * 12;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + t * (ring % 2 ? -1.2 : 0.9);
+        ctx.fillStyle = ring === 0 ? (i % 3 ? '#7a4ae0' : '#c9a0ff') : ring === 1 ? '#5a2ab0' : '#2a104a';
+        const sz = ring === 0 ? 6 : 5;
+        ctx.fillRect(Math.round(gx + Math.cos(a) * R) - sz / 2, Math.round(gy + Math.sin(a) * R * 0.75) - sz / 2, sz, sz);
+      }
+    }
+  }
+
   // Portal del Asalto: arco de piedra fría con un velo azul y violeta que gira.
   renderPortal(ctx) {
     const t = this.t, x = PX, y = PY;
+    if (SPR.cp && SPR.cp.arco) {
+      const A = SPR.cp.arco;
+      this.shadow(ctx, x, y, 56);
+      drawSpr(ctx, A, Math.floor(t * 8) % A.frames.length, x, y + 4, 2);
+      for (let i = 0; i < 6; i++) { // motas frías que suben
+        const ph = (t * 0.5 + i / 6) % 1;
+        ctx.fillStyle = `rgba(150,180,255,${1 - ph})`;
+        ctx.fillRect(Math.round(x + Math.sin(i * 2.1 + t) * 22), Math.round(y - 30 - ph * 100), 3, 3);
+      }
+      return;
+    }
     this.shadow(ctx, x, y, 48);
     const H = 84, Wd = 32; // semiejes del arco
     // Velo interior
