@@ -140,9 +140,14 @@ export function rollItem(ilvl, rarityBonus = 0, cls = 'arcanista') {
 // Botín del Asalto a los antiguos: solo objetos de la ranura del antiguo, de todas las rarezas,
 // con al menos un primigenio garantizado (y una pequeña probabilidad de un segundo).
 // primalNames: lista de nombres, o un objeto { clase: lista } para las armas.
-export function assaultLoot(slot, ilvl, cls = 'arcanista', primalNames = null) {
-  const rarities = ['primigenio', 'comun', 'magico', 'raro', 'mitico', rollRarity(0.15), rollRarity(0.15)];
-  if (Math.random() < 0.08) rarities.push('primigenio');
+// torment: nivel de Tormento. Sube la probabilidad del segundo primigenio y de míticos;
+// desde el Tormento 5 el segundo primigenio está garantizado y en el 10, también un tercero.
+export function assaultLoot(slot, ilvl, cls = 'arcanista', primalNames = null, torment = 0) {
+  const bonus = 0.15 + 0.03 * torment;
+  const rarities = ['primigenio', 'comun', 'magico', 'raro', 'mitico', rollRarity(bonus), rollRarity(bonus)];
+  if (torment >= 5 || Math.random() < 0.08 + 0.06 * torment) rarities.push('primigenio');
+  if (torment >= 10) rarities.push('primigenio');
+  else if (torment >= 5 && Math.random() < 0.06 * (torment - 4)) rarities.push('primigenio');
   return rarities.map((r) => {
     const it = makeItem(slot, ilvl, r, cls);
     const names = Array.isArray(primalNames) ? primalNames : primalNames && primalNames[cls];
@@ -180,9 +185,15 @@ export function rollOrbWeighted() {
   return 'comun';
 }
 // Susurros que suelta un antiguo: dos de calidad al azar y, con suerte, uno primigenio.
-export function assaultOrbs() {
-  const out = [rollOrbWeighted(), rollOrbWeighted()];
-  if (Math.random() < PRIMAL_ORB_CHANCE) out.push('primigenio');
+// Con Tormento: uno más de calidad cada dos niveles y más probabilidad de primigenio;
+// desde el Tormento 6 el primigenio está garantizado y puede caer un segundo.
+export function assaultOrbs(torment = 0) {
+  const out = [];
+  for (let i = 0; i < 2 + Math.floor(torment / 2); i++) out.push(rollOrbWeighted());
+  if (torment >= 6) {
+    out.push('primigenio');
+    if (Math.random() < 0.1 * (torment - 5)) out.push('primigenio');
+  } else if (Math.random() < PRIMAL_ORB_CHANCE + 0.05 * torment) out.push('primigenio');
   return out;
 }
 export const orbCount = (profile, q) => (profile.orbs && profile.orbs[q]) || 0;

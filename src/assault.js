@@ -51,6 +51,30 @@ export const ANCIENTS = {
     primalNames: ['Manto del Segador', 'Coraza de Morthis', 'Sudario Verde'],
   },
 };
+// ---------- Tormento ----------
+// Capas de dificultad que el jugador elige antes de desafiar a un antiguo, para que siga siendo un reto
+// cuando su equipo ya supera el nivel del asalto. Cada Tormento sube la vida y el daño del antiguo,
+// le da afijos al azar y mejora el botín (ver tormentMods y assaultLoot/assaultOrbs en loot.js).
+export const TORMENT_MAX = 10;
+export function tormentMods(t) {
+  return {
+    hp: 1 + 0.25 * t, // vida del antiguo
+    dmg: 1 + 0.15 * t, // daño del antiguo
+    affixes: t <= 0 ? 0 : t <= 2 ? 1 : t <= 5 ? 2 : 3, // afijos al azar en cada combate
+    ilvl: t, // niveles de objeto por encima del nivel del asalto
+    reward: 1 + 0.2 * t, // experiencia y oro
+  };
+}
+// Afijos de Tormento: se eligen al azar al empezar cada combate.
+export const TORMENT_AFFIXES = {
+  ardiente: { name: 'Suelo ardiente', color: '#ff7a2a', desc: 'brotan charcos de fuego por la arena (resistencia a efectos)' },
+  andanada: { name: 'Andanada', color: '#c890ff', desc: 'ráfagas de proyectiles desde el borde de la arena (defensa contra proyectiles)' },
+  escolta: { name: 'Escolta', color: '#8aa8ff', desc: 'invoca élites marcados que luchan a su lado' },
+  escudado: { name: 'Égida', color: '#f0f0a0', desc: 'se vuelve inmune unos segundos cada poco' },
+  gelido: { name: 'Escarcha', color: '#8ad4ff', desc: 'hiela el suelo bajo tus pies' },
+  furioso: { name: 'Furioso', color: '#ff5050', desc: 'ataca más a menudo y se mueve más rápido' },
+};
+
 // Orden de las ranuras en el menú del portal.
 export const ANCIENT_SLOTS = ['casco', 'arma', 'pecho', 'guantes', 'botas', 'anillo', 'amuleto'];
 
@@ -69,6 +93,11 @@ export class Assault extends Rift {
     super({ ...opts, bestiary: 'osario' });
     this.assaultId = opts.ancient in ANCIENTS ? opts.ancient : 'demonio';
     this.A = ANCIENTS[this.assaultId];
+    this.torment = Math.max(0, Math.min(TORMENT_MAX, opts.torment | 0));
+    this.tMods = tormentMods(this.torment);
+    this.tAffixes = shuffle(Object.keys(TORMENT_AFFIXES)).slice(0, this.tMods.affixes);
+    this.tTimers = { ardiente: 4, andanada: 6, escolta: 12 };
+    this.tVolleys = []; // andanadas avisadas que aún no se han disparado
     this.arena = { x: CX, y: CY, r: R };
     this.state = 'guardian';
     this.time = Infinity;
@@ -114,15 +143,81 @@ export class Assault extends Rift {
     const L = this.L, A = this.A;
     const g = this.spawnMonster('brute', { x: CX, y: CY - R * 0.3 }, { guardian: true, name: `${A.name}, ${A.title}` });
     g.spr = A.spr; g.sprScale = 5; g.shot = '#ff5040';
-    g.bar = GUARDIAN_HP * scale.hp(L);
+    const T = this.tMods;
+    g.bar = GUARDIAN_HP * scale.hp(L) * T.hp;
     g.hp = g.maxHp = g.bar * A.bars;
-    g.dmg = g.baseDmg = 20 * scale.dmg(L);
-    g.r = A.r; g.speed = A.speed; g.color = A.color; g.progress = 0; g.xp = 60 * A.bars; g.atkCd = 1.9;
+    g.dmg = g.baseDmg = 20 * scale.dmg(L) * T.dmg;
+    g.r = A.r; g.speed = A.speed; g.color = A.color; g.progress = 0; g.xp = 60 * A.bars * T.reward; g.atkCd = 1.9;
+    // Afijos de Tormento: Escarcha usa la lógica de los élites; los demás se llevan en updateTorment.
+    g.affixes = this.tAffixes.filter((k) => k === 'gelido');
+    if (this.tAffixes.includes('furioso')) { g.atkCd *= 0.8; g.speed *= 1.25; }
+    g.shieldCd = 6;
     g.aggro = true; g.atkT = 2.5; g.fearCd = 8; g.mech = null; g.done = {}; g.lastMove = null;
     this.guardian = g;
     this.boss = g;
     this.shake = 12;
     this.onMessage(`¡${g.name} despierta!`, '#ff5040');
+    if (this.torment) {
+      const names = this.tAffixes.map((k) => TORMENT_AFFIXES[k].name).join(' · ');
+      this.onMessage(`Tormento ${this.torment}${names ? ` · ${names}` : ''}`, '#ff8a5a');
+    }
+  }
+  // Mecánicas en las que el antiguo no pelea: los afijos de Tormento se detienen para no estorbarlas.
+  calm(g) { return !!g.mech && !FIGHTING[g.mech.kind]; }
+  updateAffixes(m, dt) {
+    if (m === this.boss && this.calm(m)) return;
+    super.updateAffixes(m, dt);
+  }
+  updateTorment(g, dt) {
+    const p = this.player, has = (k) => this.tAffixes.includes(k), tm = this.tTimers;
+    // Las andanadas avisadas se disparan aunque empiece una mecánica.
+    for (const v of this.tVolleys) {
+      if ((v.t -= dt) > 0) continue;
+      v.dead = true;
+      const base = Math.atan2(p.y - v.y, p.x - v.x), life = (2 * R) / 250;
+      for (let i = -3; i <= 3; i++) {
+        const a = base + i * 0.11;
+        this.projectiles.push({ x: v.x, y: v.y, vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, r: 8, dmg: g.dmg * 0.7, life, owner: 'enemy', src: g, color: '#c890ff', fx: 'ember' });
+      }
+    }
+    this.tVolleys = this.tVolleys.filter((v) => !v.dead);
+    if (this.calm(g)) { g.shieldT = 0; return; }
+    if (has('escudado')) {
+      if (g.shieldT > 0) g.shieldT -= dt;
+      else if ((g.shieldCd -= dt) <= 0) {
+        g.shieldT = 2; g.shieldCd = rand(8, 11);
+        this.text(g.x, g.y - g.r - 20, 'Égida', TORMENT_AFFIXES.escudado.color, 15);
+      }
+    }
+    if (has('ardiente') && (tm.ardiente -= dt) <= 0) {
+      tm.ardiente = 5;
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * Math.PI * 2, r = i ? rand(120, 260) : 0;
+        const pos = this.clampIn(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 50);
+        this.hazards.push({ owner: 'enemy', x: pos.x, y: pos.y, r: 55, t: 1.1, max: 1.1, dmg: g.dmg * 0.8, life: 6, dps: g.dmg * 0.45, color: '#ff6a2a', kind: 'fire' });
+      }
+    }
+    if (has('andanada') && (tm.andanada -= dt) <= 0) {
+      tm.andanada = 6.5;
+      const a = Math.random() * Math.PI * 2, x = CX + Math.cos(a) * (R - 30), y = CY + Math.sin(a) * (R - 30);
+      this.tVolleys.push({ x, y, t: 0.8 });
+      this.shockAt(x, y, 60, 'pink', 0.8);
+    }
+    if (has('escolta') && (tm.escolta -= dt) <= 0) {
+      tm.escolta = 22;
+      if (this.monsters.filter((m) => m.role === 'escolta').length < 4) {
+        const a0 = Math.random() * Math.PI * 2;
+        for (let i = 0; i < 2; i++) {
+          const a = a0 + i * Math.PI, aff = [pick(['rapido', 'fortificado', 'vampirico'])];
+          const m = this.spawnMonster(i ? 'brute' : 'grunt', { x: CX + Math.cos(a) * R * 0.85, y: CY + Math.sin(a) * R * 0.85 }, { elite: 'champion', affixes: aff });
+          Object.assign(m, { role: 'escolta', progress: 0, aggro: true });
+          m.hp = m.maxHp = m.maxHp * this.tMods.hp;
+          m.dmg *= this.tMods.dmg;
+          this.puffAt(m.x, m.y, 'violet');
+        }
+        this.onMessage(`${this.A.name} llama a su escolta`, TORMENT_AFFIXES.escolta.color);
+      }
+    }
   }
   barsLeft() { const g = this.boss; return g ? Math.max(0, Math.ceil(g.hp / g.bar - 1e-6)) : 0; }
 
@@ -156,6 +251,7 @@ export class Assault extends Rift {
     }
     if (m === g && m.hp > 0) {
       if (g.hidden) return;
+      if (g.shieldT > 0) { super.damageMonster(m, hit, opts); return; } // Égida: el golpe no cuenta
       if (g.mech && g.mech.kind === 'colores' && !g.invuln && this.player.colorBuff !== g.tint) {
         if (Math.random() < 0.3) this.text(m.x, m.y - m.r - 10, this.player.colorBuff ? 'Color equivocado' : 'Sin efecto', COLORS[g.tint].light, 12);
         return;
@@ -176,6 +272,11 @@ export class Assault extends Rift {
 
   startMech(g, kind) {
     g.done[kind] = true;
+    g.shieldT = 0;
+    // La escolta de Tormento se retira durante las mecánicas en las que el antiguo no pelea.
+    if (!FIGHTING[kind]) {
+      for (const m of this.monsters) if (m.role === 'escolta') { m.hp = 0; this.puffAt(m.x, m.y, 'violet'); }
+    }
     g.mech = { kind, phase: 'move', t: 0 };
     g.invuln = true;
     g.windup = 0; g.charging = 0; g.volley = null; g.move = null; g.hidden = false;
@@ -354,6 +455,7 @@ export class Assault extends Rift {
     super.update(dt);
     if (this.state === 'complete') return;
     const p = this.player, g = this.boss;
+    if (this.torment && g && g.hp > 0 && !p.dead) this.updateTorment(g, dt);
     // Marcas rojas que siguen al jugador y dejan un pozo de veneno.
     for (const mk of this.marks) {
       mk.t -= dt;
@@ -871,6 +973,13 @@ export class Assault extends Rift {
       if (g && g.mech && g.mech.kind === 'jaulas') this.nextCage(g, g.mech);
       return;
     }
+    if (m.role === 'escolta') {
+      this.kills++;
+      this.puffAt(m.x, m.y, 'violet');
+      this.dropGold(m.x, m.y, 4);
+      if (Math.random() < 0.3) this.drops.push({ kind: 'globe', x: m.x, y: m.y, bob: 0 });
+      return;
+    }
     if (m.role === 'esbirro') {
       this.kills++;
       this.puffAt(m.x, m.y, 'green', 0.4);
@@ -881,14 +990,14 @@ export class Assault extends Rift {
       this.xp += m.xp * scale.xp(this.L);
       const look = this.spriteFor(m);
       this.effects.push({ kind: 'corpse', set: look.set, scale: look.scale, x: m.x, y: m.y + m.r * 0.6, flip: this.player.x < m.x, t: 1.2, max: 1.2 });
-      const items = assaultLoot(this.A.slot, this.L, this.cls, this.A.primalNames);
+      const items = assaultLoot(this.A.slot, this.L + this.tMods.ilvl, this.cls, this.A.primalNames, this.torment);
       items.forEach((it, i) => {
         const a = (i / items.length) * Math.PI * 2, pos = this.clampIn(m.x + Math.cos(a) * 80, m.y + Math.sin(a) * 60, 30);
         this.drops.push({ kind: 'item', item: it, x: pos.x, y: pos.y, bob: Math.random() * 6 });
       });
-      for (let i = 0; i < 6; i++) this.dropGold(m.x + rand(-60, 60), m.y + rand(-50, 50), 12);
+      for (let i = 0; i < 6; i++) this.dropGold(m.x + rand(-60, 60), m.y + rand(-50, 50), 12 * this.tMods.reward);
       // Susurros: los primigenios solo caen de los antiguos.
-      for (const q of assaultOrbs()) { const pos = this.clampIn(m.x + rand(-60, 60), m.y + rand(-50, 50), 30); this.dropOrb(pos.x, pos.y, q); }
+      for (const q of assaultOrbs(this.torment)) { const pos = this.clampIn(m.x + rand(-60, 60), m.y + rand(-50, 50), 30); this.dropOrb(pos.x, pos.y, q); }
       this.completeRift();
       return;
     }
