@@ -252,7 +252,6 @@ export class Assault extends Rift {
         M.dir = Math.random() < 0.5 ? 1 : -1; // 1: derecha (horario), -1: izquierda
         M.a = Math.atan2(p.y - g.y, p.x - g.x); // el cono empieza donde está el jugador
         M.lap = 0; M.wait = 2.6; M.tick = 0;
-        this.onMessage(`Gira hacia la ${M.dir > 0 ? 'derecha' : 'izquierda'} dos veces`, '#7dff8a');
       } else if (M.kind === 'colores') {
         g.invuln = false;
         M.cycle = 0;
@@ -266,9 +265,9 @@ export class Assault extends Rift {
       if (mages.length) {
         const cap = 0.8 * g.maxHp;
         const before = g.hp;
-        g.hp = Math.min(cap, Math.max(g.hp, g.hp + g.maxHp * 0.005 * mages.length * dt));
+        g.hp = Math.min(cap, Math.max(g.hp, g.hp + g.bar * MAGE_HEAL * mages.length * dt));
         M.healAcc = (M.healAcc || 0) + (g.hp - before);
-        if (M.healAcc > g.bar * 0.04) { this.text(g.x + rand(-20, 20), g.y - 80, `+${fmt(M.healAcc)}`, '#60ff90', 13); M.healAcc = 0; }
+        if (M.healAcc > g.bar * 0.02) { this.text(g.x + rand(-20, 20), g.y - 80, `+${fmt(M.healAcc)}`, '#60ff90', 13); M.healAcc = 0; }
       }
       // Mientras tanto lanza su anillo de proyectiles de vez en cuando.
       M.novaT = (M.novaT ?? 3) - dt;
@@ -296,7 +295,7 @@ export class Assault extends Rift {
         M.swept = 0; M.lap++;
         if (M.lap >= 2) { this.endMech(g); return; }
         M.wait = 1.2;
-        this.onMessage(`Otra vez hacia la ${M.dir > 0 ? 'derecha' : 'izquierda'}`, '#7dff8a');
+        this.onMessage('¡Otra vuelta!', '#7dff8a');
       }
     } else if (M.kind === 'colores') {
       M.cycleT -= dt;
@@ -323,12 +322,12 @@ export class Assault extends Rift {
       const px = CX + Math.cos(a) * R * 0.68, py = CY + Math.sin(a) * R * 0.68;
       const pil = this.spawnMonster('grunt', { x: px, y: py }, { name: 'Pilar antiguo' });
       Object.assign(pil, { role: 'pilar', fixed: true, spr: 'pilar', sprScale: 4, r: 22, color: '#4a4a6a', xp: 0, progress: 0, aggro: true });
-      pil.hp = pil.maxHp = g.bar * 0.15;
+      pil.hp = pil.maxHp = g.bar * 0.06;
       pil.shieldT = Infinity; // protegido mientras su mago viva
       const mx = CX + Math.cos(a) * (R * 0.68 + 70), my = CY + Math.sin(a) * (R * 0.68 + 70);
       const mage = this.spawnMonster('grunt', { x: mx, y: my }, { name: 'Mago del culto' });
       Object.assign(mage, { role: 'mago', fixed: true, spr: 'mago', sprScale: 3, r: 16, color: '#3a2a6a', xp: 0, progress: 0, aggro: true, pillar: pil });
-      mage.hp = mage.maxHp = g.bar * 0.1;
+      mage.hp = mage.maxHp = g.bar * 0.04;
       this.effects.push({ kind: 'poof', x: px, y: py, t: 0.5, color: '#8a6ad8' });
       this.effects.push({ kind: 'poof', x: mx, y: my, t: 0.5, color: '#7fe8ff' });
     }
@@ -340,7 +339,9 @@ export class Assault extends Rift {
     M.cycleT = COLOR_CYCLE;
     g.tint = Math.random() < 0.5 ? 'azul' : 'rojo';
     this.effects.push({ kind: 'ring', x: g.x, y: g.y, r: 140, t: 0.6, max: 0.6, color: COLORS[g.tint].main });
-    this.onMessage(`${this.A.name} resplandece en ${g.tint === 'azul' ? 'azul' : 'rojo'}`, COLORS[g.tint].light);
+    // Cada resplandor borra la marca anterior: hay que tomar una nueva aunque el color se repita.
+    this.player.colorBuff = null;
+    this.onMessage(`${this.A.name} cambia su resplandor`, '#d0b0ff');
     // Tres áreas de cada color durante 5 segundos.
     const spots = [];
     for (const color of ['azul', 'rojo', 'azul', 'rojo', 'azul', 'rojo']) {
@@ -570,4 +571,7 @@ const VOLLEY_LEN = 470, VOLLEY_W = 78;
 const CHARGE_LEN = 420;
 const SPIN_LAP = 8; // segundos por vuelta del cono
 const SPIN_ARC = 0.95; // ancho del cono seguro (radianes, unos 54°)
-const COLOR_CYCLE = 10; // segundos entre resplandores de la barra 3
+const COLOR_CYCLE = 10;
+// Curación por mago vivo, en fracción de una barra por segundo. Con un juego limpio (unos 20 s para
+// los 4 magos y pilares) el jefe recupera alrededor de media barra.
+const MAGE_HEAL = 0.01; // segundos entre resplandores de la barra 3

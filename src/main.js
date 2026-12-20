@@ -248,10 +248,10 @@ function endAssault(r) {
     showHub();
   };
 }
-// Nivel de los antiguos: la mayor profundidad que el personaje ha sellado.
+// Nivel de los antiguos: 3 por encima de la mayor profundidad que el personaje ha sellado.
 function assaultLevel() {
   const sealed = Object.keys(profile.best || {}).map(Number).filter((n) => n > 0);
-  return Math.max(1, ...sealed);
+  return Math.max(0, ...sealed) + 3;
 }
 
 function togglePause() {
@@ -694,7 +694,7 @@ function renderAssault() {
   }).join('');
   $('hub-center').innerHTML = `
     <div class="gr-info center">Tras el portal esperan los antiguos, más grandes y más crueles que los Heraldos. Solo ellos guardan los objetos <b style="color:${RARITY.primigenio.color}">primigenios</b>.</div>
-    <div class="gr-info center" style="margin:6px 0 10px">Nivel de los antiguos: <b>${L}</b> <span class="muted">(tu mayor profundidad sellada)</span> · Sin límite de tiempo</div>
+    <div class="gr-info center" style="margin:6px 0 10px">Nivel de los antiguos: <b>${L}</b> <span class="muted">(tu mayor profundidad sellada +3)</span> · Sin límite de tiempo</div>
     <div class="ancient-list">${cards}</div>`;
   for (const b of document.querySelectorAll('[data-ancient]')) b.onclick = () => startRift(L, b.dataset.ancient);
 }
