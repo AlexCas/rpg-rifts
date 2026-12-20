@@ -464,32 +464,54 @@ export class Assault extends Rift {
   }
 
   // Animaciones propias de cada antiguo (pintadas con Codixel): reposo, vuelo, conjuro, golpe y embestida.
+  // Encima va un movimiento continuo hecho en el juego: flota, respira y se inclina hacia donde se mueve.
   spriteFor(m, now = 0, moving = false) {
     const g = this.boss, A = m === g && SPR.banim && SPR.banim[this.A.spr];
     if (!A) return super.spriteFor(m);
-    const M = g.mech, t = this.elapsed, sc = this.A.sprScaleArt || BOSS_SCALE;
-    const pick = (set, fps) => ({ set, scale: sc, frame: Math.floor(t * fps) % set.frames.length });
+    const M = g.mech, t = this.elapsed, sc = this.A.sprScaleArt || BOSS_SCALE, fl = this.A.floats;
+    // Inclinación suave según la velocidad horizontal.
+    const an = g.anim || (g.anim = { t, x: g.x, lean: 0 });
+    const dt = Math.max(1e-3, t - an.t);
+    if (t > an.t) {
+      const vx = (g.x - an.x) / dt, want = Math.max(-1, Math.min(1, vx / 450)) * 0.14;
+      an.lean += (want - an.lean) * Math.min(1, dt * 6);
+      an.t = t; an.x = g.x;
+    }
+    const pick = (set, fps, extra = {}) => ({ set, scale: sc, frame: Math.floor(t * fps) % set.frames.length, ...extra });
+    const breathe = 1 + Math.sin(t * 2.6) * 0.018;
     // Embestida de perfil, mirando hacia donde va.
     if (A.charge && (g.charging > 0 || (g.windup > 0 && g.move === 'charge'))) {
-      const a = g.charging > 0 ? Math.atan2(g.cvy, g.cvx) : g.aimA;
-      return { ...pick(A.charge, g.charging > 0 ? 14 : 4), flip: Math.cos(a) < 0 };
+      const a = g.charging > 0 ? Math.atan2(g.cvy, g.cvx) : g.aimA, left = Math.cos(a) < 0;
+      const tilt = Math.max(-0.25, Math.min(0.25, Math.sin(a) * 0.3)) * (left ? -1 : 1);
+      return pick(A.charge, g.charging > 0 ? 18 : 6, { flip: left, rot: g.charging > 0 ? tilt : tilt * 0.4, hover: g.charging > 0 ? 8 : 2 + Math.sin(t * 8) * 2, sy: g.charging > 0 ? 0.96 : breathe });
     }
     // Golpe cuerpo a cuerpo (garras de Nyxara, guadaña de Morthis): preparar y soltar.
     const melee = A.claw || A.reap;
-    const swinging = g.swingAt !== undefined && t - g.swingAt < 0.35;
-    if (melee && ((g.windup > 0 && MELEE[g.move]) || swinging)) {
-      const n = melee.frames.length;
-      const frame = swinging && !(g.windup > 0 && MELEE[g.move]) ? Math.min(n - 1, 1 + Math.floor(((t - g.swingAt) / 0.35) * (n - 1))) : 0;
-      return { set: melee, scale: sc, frame, flip: Math.cos(g.aimA) < 0 };
+    const winding = g.windup > 0 && MELEE[g.move];
+    const swinging = !winding && g.swingAt !== undefined && t - g.swingAt < 0.4;
+    if (melee && (winding || swinging)) {
+      const n = melee.frames.length, left = Math.cos(g.aimA) < 0;
+      const k = swinging ? (t - g.swingAt) / 0.4 : 0;
+      const frame = swinging ? Math.min(n - 1, 1 + Math.floor(k * (n - 1))) : 0;
+      const rot = (swinging ? 0.12 * Math.sin(k * Math.PI) : -0.06) * (left ? -1 : 1);
+      return { set: melee, scale: sc, frame, flip: left, rot, hover: fl ? 6 + Math.sin(t * 2) * 3 : 0, sy: winding ? 0.97 : 1.02 };
     }
     const casting = (g.windup > 0 && CAST[g.move]) || g.volley || g.windupMech > 0 || (M && M.phase === 'run' && CAST_MECH[M.kind]);
     if (A.cast && casting) {
-      const k = 1 + (Math.floor(t * (g.windup > 0 ? 10 : 4)) % (A.cast.frames.length - 1));
-      return { set: A.cast, scale: sc, frame: g.windup > 0.25 && g.move !== 'blast' ? 0 : k };
+      // Sube los brazos y luego mantiene el brillo en bucle.
+      const n = A.cast.frames.length, since = g.castAt === undefined ? 0 : t - g.castAt;
+      if (!g.wasCasting) { g.castAt = t; g.wasCasting = true; }
+      const frame = since < 0.2 ? Math.min(n - 1, Math.floor((since / 0.2) * (n - 2))) : n - 2 + (Math.floor(t * 8) % 2);
+      return { set: A.cast, scale: sc, frame, hover: (fl ? 8 : 3) + Math.sin(t * 3) * 3, rot: an.lean * 0.5 + Math.sin(t * 1.7) * 0.02, sy: 1 + Math.sin(t * 10) * 0.012 };
     }
+    g.wasCasting = false;
     const flying = (M && M.phase === 'move') || (M && M.kind === 'giro' && M.phase === 'run');
-    if (A.fly && (flying || moving)) return { ...pick(A.fly, flying ? 12 : 9), hover: this.A.floats ? 6 + Math.sin(t * 3) * 3 : 10 + Math.sin(t * 9) * 4 };
-    return { ...pick(A.idle, 5), hover: this.A.floats ? 4 + Math.sin(t * 2.5) * 3 : 0 };
+    if (A.fly && (flying || moving)) {
+      // El vaivén va al ritmo del aleteo (8 fotogramas a 14 por segundo).
+      const w = (14 / A.fly.frames.length) * Math.PI * 2;
+      return pick(A.fly, 14, { hover: (fl ? 8 : 12) + Math.cos(t * w) * (fl ? 3 : 5), rot: an.lean + Math.sin(t * w * 0.5) * 0.02, sy: 1 + Math.cos(t * w) * 0.02 });
+    }
+    return pick(A.idle, 8, { hover: fl ? 7 + Math.sin(t * 2) * 4 : 1 + Math.sin(t * 2.6) * 1.5, rot: an.lean + Math.sin(t * 1.3) * 0.015, sy: breathe });
   }
 
   // ---------- Efectos (sprites de Codixel; si no cargan, formas simples) ----------

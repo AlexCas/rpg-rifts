@@ -17,8 +17,8 @@ export function morthis(P, hex) {
   // Llamas verdes pequeñas (bajo de la túnica, alrededor de la guadaña).
   function flames(b, pts, ph, h = 4) {
     pts.forEach(([x, y], i) => {
-      const hh = h * (0.6 + 0.4 * Math.abs(Math.sin(ph * 2.1 + i * 1.7)));
-      const sway = Math.sin(ph * 1.6 + i) * 1.2;
+      const hh = h * (0.6 + 0.4 * Math.abs(Math.sin(ph + i * 1.7)));
+      const sway = Math.sin(ph * 2 + i) * 1.2;
       b.line(x, y, x + sway, y - hh, col('G2'), 1);
       b.pset(x + sway * 0.5, y - hh * 0.5, col('G3'));
       if (i % 2) b.pset(x, y, col('G1'));
@@ -57,7 +57,7 @@ export function morthis(P, hex) {
     const hem = [];
     for (let i = 0; i <= 12; i++) {
       const t = i / 12, x = cx - 15 + t * 30 + sway * (1 - Math.abs(t - 0.5) * 2);
-      const y = 59 - ((i % 2) ? 3 + ((i * 7) % 3) : 0) - Math.sin(ph * 1.3 + i) * 0.8;
+      const y = 59 - ((i % 2) ? 3 + ((i * 7) % 3) : 0) - Math.sin(ph + i) * 0.8;
       hem.push([x, y]);
     }
     b.poly([[cx - 8, 20], [cx + 8, 20], [cx + 11, 34], ...hem.slice().reverse(), [cx - 11, 34]], col('r2'));
@@ -113,15 +113,19 @@ export function morthis(P, hex) {
   const ramps = [['r0', 'r1', 'r2', 'r3', 'r4'], ['t0', 't1', 't2'], ['k0', 'k1', 'k2', 'k3']].map((r) => r.map((k) => P.col(col(k))));
   const shade = shader(P, ramps);
 
-  const idle = [0, 1, 2, 3].map((k) => front({ ph: k * 1.6, bob: Math.sin((k / 4) * Math.PI * 2) * 1 }));
-  const fly = [0, 1, 2, 3].map((k) => front({ ph: k * 1.6 + 0.5, bob: 2 + Math.sin((k / 4) * Math.PI * 2), sway: -3 }));
+  // El flotar va en el juego (sin saltos de píxel); aquí solo se mueven llamas y túnica, en bucle.
+  const cyc = (n, fn) => Array.from({ length: n }, (_, i) => fn((i / n) * Math.PI * 2, i));
+  const idle = cyc(8, (ph) => front({ ph, sway: Math.sin(ph) * 1.2 }));
+  const fly = cyc(8, (ph) => front({ ph, sway: -3 + Math.sin(ph) * 1.2 }));
   // Guadañazo: la alza por detrás de la cabeza y la baja barriendo hacia delante.
   const reap = [
     front({ ang: -Math.PI / 2 - 0.9, grip: [cx0(), 18], ph: 1, glow: true }),
-    front({ ang: -0.35, grip: [cx0() + 4, 30], ph: 2, glow: true }),
-    front({ ang: 0.35, grip: [cx0() + 6, 36], ph: 3 }),
+    front({ ang: -Math.PI / 2 - 0.2, grip: [cx0() + 2, 22], ph: 1.8, glow: true }),
+    front({ ang: -0.6, grip: [cx0() + 4, 28], ph: 2.6, glow: true }),
+    front({ ang: 0.2, grip: [cx0() + 5, 34], ph: 3.4, glow: true }),
+    front({ ang: 0.45, grip: [cx0() + 6, 36], ph: 4.2 }),
   ];
-  const cast = [1, 2, 2.5].map((c, k) => front({ cast: c, ph: k * 1.6, glow: k > 0 }));
+  const cast = [0.5, 1.3, 2, 2.5].map((c, k) => front({ cast: c, ph: k * 1.6, glow: k > 1 }));
   return Object.fromEntries(Object.entries({ idle, fly, reap, cast }).map(([k, v]) => [k, v.map(shade)]));
 }
 const cx0 = () => 26;

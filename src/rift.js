@@ -1807,7 +1807,12 @@ export class Rift {
       const flip = look.flip !== undefined ? look.flip : p.x < m.x;
       let fx = m.x, feet = m.y + m.r * 0.6, sx = 1, sy = 1, rot = 0;
       if (m.frozen <= 0) {
-        if (look.frame !== undefined) { if (look.hover) feet -= look.hover; }
+        if (look.frame !== undefined) {
+          // Movimiento continuo del jefe (flotar, respirar, inclinarse), sin saltos de píxel.
+          if (look.hover) feet -= look.hover;
+          if (look.rot) rot = look.rot;
+          if (look.sy) { sy = look.sy; sx = 2 - look.sy; }
+        }
         else if (moving) { feet -= Math.abs(Math.sin(ph)) * scale * 1.2; rot = Math.sin(ph) * 0.06; }
         else { sy = 1 + Math.sin(now * 3 + m.seed) * 0.03; sx = 2 - sy; }
         if (m.windup > 0 && look.frame === undefined) { sx *= 1.08; sy *= 0.9; rot = (flip ? 0.12 : -0.12); }

@@ -204,9 +204,11 @@ export function azrakhar(P, hex) {
     return o;
   }
 
-  const idle = [0, 1, 2, 1].map((k) => front({ lift: -k * 1.4, breath: k * 0.35, sw: k * 0.5 }));
-  const fly = [-9, -3, 5, 0].map((l, i) => front({ lift: l, fold: l > 0 ? 0.4 : 0, tuck: 1, sw: i % 2, hy: 2 }));
-  const cast = [0, 1, 2].map((k) => front({ lift: -2 - k, raised: true, glow: k > 0, breath: 0.5 }));
-  const charge = [0, 1, 2].map((k) => side({ wingUp: [0, 1.5, 0.5][k], reach: [0, 2, 1][k], legBack: [0, 2, 1][k] }));
+  // Ciclos con muchos fotogramas y parámetros senoidales: el bucle no tiene saltos.
+  const cyc = (n, fn) => Array.from({ length: n }, (_, i) => fn(Math.sin((i / n) * Math.PI * 2), Math.cos((i / n) * Math.PI * 2), i));
+  const idle = cyc(8, (s, c) => front({ lift: -1.5 - 1.6 * s, breath: 0.4 + 0.4 * s, sw: 0.8 * c }));
+  const fly = cyc(8, (s, c) => { const l = -2 - 7.5 * c; return front({ lift: l, fold: Math.max(0, l) / 12, tuck: 1, sw: s, hy: 2 }); });
+  const cast = [0, 1, 2, 3].map((k) => front({ lift: -2 - k * 0.8, raised: k > 0, glow: k > 1, breath: 0.2 * k }));
+  const charge = cyc(6, (s, c) => side({ wingUp: 1 + s, reach: 1 + c, legBack: 1 - c }));
   return Object.fromEntries(Object.entries({ idle, fly, cast, charge }).map(([k, v]) => [k, v.map(shade)]));
 }

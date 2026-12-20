@@ -167,11 +167,13 @@ export function nyxara(P, hex) {
   const ramps = [['s0', 's1', 's2', 's3', 's4'], ['b0', 'b1', 'b2', 'b3', 'b4'], ['w0', 'w1', 'w2', 'w3', 'wb'], ['hr0', 'hr1', 'hr2', 'hr3'], ['h0', 'h1', 'h2', 'h3']].map((r) => r.map((k) => P.col(col(k))));
   const shade = shader(P, ramps);
 
-  const idle = [0, 1, 2, 1].map((k) => front({ lift: -k * 1.2, breath: k * 0.3, sw: k * 0.6, sway: k * 0.4 - 0.4 }));
-  const fly = [-8, -3, 5, 0].map((l, i) => front({ lift: l, fold: l > 0 ? 0.4 : 0, tuck: 1, sw: i % 2, sway: 1 }));
-  const claw = [['rest', 'claw'], ['claw', 'rest'], ['claw', 'claw']].map((pose, i) => front({ lift: -3, pose, stance: 1, sway: i - 1 }));
-  const cast = [0, 1, 2].map((k) => front({ lift: -4 - k, pose: ['up', 'up'], glow: k > 0, breath: 0.4 }));
-  const charge = [0, 1, 2].map((k) => side({ wingUp: [0, 1.5, 0.5][k], reach: [0, 2, 1][k], legBack: [0, 2, 1][k] }));
+  const cyc = (n, fn) => Array.from({ length: n }, (_, i) => fn(Math.sin((i / n) * Math.PI * 2), Math.cos((i / n) * Math.PI * 2), i));
+  const idle = cyc(8, (s, c) => front({ lift: -1.2 - 1.4 * s, breath: 0.3 + 0.3 * s, sw: 0.8 * c, sway: 0.8 * c }));
+  const fly = cyc(8, (s, c) => { const l = -1.5 - 6.5 * c; return front({ lift: l, fold: Math.max(0, l) / 12, tuck: 1, sw: s, sway: 1 + 0.6 * s }); });
+  // Garras: carga el brazo, zarpazo derecho, zarpazo izquierdo y remate con las dos.
+  const claw = [['rest', 'rest', true], ['rest', 'claw'], ['claw', 'rest'], ['claw', 'claw']].map(([a, b, g], i) => front({ lift: -3 - (i % 2), pose: [a, b], glow: !!g, stance: 1, sway: i - 1.5 }));
+  const cast = [0, 1, 2, 3].map((k) => front({ lift: -3 - k, pose: k ? ['up', 'up'] : ['rest', 'rest'], glow: k > 1, breath: 0.15 * k }));
+  const charge = cyc(6, (s, c) => side({ wingUp: 1 + s, reach: 1 + c, legBack: 1 - c }));
   return Object.fromEntries(Object.entries({ idle, fly, claw, cast, charge }).map(([k, v]) => [k, v.map(shade)]));
 }
 
