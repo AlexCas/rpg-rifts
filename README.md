@@ -49,7 +49,7 @@ En el campamento: toca un objeto para ver detalles y compararlo; doble clic para
 
 Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo (la descripción no explica las mecánicas: se descubren peleando): jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con al menos un **primigenio**: los primigenios solo caen aquí, ya no en las grietas.
 
-El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, más 3. Tienen 10 barras de vida, cada una igual a la vida de un Heraldo de ese nivel, y una mecánica al bajar a ciertas barras. El código está en `src/assault.js`.
+El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, más 3. Tienen 10 o 12 barras de vida, cada una igual a la vida de un Heraldo de ese nivel, y una mecánica al bajar a ciertas barras. El código está en `src/assault.js`.
 
 **Azrakhar, el Ala Carmesí** (suelta cascos). Demonio alado. Ataques normales: áreas rojas que estallan, anillo de proyectiles alrededor suyo, rectángulo rojo que dispara hacia el jugador y embestida.
 
@@ -64,7 +64,14 @@ El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, m�
 - **Barra 5, conos**: centro, invulnerable. La arena se divide en 6 conos; se iluminan tres, uno tras otro. Luego, cada 5 s, el área explota y mata a quien no esté en el cono que toca, en el mismo orden (3 explosiones).
 - **Barra 2, frenesí**: ataca más rápido, pega un 20% más y embiste mucho más seguido (con embestidas más largas). Vuelven los tres pilares: hay que hacer que sus embestidas los rompan. Al romper los tres sale del frenesí.
 
-Para probar desde la consola: `__game.startAssault('demonio' | 'sucubo', nivel)`.
+**Morthis, el Segador Velado** (suelta pecheras). Nigromante encapuchado con guadaña. 12 barras. No vuela al centro: se desvanece y reaparece allí. Ataques normales: dos guadañazos en cono avanzando hacia el jugador, una marca roja que sigue al jugador y a los 2 s deja un pozo de veneno que dura 10 s, un muro de proyectiles hacia el jugador, y un ojo sobre él con un área grande que da **Miedo** (el jugador huye sin control unos 2 s).
+
+- **Barra 10, jaulas**: centro, invulnerable. Tres civiles enjaulados alrededor de la arena, unidos a él por un láser verde. Arrastra una jaula a la vez; solo la arrastrada se puede romper. Si llega a él, el civil muere y se cura 1/4 de barra (sin pasar de la barra 11). Termina tras las tres jaulas.
+- **Barra 7, faros**: centro, invulnerable. Tres faros apuntan a sitios al azar (nunca al jefe); cada golpe gira un faro 20° y se fija al apuntar al jefe. Cada 5 s marca al jugador con un pozo de veneno (hay que dejarlos lejos de los faros). Con los tres fijos, los faros se rompen y vuelve a ser vulnerable.
+- **Barra 5, luz**: centro, invulnerable. Ilumina un cono de 120° y gira media vuelta, tres veces; cada giro va a un lado al azar, avisado 1 s antes con flechas. Tocar la luz mata (ignora la vida).
+- **Barra 1, oscuridad**: lleva al jugador con él al centro y deja de ser invulnerable. Solo se ve un círculo alrededor del jefe; ataca en cono cada 2 s y llegan esbirros cuerpo a cuerpo con poca vida (máximo 10 a la vez) hasta que muere.
+
+Para probar desde la consola: `__game.startAssault('demonio' | 'sucubo' | 'necro', nivel)`.
 
 ## Arte
 

@@ -86,6 +86,7 @@ export class Rift {
   targetable(m) { return !m.invuln; }
   renderUnder() {}
   renderOver() {}
+  renderTop() {}
 
   // Rango de un talento del personaje.
   tal(id) { return (this.st.talents && this.st.talents[id]) || 0; }
@@ -400,6 +401,12 @@ export class Rift {
     if (mx || my) { const l = Math.hypot(mx, my); mx /= l; my /= l; }
     // Joystick analógico (táctil): su magnitud va de 0 a 1.
     if (inp.stick && (inp.stick.x || inp.stick.y)) { mx = inp.stick.x; my = inp.stick.y; }
+    // Miedo (Asalto): el jugador huye sin control, alejándose de quien lo asustó.
+    if (p.fear > 0) {
+      p.fear -= dt;
+      const fa = Math.atan2(p.y - p.fearY, p.x - p.fearX);
+      mx = Math.cos(fa); my = Math.sin(fa);
+    }
     p.moving = !!(mx || my);
     if (p.moving) {
       const slow = this.cls === 'centinela' && p.swingT > 0 ? 0.75 : 1;
@@ -1988,6 +1995,7 @@ export class Rift {
     ctx.drawImage(G, p.x - G.width, p.y - G.height, G.width * 2, G.height * 2);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+    this.renderTop(ctx, now);
 
     // Textos flotantes
     ctx.textAlign = 'center';

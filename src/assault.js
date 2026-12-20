@@ -42,6 +42,13 @@ export const ANCIENTS = {
       monje: ['Puños de Nyxara', 'Nudilleras del Ala Violeta'],
     },
   },
+  necro: {
+    name: 'Morthis', title: 'el Segador Velado', slot: 'pecho', spr: 'necro', r: 42, speed: 80, color: '#2a3a2a', teleport: true,
+    bars: 12, thresholds: [['jaulas', 10], ['faros', 7], ['luz', 5], ['oscuridad', 1]],
+    moves: ['reap', 'pools', 'wall', 'fear'],
+    desc: 'Nigromante encapuchado que cosecha las almas perdidas en el Velo. Su guadaña es más antigua que el propio campamento.',
+    primalNames: ['Manto del Segador', 'Coraza de Morthis', 'Sudario Verde'],
+  },
 };
 // Orden de las ranuras en el menú del portal.
 export const ANCIENT_SLOTS = ['casco', 'arma', 'pecho', 'guantes', 'botas', 'anillo', 'amuleto'];
@@ -68,6 +75,7 @@ export class Assault extends Rift {
     this.newlyExplored = this.map.floor.slice();
     this.pools = []; // áreas de color de la barra 3 de Azrakhar
     this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = []; // mecánicas de Nyxara
+    this.marks = []; this.poisons = []; // pozos de veneno de Morthis
     this.bowls = [];
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2 + Math.PI / 10;
@@ -123,6 +131,7 @@ export class Assault extends Rift {
   }
   targetable(m) {
     if (m.invuln || m.hidden) return false;
+    if (m.role === 'faro') return !m.locked;
     if (m.shieldT > 0) return false;
     const g = this.boss;
     if (m === g && g.mech && g.mech.kind === 'colores' && this.player.colorBuff !== g.tint) return false;
@@ -130,6 +139,19 @@ export class Assault extends Rift {
   }
   damageMonster(m, hit, opts = {}) {
     const g = this.boss;
+    // Faros (barra 7 de Morthis): cada golpe los gira un poco; no reciben daño.
+    if (m.role === 'faro') {
+      if (m.locked || m.rotCd > 0) return;
+      m.rotCd = 0.3;
+      m.beamA += FARO_STEP;
+      const want = Math.atan2(g.y - m.y, g.x - m.x);
+      if (Math.abs(angDiff(m.beamA, want)) < FARO_LOCK) {
+        m.beamA = want; m.locked = true;
+        this.effects.push({ kind: 'ring', x: m.x, y: m.y - 40, r: 70, t: 0.5, max: 0.5, color: '#fff0a0' });
+        if (this.monsters.filter((q) => q.role === 'faro').every((q) => q.locked)) this.lightsDone(g);
+      }
+      return;
+    }
     if (m === g && m.hp > 0) {
       if (g.hidden) return;
       if (g.mech && g.mech.kind === 'colores' && !g.invuln && this.player.colorBuff !== g.tint) {
@@ -165,6 +187,10 @@ export class Assault extends Rift {
       guia: `${N} invoca tres pilares: lleva cada orbe al pilar de su color sin que te toque.`,
       simon: `${N} divide la arena: recuerda los conos que se iluminan y párate en ellos en orden.`,
       frenesi: `¡${N} entra en frenesí! Haz que sus embestidas rompan los pilares.`,
+      jaulas: `${N} encadena a tres civiles: ¡rompe la jaula que arrastra antes de que llegue a él!`,
+      faros: `${N} se envuelve en sombras: golpea los faros hasta que lo alumbren.`,
+      luz: `${N} alza su linterna: ¡escóndete de la luz!`,
+      oscuridad: `${N} te arrastra a la oscuridad…`,
     }[kind];
     if (kind === 'frenesi') {
       // El frenesí no la lleva al centro ni la hace invulnerable.
@@ -181,6 +207,7 @@ export class Assault extends Rift {
     this.player.colorBuff = null;
     this.pools = [];
     this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = [];
+    this.monsters = this.monsters.filter((m) => !(m.role === 'jaula' || m.role === 'faro'));
     if (kind === 'colores') this.onMessage(`${this.A.name} pierde su resplandor`, '#ffd23a');
     else if (kind === 'frenesi') this.onMessage(`${this.A.name} sale del frenesí`, '#ffd23a');
     else this.onMessage(`${this.A.name} vuelve a ser vulnerable`, '#ffd23a');
@@ -224,7 +251,7 @@ export class Assault extends Rift {
       if (g.frenzy && Math.random() < 0.6) mv = 'charge';
       g.move = g.lastMove = mv;
       g.aimA = Math.atan2(p.y - g.y, p.x - g.x);
-      g.windup = { blast: 0.35, nova: 0.9, volley: 0.9, charge: 0.85, claws: 0.6, blink: 0.4, bolts: 0.45 }[mv];
+      g.windup = { blast: 0.35, nova: 0.9, volley: 0.9, charge: 0.85, claws: 0.6, blink: 0.4, bolts: 0.45, reap: 0.6, pools: 0.4, wall: 0.8, fear: 1.3 }[mv];
       if (mv === 'blink') { g.hidden = true; this.effects.push({ kind: 'poof', x: g.x, y: g.y, t: 0.4, color: '#5a1a4a' }); }
       return;
     }
@@ -287,9 +314,153 @@ export class Assault extends Rift {
         const t = 1.0 + i * 0.09;
         this.hazards.push({ owner: 'enemy', x, y, r: 70, t, max: t, dmg: g.dmg * 1.8, color: '#c050ff', kind: 'blast', bolt: cols });
       }
+    } else if (g.move === 'reap' || g.move === 'reap2') {
+      // Dos guadañazos avanzando hacia el jugador.
+      this.effects.push({ kind: 'slash', x: g.x, y: g.y - 20, a: g.aimA, arc: REAP_ARC, r: REAP_R, t: 0.25, max: 0.25, dir: g.move === 'reap' ? 1 : -1, color: '#9dffb0' });
+      if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (REAP_R + p.r) ** 2 && Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), g.aimA)) < REAP_ARC / 2) this.damagePlayer(g.dmg * 1.5, g, true);
+      this.move(g, Math.cos(g.aimA) * 70, Math.sin(g.aimA) * 70);
+      this.shake = Math.max(this.shake, 5);
+      if (g.move === 'reap') { g.move = 'reap2'; g.aimA = Math.atan2(p.y - g.y, p.x - g.x); g.windup = 0.45; }
+    } else if (g.move === 'pools') {
+      this.markPlayer();
+    } else if (g.move === 'wall') {
+      // Muro de proyectiles hacia donde estaba el jugador.
+      const n = 13, a = g.aimA, nx = -Math.sin(a), ny = Math.cos(a);
+      for (let i = 0; i < n; i++) {
+        const o = (i - (n - 1) / 2) * (WALL_W * 2 / (n - 1));
+        this.projectiles.push({ x: g.x + nx * o, y: g.y + ny * o, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, r: 10, dmg: g.dmg * 1.1, life: WALL_LEN / 300, owner: 'enemy', src: g, color: '#70ff90' });
+      }
+    } else if (g.move === 'fear') {
+      // El ojo: quien esté dentro del área huye sin control.
+      this.effects.push({ kind: 'ring', x: g.x, y: g.y, r: FEAR_R, t: 0.4, max: 0.4, color: '#70ff90' });
+      if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (FEAR_R + p.r) ** 2) {
+        p.fear = 2.2; p.fearX = g.x; p.fearY = g.y;
+        this.text(p.x, p.y - 40, 'Miedo', '#9dffb0', 15);
+      }
     }
   }
   chargeLen(g) { return g.frenzy ? CHARGE_LEN * 1.25 : CHARGE_LEN; }
+
+  // ---------- Morthis: veneno, jaulas, faros, luz y oscuridad ----------
+  markPlayer() { this.marks.push({ x: this.player.x, y: this.player.y, t: MARK_TIME }); }
+  update(dt) {
+    super.update(dt);
+    if (this.state === 'complete') return;
+    const p = this.player, g = this.boss;
+    // Marcas rojas que siguen al jugador y dejan un pozo de veneno.
+    for (const mk of this.marks) {
+      mk.t -= dt;
+      const f = 1 - Math.exp(-dt * 6);
+      mk.x += (p.x - mk.x) * f; mk.y += (p.y - mk.y) * f;
+      if (mk.t <= 0) { mk.dead = true; this.poisons.push({ x: mk.x, y: mk.y, r: POISON_R, life: POISON_LIFE, tick: 0 }); }
+    }
+    this.marks = this.marks.filter((mk) => !mk.dead);
+    for (const po of this.poisons) {
+      po.life -= dt; po.tick -= dt;
+      if (po.tick <= 0) {
+        po.tick = 0.5;
+        if (!p.dead && g && dist2(p.x, p.y, po.x, po.y) < (po.r + p.r * 0.5) ** 2) this.damagePlayer(g.dmg * 0.5, null);
+      }
+    }
+    this.poisons = this.poisons.filter((po) => po.life > 0);
+    for (const m of this.monsters) if (m.rotCd > 0) m.rotCd -= dt;
+  }
+  lightsDone(g) {
+    for (const m of this.monsters) if (m.role === 'faro') this.effects.push({ kind: 'poof', x: m.x, y: m.y, t: 0.5, color: '#fff0a0' });
+    this.endMech(g);
+  }
+  spawnCages(g) {
+    const a0 = Math.random() * Math.PI * 2;
+    const cages = [];
+    for (let i = 0; i < 3; i++) {
+      const a = a0 + (i * Math.PI * 2) / 3;
+      const c = this.spawnMonster('grunt', { x: CX + Math.cos(a) * R * 0.8, y: CY + Math.sin(a) * R * 0.8 }, { name: 'Jaula' });
+      Object.assign(c, { role: 'jaula', fixed: true, spr: 'jaula', sprScale: 3, r: 22, color: '#6a6a7a', xp: 0, progress: 0, aggro: true });
+      c.hp = c.maxHp = g.bar * 0.1;
+      c.shieldT = Infinity; // solo se puede romper la que está siendo arrastrada
+      this.effects.push({ kind: 'poof', x: c.x, y: c.y, t: 0.5, color: '#70ff90' });
+      cages.push(c);
+    }
+    return cages;
+  }
+  spawnBeacons(g) {
+    const a0 = Math.random() * Math.PI * 2;
+    for (let i = 0; i < 3; i++) {
+      const a = a0 + (i * Math.PI * 2) / 3;
+      const f = this.spawnMonster('grunt', { x: CX + Math.cos(a) * R * 0.62, y: CY + Math.sin(a) * R * 0.62 }, { name: 'Faro' });
+      Object.assign(f, { role: 'faro', fixed: true, spr: 'pilar_faro', sprScale: 4, r: 24, color: '#e0b030', xp: 0, progress: 0, aggro: true, locked: false, rotCd: 0 });
+      f.hp = f.maxHp = 1e30;
+      // Ningún faro empieza apuntando al jefe.
+      const toBoss = Math.atan2(g.y - f.y, g.x - f.x);
+      f.beamA = toBoss + (Math.random() < 0.5 ? 1 : -1) * rand(0.9, Math.PI);
+    }
+  }
+  inLight(g, M) {
+    const p = this.player;
+    return Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), M.a)) < LIGHT_ARC / 2;
+  }
+  updateNecro(g, M, dt) {
+    const p = this.player;
+    if (M.kind === 'jaulas') {
+      const c = M.cages[M.cur];
+      if (!c) { this.endMech(g); return; }
+      if (c.hp <= 0) return; // ya liberado (killMonster avanza)
+      c.shieldT = 0;
+      const dx = g.x - c.x, dy = g.y - c.y, d = Math.hypot(dx, dy);
+      c.x += (dx / d) * CAGE_PULL * dt; c.y += (dy / d) * CAGE_PULL * dt;
+      if (d < g.r + 26) {
+        // El civil muere: el jefe se cura un cuarto de barra.
+        c.hp = 0; c.dead = true;
+        this.effects.push({ kind: 'poof', x: c.x, y: c.y, t: 0.5, color: '#3a9a50' });
+        const before = g.hp;
+        g.hp = Math.min((this.thresholdBars('jaulas') + 1) * g.bar, g.hp + g.bar * 0.25);
+        if (g.hp > before) this.text(g.x, g.y - 80, `+${fmt(g.hp - before)}`, '#60ff90', 15);
+        this.onMessage('Un civil ha muerto', '#ff6060');
+        this.nextCage(g, M);
+      }
+    } else if (M.kind === 'faros') {
+      M.markT -= dt;
+      if (M.markT <= 0 && !p.dead) { M.markT = 5; this.markPlayer(); }
+    } else if (M.kind === 'luz') {
+      M.step_t -= dt;
+      const lethal = M.step === 'turn' || M.step === 'hold';
+      if (M.step === 'turn') M.a += M.dir * (LIGHT_TURN / LIGHT_TURN_T) * dt;
+      if (lethal && !p.dead && this.inLight(g, M)) { this.killPlayer('La luz te ha petrificado'); return; }
+      if (M.step_t > 0) return;
+      if (M.step === 'warn' || M.step === 'hold') {
+        if (M.turns >= 3) { this.endMech(g); return; }
+        M.step = 'ind'; M.step_t = 1; M.dir = Math.random() < 0.5 ? 1 : -1;
+      } else if (M.step === 'ind') { M.step = 'turn'; M.step_t = LIGHT_TURN_T; }
+      else if (M.step === 'turn') { M.step = 'hold'; M.step_t = 0.8; M.turns++; }
+    } else if (M.kind === 'oscuridad') {
+      // Ataques en cono cada 2 s y esbirros que no dejan de llegar (máximo 10).
+      if (g.windup > 0) {
+        g.windup -= dt;
+        if (g.windup <= 0) {
+          this.effects.push({ kind: 'slash', x: g.x, y: g.y - 20, a: g.aimA, arc: DARK_ARC, r: DARK_R, t: 0.3, max: 0.3, dir: 1, color: '#9dffb0' });
+          if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (DARK_R + p.r) ** 2 && Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), g.aimA)) < DARK_ARC / 2) this.damagePlayer(g.dmg * 2, g, true);
+          this.shake = Math.max(this.shake, 6);
+        }
+      }
+      M.coneT -= dt;
+      if (M.coneT <= 0 && !p.dead) { M.coneT = 2; g.move = 'darkcone'; g.aimA = Math.atan2(p.y - g.y, p.x - g.x); g.windup = 0.9; }
+      M.spawnT -= dt;
+      if (M.spawnT <= 0) {
+        M.spawnT = 1.1;
+        if (this.monsters.filter((m) => m.role === 'esbirro').length < 10) {
+          const a = Math.random() * Math.PI * 2;
+          const m = this.spawnMonster('grunt', { x: CX + Math.cos(a) * R * 0.92, y: CY + Math.sin(a) * R * 0.92 }, { name: 'Esbirro' });
+          Object.assign(m, { role: 'esbirro', xp: 0, progress: 0, aggro: true, speed: 125 });
+          m.hp = m.maxHp = g.bar * 0.015;
+          m.dmg = g.dmg * 0.35;
+        }
+      }
+    }
+  }
+  nextCage(g, M) {
+    M.cur++;
+    if (M.cur >= M.cages.length) this.endMech(g);
+  }
 
   // Daño que ignora armadura, esquiva y escudos (mecánicas que castigan errores).
   trueDamage(amount, why) {
@@ -336,7 +507,12 @@ export class Assault extends Rift {
     if (M.phase === 'move') {
       // Vuela al centro, invulnerable.
       const dx = CX - g.x, dy = CY - g.y, d = Math.hypot(dx, dy), step = 420 * dt;
-      if (d > step) { g.x += (dx / d) * step; g.y += (dy / d) * step; return; }
+      if (this.A.teleport && d > step) {
+        // Morthis no vuela: se desvanece y reaparece en el centro.
+        this.effects.push({ kind: 'poof', x: g.x, y: g.y, t: 0.5, color: '#3a9a50' });
+        g.x = CX; g.y = CY;
+        this.effects.push({ kind: 'poof', x: g.x, y: g.y, t: 0.5, color: '#3a9a50' });
+      } else if (d > step) { g.x += (dx / d) * step; g.y += (dy / d) * step; return; }
       g.x = CX; g.y = CY;
       M.phase = 'run'; M.t = 0;
       this.shake = 10;
@@ -362,9 +538,23 @@ export class Assault extends Rift {
         M.seq = [];
         while (M.seq.length < 3) { const c = (Math.random() * M.n) | 0; if (c !== M.seq[M.seq.length - 1]) M.seq.push(c); }
         M.showI = 0; M.showT = 1.0; M.step = 'show'; M.lit = -1;
+      } else if (M.kind === 'jaulas') {
+        M.cages = this.spawnCages(g); M.cur = 0;
+      } else if (M.kind === 'faros') {
+        this.spawnBeacons(g); M.markT = 2;
+      } else if (M.kind === 'luz') {
+        M.a = Math.random() * Math.PI * 2; M.step = 'warn'; M.step_t = 1.5; M.turns = 0;
+      } else if (M.kind === 'oscuridad') {
+        // Se lleva al jugador al centro con él; ya puede recibir daño.
+        g.invuln = false;
+        this.effects.push({ kind: 'poof', x: p.x, y: p.y, t: 0.5, color: '#3a9a50' });
+        p.x = CX; p.y = CY + 170; p.fear = 0;
+        this.effects.push({ kind: 'poof', x: p.x, y: p.y, t: 0.5, color: '#3a9a50' });
+        M.coneT = 1; M.spawnT = 0.5;
       }
       return;
     }
+    if (M.kind === 'jaulas' || M.kind === 'faros' || M.kind === 'luz' || M.kind === 'oscuridad') { this.updateNecro(g, M, dt); return; }
     if (M.kind === 'patron') this.updatePattern(g, M, dt);
     else if (M.kind === 'guia') this.updateGuide(g, M, dt);
     else if (M.kind === 'simon') this.updateSimon(g, M, dt);
@@ -595,6 +785,19 @@ export class Assault extends Rift {
       this.shake = Math.max(this.shake, 6);
       return;
     }
+    if (m.role === 'jaula') {
+      // Civil liberado: Morthis pasa a la siguiente jaula.
+      this.effects.push({ kind: 'poof', x: m.x, y: m.y, t: 0.5, color: '#fff0a0' });
+      this.text(m.x, m.y - 50, 'Civil liberado', '#9dffb0', 15);
+      const g = this.boss;
+      if (g && g.mech && g.mech.kind === 'jaulas') this.nextCage(g, g.mech);
+      return;
+    }
+    if (m.role === 'esbirro') {
+      this.kills++;
+      this.effects.push({ kind: 'poof', x: m.x, y: m.y, t: 0.4, color: '#3a9a50' });
+      return;
+    }
     if (m === this.boss) {
       this.kills++;
       this.xp += m.xp * scale.xp(this.L);
@@ -613,6 +816,8 @@ export class Assault extends Rift {
   }
   playerDies() {
     super.playerDies();
+    this.player.fear = 0;
+    this.marks = []; this.poisons = [];
     this.pools = []; this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = [];
   }
   completeRift() {
@@ -621,7 +826,7 @@ export class Assault extends Rift {
     this.monsters = [];
     this.hazards = [];
     this.projectiles = [];
-    this.pools = [];
+    this.pools = []; this.marks = []; this.poisons = [];
     this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = [];
     this.player.colorBuff = null;
     this.shake = 15;
@@ -710,8 +915,32 @@ export class Assault extends Rift {
       ctx.beginPath(); ctx.ellipse(p.x, p.y + 10, 22, 9, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.globalAlpha = 1;
     }
+    // Pozos de veneno y marcas rojas que siguen al jugador (Morthis).
+    for (const po of this.poisons) {
+      const fade = Math.min(1, po.life / 0.8);
+      ctx.globalAlpha = 0.42 * fade; ctx.fillStyle = '#2f9a3a';
+      ctx.beginPath(); ctx.ellipse(po.x, po.y, po.r, po.r * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.8 * fade; ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(po.x, po.y, po.r, po.r * 0.75, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#b8ffb0';
+      for (let k = 0; k < 5; k++) {
+        const ph = (now * 0.8 + k * 0.37 + po.x * 0.01) % 1;
+        const bx = po.x + Math.cos(k * 2.4 + po.y) * po.r * 0.55, by = po.y + Math.sin(k * 1.7 + po.x) * po.r * 0.4 - ph * 14;
+        ctx.globalAlpha = (1 - ph) * 0.9 * fade;
+        ctx.beginPath(); ctx.arc(bx, by, 2 + 3 * ph, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    for (const mk of this.marks) {
+      const k = 1 - mk.t / MARK_TIME;
+      ctx.globalAlpha = 0.18 + 0.2 * k; ctx.fillStyle = '#ff2020';
+      ctx.beginPath(); ctx.ellipse(mk.x, mk.y, POISON_R, POISON_R * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = '#ff5040'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(mk.x, mk.y, POISON_R * k, POISON_R * 0.75 * k, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
     if (g && g.hp > 0) {
       const M = g.mech;
+      if (M && M.phase === 'run' && (M.kind === 'faros' || M.kind === 'luz')) this.renderLights(ctx, g, M, now);
       // Giro: todo rojo salvo el cono verde.
       if (M && M.kind === 'giro' && M.phase === 'run') {
         const a0 = M.a - SPIN_ARC / 2, a1 = M.a + SPIN_ARC / 2, warn = M.wait > 0;
@@ -749,6 +978,15 @@ export class Assault extends Rift {
           ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.arc(g.x, g.y, CLAW_R, g.aimA - CLAW_ARC / 2, g.aimA + CLAW_ARC / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
         } else if (tele === 'blinkHit') {
           ctx.beginPath(); ctx.arc(g.x, g.y, BLINK_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (tele === 'reap' || tele === 'reap2' || tele === 'darkcone') {
+          const r = tele === 'darkcone' ? DARK_R : REAP_R, arc = tele === 'darkcone' ? DARK_ARC : REAP_ARC;
+          ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.arc(g.x, g.y, r, g.aimA - arc / 2, g.aimA + arc / 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else if (tele === 'wall') {
+          ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.aimA);
+          ctx.beginPath(); ctx.rect(0, -WALL_W, WALL_LEN, WALL_W * 2); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        } else if (tele === 'fear') {
+          ctx.beginPath(); ctx.arc(g.x, g.y, FEAR_R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         }
         ctx.setLineDash([]);
       }
@@ -779,6 +1017,49 @@ export class Assault extends Rift {
     ctx.restore();
   }
 
+  // Haces de los faros (barra 7) y cono de luz de Morthis (barra 5).
+  renderLights(ctx, g, M, now) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const cone = (x, y, a, arc, r, col, al) => {
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, col + al + ')'); gr.addColorStop(1, col + '0)');
+      ctx.fillStyle = gr;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, a - arc / 2, a + arc / 2); ctx.closePath(); ctx.fill();
+    };
+    if (M.kind === 'faros') {
+      for (const f of this.monsters) {
+        if (f.role !== 'faro') continue;
+        cone(f.x, f.y - 40, f.beamA, 0.32, f.locked ? Math.hypot(g.x - f.x, g.y - f.y) + 40 : R * 1.3, 'rgba(255,230,140,', f.locked ? 0.55 : 0.35);
+      }
+    } else {
+      const lethal = M.step === 'turn' || M.step === 'hold';
+      cone(g.x, g.y, M.a, LIGHT_ARC, R * 2.1, 'rgba(255,245,190,', lethal ? 0.75 : 0.22 + 0.1 * Math.sin(now * 10));
+      if (M.step === 'ind') {
+        // Indicador de 1 s con el sentido del giro.
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#fff6c0'; ctx.globalAlpha = 0.7 + 0.3 * Math.sin(now * 16);
+        for (let k = 0; k < 3; k++) {
+          const rr = R * (0.3 + 0.2 * k), ah = M.a + M.dir * (LIGHT_ARC / 2 + 0.1);
+          const x = g.x + Math.cos(ah) * rr, y = g.y + Math.sin(ah) * rr, t = ah + (M.dir * Math.PI) / 2;
+          ctx.save(); ctx.translate(x, y); ctx.rotate(t);
+          ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -13); ctx.lineTo(-10, 13); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+    ctx.restore();
+  }
+  // Oscuridad (última barra de Morthis): solo se ve alrededor del jefe.
+  renderTop(ctx, now) {
+    const g = this.boss;
+    if (!g || g.hp <= 0 || !g.mech || g.mech.kind !== 'oscuridad' || g.mech.phase !== 'run') return;
+    const hole = 280 + 12 * Math.sin(now * 2), big = 2400;
+    const gr = ctx.createRadialGradient(g.x, g.y, hole * 0.55, g.x, g.y, hole);
+    gr.addColorStop(0, 'rgba(2,4,6,0)'); gr.addColorStop(1, 'rgba(2,4,6,0.97)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(g.x - big, g.y - big, big * 2, big * 2);
+  }
   renderSimon(ctx, g, M, now) {
     const w = (Math.PI * 2) / M.n, RR = R + 4;
     for (let i = 0; i < M.n; i++) {
@@ -853,8 +1134,27 @@ export class Assault extends Rift {
     } else if (M && M.kind === 'guia' && M.phase === 'run' && M.idx < 3 && M.pause < 1) {
       this.drawOrb(ctx, g.x, g.y - 50, M.order[M.idx], 4 + 9 * (1 - Math.max(0, M.pause)), now);
     }
+    // Ojo sobre Morthis antes del miedo.
+    if (g.windup > 0 && g.move === 'fear') {
+      const ey = g.y - 175, open = Math.min(1, (1.3 - g.windup) / 0.5);
+      ctx.fillStyle = '#0a140c'; ctx.beginPath(); ctx.ellipse(g.x, ey, 30, 16 * open + 1, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7dff8a'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#c8ffb0'; ctx.beginPath(); ctx.arc(g.x, ey, 8 * open, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(g.x, ey, 2.5, 7 * open, 0, 0, Math.PI * 2); ctx.fill();
+    }
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
+    // Láser verde de Morthis a cada jaula.
+    if (M && M.kind === 'jaulas') {
+      for (const c of M.cages || []) {
+        if (c.hp <= 0) continue;
+        const pulled = c === M.cages[M.cur];
+        for (const [w, col, al] of [[pulled ? 12 : 7, '#30c050', 0.3], [pulled ? 5 : 3, '#70ff90', 0.8], [2, '#e8ffe8', 1]]) {
+          ctx.globalAlpha = al * (0.75 + 0.25 * Math.sin(now * 25 + c.x)); ctx.strokeStyle = col; ctx.lineWidth = w;
+          ctx.beginPath(); ctx.moveTo(g.x, g.y - 60); ctx.lineTo(c.x, c.y - 30); ctx.stroke();
+        }
+      }
+    }
     // Rayos: mago → pilar (frío) y pilar → jefe (cura).
     for (const m of this.monsters) {
       if (m.role !== 'mago' || m.hp <= 0 || !m.pillar || m.pillar.hp <= 0) continue;
@@ -886,6 +1186,15 @@ const BLINK_R = 125; // golpe al reaparecer a la espalda
 const HEAL_ORB_SPEED = 120, HEAL_ORB = 0.3; // orbes del mago (barra 10): velocidad y curación en barras
 const GUIDE_SPEED = 160, GUIDE_TIME = 5; // orbe que persigue (barra 7)
 const SIMON_TIME = 5; // segundos entre explosiones de los conos (barra 5)
+// Morthis
+const REAP_R = 200, REAP_ARC = 1.9; // guadañazos
+const WALL_W = 170, WALL_LEN = 520; // muro de proyectiles (medio ancho, alcance)
+const FEAR_R = 280; // área del ojo
+const MARK_TIME = 2, POISON_R = 70, POISON_LIFE = 10; // marca roja y pozo de veneno
+const FARO_STEP = Math.PI / 9, FARO_LOCK = 0.21; // giro por golpe (20°) y tolerancia para fijarse
+const CAGE_PULL = 45; // velocidad con la que arrastra cada jaula
+const LIGHT_ARC = (Math.PI * 2) / 3, LIGHT_TURN = Math.PI, LIGHT_TURN_T = 2.2; // cono de luz (barra 5)
+const DARK_R = 320, DARK_ARC = 1.2; // conos en la oscuridad (barra 1)
 // Curación por mago vivo, en fracción de una barra por segundo. Con un juego limpio (unos 20 s para
 // los 4 magos y pilares) el jefe recupera alrededor de media barra.
 const MAGE_HEAL = 0.01; // segundos entre resplandores de la barra 3
