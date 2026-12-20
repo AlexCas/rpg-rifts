@@ -11,12 +11,16 @@ export const PROGRESS_GOAL = 100;
 // Cuánto progreso total se reparte en el mapa (más del 100% para que no haga falta matar todo).
 export const PROGRESS_PLACED = 165;
 
+// Multiplicador global del daño de los enemigos (+10%).
+export const ENEMY_DMG = 1.1;
+
 // Escalado por profundidad de la grieta (L). La vida crece más rápido que el equipo,
 // lo que crea un "muro" natural que el jugador empuja optimizando su build.
 export const scale = {
   hp: (L) => Math.pow(1.17, L - 1),
   // El daño crece al mismo ritmo que la vida y armadura del equipo, para que la defensa no se dispare.
-  dmg: (L) => Math.pow(1.11, L - 1),
+  // ENEMY_DMG sube el daño de todas las criaturas y jefes por igual.
+  dmg: (L) => ENEMY_DMG * Math.pow(1.11, L - 1),
   item: (L) => Math.pow(1.12, L - 1),
   xp: (L) => 1 + 0.25 * (L - 1),
 };
