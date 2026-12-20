@@ -1,7 +1,10 @@
 // Punto de entrada: entrada, bucle principal, HUD y el campamento (hub).
 import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale } from './config.js';
 import { Rift, fmt } from './rift.js';
-import { SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, isMythic } from './loot.js';
+import {
+  SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, isMythic,
+  effAffix, effMin, effMax, effArmor, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
+} from './loot.js';
 import { initSprites, itemIcon, skillIcon, spriteURL } from './sprites.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter } from './save.js';
 
@@ -15,6 +18,7 @@ let rift = null;
 let paused = false;
 let selectedLevel = Math.max(1, profile.maxLevel);
 let selected = null; // { from: 'inv'|'eq', key }
+let tab = 'equipo'; // equipo | herrero | encantador
 const INV_MAX = 40;
 
 // ---------- Entrada ----------
@@ -139,6 +143,7 @@ function startRift(level) {
 function endRift(r) {
   profile.runs++;
   const gained = addXp(profile, r.xp);
+  profile.gold = (profile.gold || 0) + (r.gold || 0);
   let unlocked = 0;
   if (r.completed && !r.failed) {
     const frac = r.timeLeft / RIFT_TIME;
@@ -163,6 +168,7 @@ function endRift(r) {
     <div class="results-row"><span>Enemigos eliminados</span><b>${r.kills}</b></div>
     <div class="results-row"><span>Muertes</span><b>${r.deaths}</b></div>
     <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
+    <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${legs ? ` (${legs} mítico${legs > 1 ? 's' : ''})` : ''}</b></div>
     ${unlocked ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">Desbloqueada hasta la profundidad ${profile.maxLevel} (+${unlocked})</div>` : ''}
     ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
@@ -362,48 +368,98 @@ function renderHub() {
     const sel = selected && selected.from === 'inv' && selected.key === it.id;
     invCells.push(`<div class="slot filled ${sel ? 'selected' : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(it.slot, c, it.cls)}" alt=""></div>`);
   }
+  const TABS = { equipo: 'Equipo', herrero: 'Herrero', encantador: 'Encantador' };
   $('hub-right').innerHTML = `
-    <h2>Equipo</h2>
+    <div class="tabs">${Object.entries(TABS).map(([k, n]) => `<button class="tab ${tab === k ? 'on' : ''}" data-tab="${k}">${n}</button>`).join('')}
+      <span class="gold">${fmt(profile.gold || 0)} oro</span></div>
+    ${tab === 'herrero' ? '<div class="muted tab-help">El herrero mejora un objeto hasta +10: cada nivel da +10% al daño del arma y a la armadura, y +5% a sus atributos.</div>' : ''}
+    ${tab === 'encantador' ? '<div class="muted tab-help">El encantador cambia un atributo del objeto por otro al azar que no tenga. Cada encantamiento en el mismo objeto cuesta más.</div>' : ''}
+    <h3>Equipado</h3>
     <div class="equip-grid">${eqCells}</div>
     <h3>Inventario (${profile.inventory.length}/${INV_MAX})
-      <button id="btn-salvage-all" style="float:right;font-size:11px;padding:2px 8px">Desechar todo menos míticos</button></h3>
+      ${tab === 'equipo' ? '<button id="btn-salvage-all" style="float:right;font-size:11px;padding:2px 8px">Desechar todo menos míticos</button>' : ''}</h3>
     <div class="inv-grid">${invCells.join('')}</div>
     <div id="item-detail">${renderSelected(st)}</div>`;
+  for (const el of document.querySelectorAll('[data-tab]')) el.onclick = () => { tab = el.dataset.tab; renderHub(); };
   for (const el of document.querySelectorAll('[data-eq]')) {
     el.onclick = () => { selected = profile.equipped[el.dataset.eq] ? { from: 'eq', key: el.dataset.eq } : null; renderHub(); };
   }
   for (const el of document.querySelectorAll('[data-inv]')) {
     el.onclick = () => { selected = { from: 'inv', key: Number(el.dataset.inv) }; renderHub(); };
-    el.ondblclick = () => equip(Number(el.dataset.inv));
+    el.ondblclick = () => { if (tab === 'equipo') equip(Number(el.dataset.inv)); };
   }
-  $('btn-salvage-all').onclick = () => {
+  const bsa = $('btn-salvage-all');
+  if (bsa) bsa.onclick = () => {
+    const out = profile.inventory.filter((i) => !isMythic(i.rarity));
+    profile.gold += out.reduce((t, i) => t + salvageValue(i), 0);
     profile.inventory = profile.inventory.filter((i) => isMythic(i.rarity));
     selected = null; saveProfile(); renderHub();
   };
   const be = $('btn-equip'); if (be) be.onclick = () => equip(selected.key);
   const bs = $('btn-salvage'); if (bs) bs.onclick = () => {
+    const it = profile.inventory.find((i) => i.id === selected.key);
+    if (it) profile.gold += salvageValue(it);
     profile.inventory = profile.inventory.filter((i) => i.id !== selected.key);
     selected = null; saveProfile(); renderHub();
   };
+  const bu = $('btn-upgrade'); if (bu) bu.onclick = () => {
+    const it = selectedItem(); const cost = upgradeCost(it);
+    if (profile.gold < cost || !upgradeItem(it)) return;
+    profile.gold -= cost; saveProfile(); renderHub();
+  };
+  for (const b of document.querySelectorAll('[data-ench]')) {
+    b.onclick = () => {
+      const it = selectedItem(); const cost = enchantCost(it);
+      if (profile.gold < cost) return;
+      profile.gold -= cost; reEnchant(it, Number(b.dataset.ench));
+      lastEnch = { id: it.id, i: Number(b.dataset.ench) };
+      saveProfile(); renderHub();
+    };
+  }
+}
+let lastEnch = null;
+
+function selectedItem() {
+  if (!selected) return null;
+  return selected.from === 'eq' ? profile.equipped[selected.key] : profile.inventory.find((i) => i.id === selected.key);
 }
 
-function itemCard(it, extra = '') {
+function itemCard(it, extra = '', opts = {}) {
   const R = RARITY[it.rarity];
   let main = '';
-  if (it.slot === 'arma') main = `<div class="main">${it.min}–${it.max} daño</div>`;
-  else if (it.baseArmor) main = `<div class="main">${it.baseArmor} armadura</div>`;
+  if (it.slot === 'arma') main = `<div class="main">${effMin(it)}–${effMax(it)} daño</div>`;
+  else if (it.baseArmor) main = `<div class="main">${effArmor(it)} armadura</div>`;
   return `<div class="item-card">
-    <div class="name" style="color:${R.color}"><img class="icon-img small" src="${itemIcon(it.slot, R.color, it.cls)}" alt=""> ${it.name}</div>
+    <div class="name" style="color:${R.color}"><img class="icon-img small" src="${itemIcon(it.slot, R.color, it.cls)}" alt=""> ${it.name}${it.up ? ` <span class="up">+${it.up}</span>` : ''}</div>
     <div class="sub">${R.name} · ${SLOTS[it.slot]} · Nivel de objeto ${it.ilvl}</div>
     ${main}
-    ${it.affixes.map((a) => `<div class="aff">${affixLabel(a)}</div>`).join('')}
+    ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}</span>${opts.ench ? `<button data-ench="${i}" ${profile.gold < opts.ench ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
     ${it.power ? `<div class="power">${powerText(it.power, profile.cls)}</div>` : ''}
     ${extra}
   </div>`;
 }
 
 function renderSelected(st) {
-  if (!selected) return '<div class="muted" style="margin-top:10px">Toca un objeto para ver detalles y compararlo.</div>';
+  if (!selected) return `<div class="muted" style="margin-top:10px">${tab === 'equipo' ? 'Toca un objeto para ver detalles y compararlo.' : tab === 'herrero' ? 'Toca un objeto para mejorarlo.' : 'Toca un objeto para encantarlo.'}</div>`;
+  const sel = selectedItem();
+  if (!sel) return '';
+  if (tab === 'herrero') {
+    const up = sel.up || 0, cost = upgradeCost(sel);
+    let preview = '';
+    if (up < MAX_UPGRADE) {
+      const next = { ...sel, up: up + 1 };
+      if (sel.slot === 'arma') preview = `${effMin(sel)}–${effMax(sel)} → <b>${effMin(next)}–${effMax(next)}</b> daño`;
+      else if (sel.baseArmor) preview = `${effArmor(sel)} → <b>${effArmor(next)}</b> armadura`;
+      else preview = 'Atributos +5%';
+    }
+    return itemCard(sel, up >= MAX_UPGRADE ? '<div class="muted" style="margin-top:8px">Mejora máxima alcanzada.</div>'
+      : `<div class="upgrade-box"><div>Mejorar a <b class="up">+${up + 1}</b>: ${preview}</div>
+         <button id="btn-upgrade" class="smith" ${profile.gold < cost ? 'disabled' : ''}>Mejorar · ${fmt(cost)} oro</button></div>`);
+  }
+  if (tab === 'encantador') {
+    const cost = enchantCost(sel);
+    return itemCard(sel, `<div class="muted" style="margin-top:8px">Cambiar un atributo cuesta <b style="color:#ffd23a">${fmt(cost)} oro</b>${sel.ench ? ` (encantado ${sel.ench} ${sel.ench > 1 ? 'veces' : 'vez'})` : ''}.</div>`, { ench: cost });
+  }
   if (selected.from === 'eq') {
     const it = profile.equipped[selected.key];
     return it ? itemCard(it, '<div class="muted">Equipado</div>') : '';
@@ -419,7 +475,7 @@ function renderSelected(st) {
   };
   const cmp = `<div style="margin-top:8px">${delta(st.dps, st2.dps, 'daño por segundo')}${delta(st.maxHp, st2.maxHp, 'vida')}${delta(st.armor, st2.armor, 'armadura')}</div>`;
   const cur = profile.equipped[it.slot];
-  return itemCard(it, cmp + `<div class="actions"><button id="btn-equip">Equipar</button><button id="btn-salvage" class="danger">Desechar</button></div>`)
+  return itemCard(it, cmp + `<div class="actions"><button id="btn-equip">Equipar</button><button id="btn-salvage" class="danger">Desechar (+${fmt(salvageValue(it))} oro)</button></div>`)
     + (cur ? `<div class="muted" style="margin-top:8px">Equipado actualmente:</div>${itemCard(cur)}` : '');
 }
 

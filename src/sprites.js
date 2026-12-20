@@ -74,6 +74,7 @@ const ART = {
   skull: { pal: { k: K, b: '#8a8270', B: '#b0a890' }, frames: [['.kkkk.', 'kBBBbk', 'kBkkBk', 'kbBBbk', '.kbbk.']] },
   bones: { pal: { k: K, b: '#7a7262', B: '#a09880' }, frames: [['kk....kk', 'kBkkkkBk', 'kbBBBBbk', 'kk....kk']] },
   torch: { pal: { k: K, w: '#5a3a20', f: '#ff8a2a', F: '#ffe080' }, frames: [['.Ff.', 'fFFf', '.ff.', 'kwwk', '.kw.', '.kw.']] },
+  gold: { pal: { k: K, g: '#c99a20', G: '#ffe060', w: '#fff8c0' }, frames: [['...kkk...', '..kGwGk..', '.kkGGgkk.', 'kGwGkGGgk', 'kgGgkgGgk', '.kkkkkkk.']] },
   candle: { pal: { k: K, c: '#c8b890', f: '#ffb040', F: '#fff0a0' }, frames: [['.F.', 'ff.', '.k.', 'kck', 'kck', 'kkk']] },
 };
 
@@ -149,7 +150,7 @@ export const SPR = {};
 const iconCache = {};
 
 export function initSprites() {
-  for (const k of ['player', 'centinela', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'globe', 'skull', 'bones', 'torch', 'candle']) SPR[k] = makeSet(ART[k]);
+  for (const k of ['player', 'centinela', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold']) SPR[k] = makeSet(ART[k]);
   // Variantes de color para élites.
   SPR.grunt_marcado = makeSet(ART.grunt, { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' });
   SPR.archer_marcado = makeSet(ART.archer, { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' });

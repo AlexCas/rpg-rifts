@@ -4,7 +4,7 @@ import {
   scale, MONSTERS, ELITE_AFFIXES, PYLONS, CLASSES,
 } from './config.js';
 import { generateMap } from './map.js';
-import { rollItem, armorReduction, RARITY, isMythic } from './loot.js';
+import { rollItem, armorReduction, RARITY, isMythic, goldScale } from './loot.js';
 import { SPR } from './sprites.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -31,6 +31,7 @@ export class Rift {
     this.failed = false;
     this.kills = 0;
     this.xp = 0;
+    this.gold = 0;
     this.loot = [];
     this.monsters = [];
     this.projectiles = [];
@@ -603,13 +604,22 @@ export class Rift {
     // Botín
     if (m.guardian) {
       for (let i = 0; i < 6; i++) this.dropItem(m.x + rand(-60, 60), m.y + rand(-60, 60), 0.15);
+      for (let i = 0; i < 5; i++) this.dropGold(m.x + rand(-50, 50), m.y + rand(-50, 50), 8);
       this.completeRift();
       return;
     }
     if (m.elite === 'rare') { this.dropItem(m.x, m.y, 0.05); this.dropItem(m.x + 20, m.y, 0.05); }
     else if (m.elite === 'champion') { if (Math.random() < 0.6) this.dropItem(m.x, m.y, 0.03); }
     else if (Math.random() < 0.035) this.dropItem(m.x, m.y, 0);
+    if (m.elite === 'rare') this.dropGold(m.x, m.y, 12);
+    else if (m.elite === 'champion') this.dropGold(m.x, m.y, 4);
+    else if (Math.random() < 0.3) this.dropGold(m.x, m.y, m.elite === 'minion' ? 1.5 : 1);
     if (Math.random() < (m.elite ? 0.4 : 0.08)) this.drops.push({ kind: 'globe', x: m.x + rand(-15, 15), y: m.y + rand(-15, 15), bob: Math.random() * 6 });
+  }
+  dropGold(x, y, mult) {
+    const amount = Math.max(1, Math.round(rand(2, 6) * mult * goldScale(this.L)));
+    const dx = x + rand(-14, 14), dy = y + rand(-14, 14);
+    this.drops.push({ kind: 'gold', amount, x: this.wallAt(dx, dy) ? x : dx, y: this.wallAt(dx, dy) ? y : dy, bob: Math.random() * 6 });
   }
   dropItem(x, y, bonus) {
     const it = rollItem(this.L, bonus, this.cls);
@@ -645,11 +655,14 @@ export class Rift {
     if (this.ended) return;
     this.ended = true;
     // Recoger todo el botín que quede en el suelo.
-    for (const d of this.drops) if (d.kind === 'item') this.loot.push(d.item);
+    for (const d of this.drops) {
+      if (d.kind === 'item') this.loot.push(d.item);
+      else if (d.kind === 'gold') this.gold += d.amount;
+    }
     this.drops = [];
     this.onEnd({
       completed, failed: this.failed, level: this.L, elapsed: this.elapsed, timeLeft: Math.max(0, this.time),
-      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot,
+      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold,
     });
   }
 
@@ -904,10 +917,13 @@ export class Rift {
     if (p.dead) return;
     for (const d of this.drops) {
       d.bob += dt * 4;
-      const r = d.kind === 'globe' ? 55 : 45;
+      const r = d.kind === 'item' ? 45 : d.kind === 'gold' ? 80 : 55;
       if (dist2(p.x, p.y, d.x, d.y) < r * r) {
         d.taken = true;
-        if (d.kind === 'globe') {
+        if (d.kind === 'gold') {
+          this.gold += d.amount;
+          this.text(p.x + rand(-10, 10), p.y - 34, `+${fmt(d.amount)} oro`, '#ffd23a', 12);
+        } else if (d.kind === 'globe') {
           const heal = p.maxHp * 0.25;
           p.hp = Math.min(p.maxHp, p.hp + heal);
           this.text(p.x, p.y - 30, `+${fmt(heal)}`, '#50ff70', 15);
@@ -1056,7 +1072,10 @@ export class Rift {
 
     // Botín en el suelo
     for (const d of this.drops) {
-      if (d.kind === 'globe') {
+      if (d.kind === 'gold') {
+        this.drawSprite(ctx, SPR.gold, 0, d.x, d.y, 3, false);
+        if (Math.sin(d.bob * 1.5) > 0.9) { ctx.fillStyle = '#fff8c0'; ctx.fillRect(Math.round(d.x) + 3, Math.round(d.y) - 14, 3, 3); }
+      } else if (d.kind === 'globe') {
         this.drawSprite(ctx, SPR.globe, 0, d.x, d.y - Math.round(Math.sin(d.bob)) * 3, 3, false);
       } else {
         const R = RARITY[d.item.rarity];

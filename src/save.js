@@ -18,6 +18,7 @@ export function newCharacter(cls) {
     inventory: [],
     best: {}, // profundidad -> segundos
     runs: 0,
+    gold: 0,
   };
 }
 
@@ -49,7 +50,10 @@ function readRoot() {
         for (const it of [...ch.inventory, ...Object.values(ch.equipped)]) if (it && it.slot === 'arma' && !it.cls) it.cls = cls;
         return { version: 2, balance: 2, active: cls, chars: { [cls]: ch } };
       }
-      if (p && p.version === 2 && p.chars) return p;
+      if (p && p.version === 2 && p.chars) {
+        for (const ch of Object.values(p.chars)) ch.gold = ch.gold || 0;
+        return p;
+      }
     }
   } catch (e) { /* guardado corrupto: empezar de cero */ }
   return newRoot();

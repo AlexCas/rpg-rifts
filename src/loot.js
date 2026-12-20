@@ -75,6 +75,14 @@ export function rollRarity(bonus = 0) {
   return 'magico';
 }
 
+function rollAffixValue(a, item) {
+  const s = scale.item(item.ilvl) * RARITY[item.rarity].mult;
+  let v = rnd(a.min, a.max) * (item.rarity === 'primigenio' ? 1.3 : 1);
+  if (a.scaled) v *= s;
+  const d = a.dec ?? 0;
+  return Math.max(d ? 0.1 : 1, Number(v.toFixed(d)));
+}
+
 export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
   const R = RARITY[rarity];
   const s = scale.item(ilvl) * R.mult;
@@ -90,11 +98,7 @@ export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
   const pool = AFFIXES.slice();
   for (let i = 0; i < R.affixes && pool.length; i++) {
     const a = pool.splice((Math.random() * pool.length) | 0, 1)[0];
-    let v = rnd(a.min, a.max) * (rarity === 'primigenio' ? 1.3 : 1);
-    if (a.scaled) v *= s;
-    const d = a.dec ?? 0;
-    v = Math.max(d ? 0.1 : 1, Number(v.toFixed(d)));
-    item.affixes.push({ id: a.id, v });
+    item.affixes.push({ id: a.id, v: rollAffixValue(a, item) });
   }
   if (isMythic(rarity)) {
     item.power = pick(Object.keys(POWERS));
@@ -109,6 +113,47 @@ export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
 
 export function rollItem(ilvl, rarityBonus = 0, cls = 'arcanista') {
   return makeItem(pick(Object.keys(SLOTS)), ilvl, rollRarity(rarityBonus), cls);
+}
+
+// ---------- Herrero, encantador y oro ----------
+export const MAX_UPGRADE = 10;
+// Cada mejora del herrero suma +10% al daño del arma y a la armadura base, y +5% a los atributos.
+export const baseMult = (it) => 1 + 0.1 * (it.up || 0);
+export const affixMult = (it) => 1 + 0.05 * (it.up || 0);
+export function effAffix(it, a) {
+  const def = AFFIXES.find((x) => x.id === a.id);
+  const d = def.dec ?? 0;
+  return { id: a.id, v: Number((a.v * affixMult(it)).toFixed(d)) };
+}
+export const effMin = (it) => Math.round(it.min * baseMult(it));
+export const effMax = (it) => Math.round(it.max * baseMult(it));
+export const effArmor = (it) => Math.round((it.baseArmor || 0) * baseMult(it));
+
+const RARITY_COST = { comun: 0.6, magico: 1, raro: 1.6, mitico: 3, primigenio: 4.5 };
+export const goldScale = (L) => Math.pow(1.15, L - 1);
+export function upgradeCost(it) {
+  const n = (it.up || 0) + 1;
+  return Math.round(40 * Math.pow(n, 1.7) * RARITY_COST[it.rarity] * scale.item(it.ilvl));
+}
+export function enchantCost(it) {
+  return Math.round(60 * RARITY_COST[it.rarity] * scale.item(it.ilvl) * (1 + 0.5 * (it.ench || 0)));
+}
+export function salvageValue(it) {
+  return Math.round(8 * RARITY_COST[it.rarity] * RARITY_COST[it.rarity] * scale.item(it.ilvl) * (1 + 0.3 * (it.up || 0)));
+}
+export function upgradeItem(it) {
+  if ((it.up || 0) >= MAX_UPGRADE) return false;
+  it.up = (it.up || 0) + 1;
+  return true;
+}
+// Cambia el atributo i por otro al azar que el objeto no tenga.
+export function reEnchant(it, i) {
+  const have = new Set(it.affixes.map((a) => a.id));
+  const pool = AFFIXES.filter((a) => !have.has(a.id));
+  const a = pick(pool);
+  it.affixes[i] = { id: a.id, v: rollAffixValue(a, it) };
+  it.ench = (it.ench || 0) + 1;
+  return it.affixes[i];
 }
 
 export function affixLabel(a) {
@@ -137,9 +182,9 @@ export function computeStats(profile, equipped = profile.equipped) {
   for (const slot of Object.keys(SLOTS)) {
     const it = equipped[slot];
     if (!it) continue;
-    if (slot === 'arma') { st.min = it.min; st.max = it.max; }
-    if (it.baseArmor) st.armor += it.baseArmor;
-    for (const a of it.affixes) st[a.id] += a.v;
+    if (slot === 'arma') { st.min = effMin(it); st.max = effMax(it); }
+    if (it.baseArmor) st.armor += effArmor(it);
+    for (const a of it.affixes) st[a.id] += effAffix(it, a).v;
     if (it.power) st.powers.add(it.power);
   }
   const p = profile.paragon;
