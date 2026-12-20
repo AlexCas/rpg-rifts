@@ -292,11 +292,11 @@ export class Assault extends Rift {
       g.cvx = Math.cos(g.aimA) * 930; g.cvy = Math.sin(g.aimA) * 930; g.charging = this.chargeLen(g) / 930; g.chargeHit = false;
       this.shake = Math.max(this.shake, 6);
     } else if (g.move === 'claws' || g.move === 'claws2') {
-      // Doble zarpazo en cono hacia el jugador; el segundo vuelve a apuntar.
+      // Doble zarpazo en cono hacia el jugador; el segundo repite la dirección del primero.
       g.swingAt = this.elapsed; this.slashFx('claw', g, CLAW_R, g.move === 'claws' ? 1 : -1, 0.26, { kind: 'slash', x: g.x, y: g.y - 20, a: g.aimA, arc: CLAW_ARC, r: CLAW_R, t: 0.22, max: 0.22, dir: g.move === 'claws' ? 1 : -1, color: '#ff70c0' });
       if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (CLAW_R + p.r) ** 2 && Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), g.aimA)) < CLAW_ARC / 2) this.damagePlayer(g.dmg * 1.4, g, true);
       this.shake = Math.max(this.shake, 4);
-      if (g.move === 'claws') { g.move = 'claws2'; g.aimA = Math.atan2(p.y - g.y, p.x - g.x); g.windup = 0.45; }
+      if (g.move === 'claws') { g.move = 'claws2'; g.windup = 0.45; }
     } else if (g.move === 'blink') {
       // Reaparece a la espalda del jugador y golpea en un área.
       const back = p.facing + Math.PI, pos = this.clampIn(p.x + Math.cos(back) * 90, p.y + Math.sin(back) * 90, g.r);
