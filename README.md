@@ -88,6 +88,9 @@ Todo el pixel art (personaje, criaturas, Heraldo, altares, iconos y texturas de 
 - Animaciones con huesos del Arcanista y el Centinela: reposo (4 cuadros), caminar (4) y ataque (4).
 - Efectos de habilidades hechos en código, cuadro por cuadro: explosión de fuego, cometas, meteoro con cola, llamas, anillo de escarcha, torbellino de acero, onda de polvo, humo, curación y saetas.
 
+- Los tres bestiarios de las grietas (Osario, Colmena de Ceniza y Abismo Ahogado), con sus jefes, pintados en código desde sus hojas de referencia en `tools/mobs/osario.mjs`, `colmena.mjs` y `abismo.mjs`: reposo (4 cuadros), caminar (6) y ataque (4: los dos primeros al preparar el golpe, los dos últimos al soltarlo); los jefes tienen además un conjuro (4) para los ataques a distancia. Los élites (azul «marcado» y dorado «jefe») son la misma pintura recoloreada. El juego los dibuja a escala 2 (`MOB_SCALE`).
+- El campamento según su hoja de referencia: el Herrero martillando en su yunque y la Encantadora con su remolino de runas (`tools/mobs/campamento.mjs`), y el decorado en `tools/mobs/decor.mjs`: la Grieta de Umbra con sus piedras rúnicas, el arco del Asalto, la forja, la pared de herramientas, el banco, la mesa rúnica, el cristal, la fogata, tiendas, pinos, estatuas, faroles, cajas, barriles y las baldosas de hierba, tierra y losa.
+
 Para regenerarlos: `node tools/build-art.mjs` (con `--preview` guarda hojas de vista previa en `/tmp/cx`). Si `assets/` no carga, el juego usa los sprites dibujados en código.
 
 ## Diseño
