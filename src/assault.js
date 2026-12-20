@@ -239,7 +239,7 @@ export class Assault extends Rift {
         else if (g.mech && g.mech.kind === 'frenesi') { g.charging = 0; this.endMech(g); return; }
       }
       if (!g.chargeHit && dist2(g.x, g.y, p.x, p.y) < (g.r + p.r) ** 2) { g.chargeHit = true; this.damagePlayer(g.dmg * 1.6, g, true); }
-      if (Math.random() < 0.6) this.puffAt(g.x, g.y + 20, this.A.spr === 'sucubo' ? 'pink' : 'red', 0.3);
+      if (Math.random() < 0.6) if (!this.fx(this.A.spr === 'sucubo' ? 'streak_pink' : 'streak_red', g.x - g.cvx * 0.1, g.y - 10 - g.cvy * 0.1, g.r * 1.3, 0.3, { a: Math.atan2(g.cvy, g.cvx), add: true, alpha: 0.75 })) this.puffAt(g.x, g.y + 20, 'red', 0.3);
       return;
     }
     if (g.atkT <= 0 && !p.dead) {
@@ -461,6 +461,26 @@ export class Assault extends Rift {
   nextCage(g, M) {
     M.cur++;
     if (M.cur >= M.cages.length) this.endMech(g);
+  }
+
+  // Animaciones propias del jefe (Azrakhar): reposo, vuelo, brazos en alto y embestida de perfil.
+  spriteFor(m, now = 0, moving = false) {
+    const g = this.boss, A = m === g && SPR.banim && SPR.banim[this.A.spr];
+    if (!A) return super.spriteFor(m);
+    const M = g.mech, t = this.elapsed;
+    const pick = (set, fps) => ({ set, scale: BOSS_SCALE, frame: Math.floor(t * fps) % set.frames.length });
+    if (A.charge && (g.charging > 0 || (g.windup > 0 && g.move === 'charge'))) {
+      const a = g.charging > 0 ? Math.atan2(g.cvy, g.cvx) : g.aimA;
+      return { ...pick(A.charge, g.charging > 0 ? 14 : 4), flip: Math.cos(a) < 0 };
+    }
+    const casting = (g.windup > 0 && ['blast', 'nova', 'volley'].includes(g.move)) || g.volley || g.windupMech > 0 || (M && M.phase === 'run' && (M.kind === 'colores' || M.kind === 'pilares'));
+    if (A.cast && casting) {
+      const k = g.windup > 0 ? 1 + (Math.floor(t * 10) % 2) : 1 + (Math.floor(t * 4) % 2);
+      return { set: A.cast, scale: BOSS_SCALE, frame: g.windup > 0 && g.windup > 0.25 && g.move !== 'blast' ? 0 : k, hover: 0 };
+    }
+    const flying = M && M.phase === 'move' || (M && M.kind === 'giro' && M.phase === 'run');
+    if (A.fly && (flying || moving)) return { ...pick(A.fly, flying ? 12 : 9), hover: 10 + Math.sin(t * 9) * 4 };
+    return pick(A.idle, 5);
   }
 
   // ---------- Efectos (sprites de Codixel; si no cargan, formas simples) ----------
@@ -1224,6 +1244,7 @@ export class Assault extends Rift {
 
 // Tamaños de las telegrafías (deben coincidir con los ataques).
 const NOVA_R = 270;
+const BOSS_SCALE = 3; // escala de los jefes con animaciones de Codixel
 const VOLLEY_LEN = 470, VOLLEY_W = 78;
 const CHARGE_LEN = 420;
 const SPIN_LAP = 8; // segundos por vuelta del cono

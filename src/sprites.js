@@ -415,9 +415,12 @@ export async function loadArt(base = 'assets/') {
       new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = base + 'art.png'; }),
     ]);
     const cut = (m) => m.f.map(([x, y]) => variant({ width: m.w, height: m.h }, (c) => c.drawImage(img, x, y, m.w, m.h, 0, 0, m.w, m.h)));
-    SPR.anim = {}; SPR.fx = {};
+    SPR.anim = {}; SPR.fx = {}; SPR.banim = {};
     for (const [name, m] of Object.entries(meta)) {
       if (name.startsWith('fx_')) { SPR.fx[name.slice(3)] = setFromFrames(cut(m)); continue; }
+      // Animaciones de jefes: ba_<sprite>_<animación> (por ejemplo ba_demonio_fly).
+      const ba = name.match(/^ba_([a-z]+)_([a-z]+)$/);
+      if (ba) { ((SPR.banim[ba[1]] = SPR.banim[ba[1]] || {}))[ba[2]] = setFromFrames(cut(m)); continue; }
       const mm = name.match(/^(player|centinela|gunner|monje)_(idle|walk|attack)$/);
       if (mm) { (SPR.anim[mm[1]] = SPR.anim[mm[1]] || {})[mm[2]] = setFromFrames(cut(m)); continue; }
       if (SPR[name]) SPR[name] = setFromFrames(cut(m));

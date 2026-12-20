@@ -51,7 +51,7 @@ Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir a
 
 El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, más 3. Tienen 10 o 12 barras de vida, cada una igual a la vida de un Heraldo de ese nivel, y una mecánica al bajar a ciertas barras. El código está en `src/assault.js`.
 
-**Azrakhar, el Ala Carmesí** (suelta cascos). Demonio alado. Ataques normales: áreas rojas que estallan, anillo de proyectiles alrededor suyo, rectángulo rojo que dispara hacia el jugador y embestida.
+**Azrakhar, el Ala Carmesí** (suelta cascos). Demonio alado. Su sprite y sus animaciones (reposo, vuelo, brazos en alto al lanzar y embestida de perfil) están pintados en código con Codixel en `tools/azrakhar.mjs`, a partir de la hoja de referencia; la embestida deja una estela de fuego. Ataques normales: áreas rojas que estallan, anillo de proyectiles alrededor suyo, rectángulo rojo que dispara hacia el jugador y embestida.
 
 - **Barra 7, pilares**: vuela al centro, invulnerable. Aparecen 4 pilares con un mago cada uno; mientras un mago vive, su pilar es inmune y cura al jefe un 1% de barra por segundo (sin pasar de la barra 8); jugando bien, el jefe recupera alrededor de media barra. Al morir el mago, el pilar se puede romper, y al romperse estalla alrededor. Termina al caer los 4 pilares.
 - **Barra 5, giro**: vuela al centro, invulnerable. Toda la arena se vuelve roja salvo un cono verde que da dos vueltas completas hacia el mismo lado (derecha o izquierda, al azar al empezar; ningún texto lo dice: se ve en las flechas del cono). Fuera del cono se recibe mucho daño.

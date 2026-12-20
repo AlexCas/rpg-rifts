@@ -7,6 +7,7 @@
 import { createRequire } from 'module';
 import { writeFileSync, mkdirSync } from 'fs';
 import { ART, K, SPRITE_NAMES, VARIANTS } from '../src/sprites.js';
+import { azrakhar } from './azrakhar.mjs';
 
 const require = createRequire(import.meta.url);
 const P = require('./vendor/codixel/pixel.js');
@@ -427,6 +428,23 @@ function lightning(W, H, frames, cols, seed = 5) {
   return out;
 }
 
+// Estela de embestida: llamarada alargada que se afina hacia atrás (mira a la derecha).
+function streak(L, H, frames, cols, seed = 12) {
+  const out = [];
+  for (let i = 0; i < frames; i++) {
+    const u = i / (frames - 1), fade = 1 - u;
+    out.push(fieldFrame(L, H, (dx, dy, x) => {
+      const t = x / L; // 0 atrás, 1 delante
+      const half = (H / 2) * (0.25 + 0.75 * Math.pow(t, 0.7)) * (1 - 0.3 * u);
+      const n = fbm(x * 0.15 - u * 3, dy * 0.4, 3, seed);
+      const v = 1 - Math.abs(dy) / Math.max(0.5, half);
+      if (v <= 0) return 0;
+      return (v * (0.35 + 0.75 * t) + (n - 0.5) * 0.6) * (0.35 + 0.65 * fade);
+    }, cols, { cut: 0.2 + 0.25 * u }));
+  }
+  return out;
+}
+
 // Charco de veneno que burbujea (bucle). Visto desde arriba, achatado.
 function venomPool(R, frames) {
   const W = R * 2 + 2, H = Math.round(R * 1.5) + 2, out = [];
@@ -529,7 +547,17 @@ entries.fx_holy = burst(40, 8, HOLY, { seed: 21, tongues: 0.6, hollow: 0.85 });
 entries.fx_spark = burst(8, 4, HOLY, { seed: 23, tongues: 0.9, hollow: 0.4 });
 entries.fx_impact = burst(8, 5, DUST, { seed: 14, tongues: 0.9, hollow: 0.7 });
 // Antiguos
-entries.fx_hellfire = burst(30, 9, CRIMSON, { seed: 31, tongues: 0.7, hollow: 0.6 });
+// Azrakhar pintado con Codixel (hoja de referencia): reposo, vuelo, brazos en alto y embestida de perfil.
+{
+  const az = azrakhar(P, hex), pol = (f) => polish(f, { lit: [70, 40, 50], rim: 0.18 });
+  for (const [k, fr] of Object.entries(az)) entries['ba_demonio_' + k] = fr.map(pol);
+  const sheet = [];
+  for (const [k, fr] of Object.entries(az)) fr.forEach((f, i) => sheet.push({ buf: pol(f), label: i ? '' : k.toUpperCase(), scale: 5 }));
+  P.save(P.sheet(sheet, { cols: 4, gap: 6 }), '/tmp/cx/prev-azrakhar.png');
+}
+entries.fx_hellfire = burst(30, 9, CRIMSON, { seed: 31, tongues: 1.15, hollow: 0.75 });
+entries.fx_streak_red = streak(40, 14, 5, CRIMSON.slice(1));
+entries.fx_streak_pink = streak(40, 14, 5, PINK.slice(1), 13);
 entries.fx_vburst = burst(24, 8, VIOLET, { seed: 33, tongues: 0.8, hollow: 0.75 });
 entries.fx_vbolt = lightning(22, 80, 5, VIOLET);
 entries.fx_claw = crescent(30, 6, PINK, 1.7, { thick: 0.26, seed: 7 });
