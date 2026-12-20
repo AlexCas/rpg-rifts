@@ -180,6 +180,21 @@ export const ART = {
       ['...........b......b...........', '..........bb......bb..........', '..........bBkkkkkkBb..........', '..........kkhhhhhhkk..........', '.........khhhhhhhhhhk.........', '........khhhhhhhhhhhhk........', '..kkkk..khhsssssssshhk..kkkk..', '.kWWWWkkkhseSssssSeshkkkWWWWk.', 'kWwwwwwWkhhsssssssshhkWwwwwwWk', 'kWwwwwwwWkhhssmmsshhkWwwwwwwWk', 'kWwwwwwwwkhkksssskkhkwwwwwwwWk', 'kWwwwwwwwwkkdsddsdkkwwwwwwwwWk', 'kWwkwwkwwkssddDDddsskwwkwwkwWk', 'kWk.kk.kkssksdDDdsksskk.kk.kWk', 'kk......kssdgDDDDgdssk......kk', '........kckddddddddkck........', '........kcksDDddDDskck........', '.........kksdDDDDdskk.........', '..........kdddDDdddk..........', '..........kddDDDDddk..........', '..........kddddddddk..........', '..........kssk..kssk..........', '..........kssk..kssk..........', '..........ksk....ksk..........', '..........kSk....kSk..........', '.........kddk....kddk.........'],
     ],
   },
+  // Morthis, el Segador Velado: nigromante de capucha negra, ojos verdes y una guadaña enorme.
+  necro: {
+    pal: { k: K, H: '#2e2c3a', h: '#16141c', d: '#040406', E: '#7dff8a', G: '#3a9a50', w: '#4a3424', S: '#d0d8e0', s: '#7a8490', p: '#b8c0a8' },
+    frames: [
+      ['...........kkkkkkkkkkkkkk.....', '..........kSSSSSSSSSSSSSS.....', '........kSSssssssssssskkwk....', '.......kSkkkkkkk.......kwk....', '......kSkHHHHHHHk......kwk....', '......kHhhhhhhhhHk.....kwk....', '......kHhkkkkkkhHk.....kwk....', '.....kHhkddddddkhHk....kwk....', '.....kHhkdEddEdkhHk....kwk....', '.....kHhkddddddkhHk....kwk....', '.....kHhhkddddkhhHk....kwk....', '....kHHhhhkkkkhhhHHk...kwk....', '....kHhhhhhhhhhhhhHk...kwk....', '...kHhhhhhhhhhhhhhhHkkppwk....', '...kHhhhhhhhhhhhhhhHkkppwk....', '...kHhhGhhhhhhhhGhhHk..kwk....', '..kHhhhGhhhhhhhhGhhhHk.kwk....', '..kHhhhGhhhhhhhhGhhhHk.kwk....', '..kHhhhGhhhhhhhhGhhhHk.kwk....', '..kHhhhhGhhhhhhGhhhhHk.kwk....', '..kHhhhhGhhhhhhGhhhhHk.kwk....', '..kHhhhhhGhhhhGhhhhhHk.kwk....', '..kkHhhhhGhhhhGhhhhHkk.kwk....', '...kHkhhkGkhhkGkhhkHk..kwk....', '...kk.kk.kk..kk.kk.kk..kwk....'],
+      ['...........kkkkkkkkkkkkkk.....', '..........kSSSSSSSSSSSSSS.....', '........kSSssssssssssskkwk....', '.......kSkkkkkkk.......kwk....', '......kSkHHHHHHHk......kwk....', '......kHhhhhhhhhHk.....kwk....', '......kHhkkkkkkhHk.....kwk....', '.....kHhkddddddkhHk....kwk....', '.....kHhkdEddEdkhHk....kwk....', '.....kHhkddddddkhHk....kwk....', '.....kHhhkddddkhhHk....kwk....', '....kHHhhhkkkkhhhHHk...kwk....', '....kHhhhhhhhhhhhhHk...kwk....', '...kHhhhhhhhhhhhhhhHkkppwk....', '...kHhhhhhhhhhhhhhhHkkppwk....', '...kHhhGhhhhhhhhGhhHk..kwk....', '..kHhhhGhhhhhhhhGhhhHk.kwk....', '..kHhhhGhhhhhhhhGhhhHk.kwk....', '..kHhhhGhhhhhhhhGhhhHk.kwk....', '..kHhhhhGhhhhhhGhhhhHk.kwk....', '..kHhhhhGhhhhhhGhhhhHk.kwk....', '..kHhhhhhGhhhhGhhhhhHk.kwk....', '..kkHhhhhGhhhhGhhhhHkk.kwk....', '...kHhkhhkGkkGkhhkhHk..kwk....', '....kk.kk.kkkk.kk.kk...kwk....'],
+    ],
+  },
+  // Jaula con un civil dentro (barra 10 de Morthis).
+  jaula: {
+    pal: { k: K, M: '#6a6a7a', m: '#3a3a48', s: '#d0a080', e: '#1a1010', c: '#7a5a3a' },
+    frames: [
+      ['..kkkkkkkkkk..', '.kMMMMMMMMMMk.', '.kmkmkkkmkmkk.', '.km.m.ss.m.mk.', '.km.mssssm.mk.', '.km.mseesm.mk.', '.km.mssssm.mk.', '.km.m.cc.m.mk.', '.km.mccccm.mk.', '.kmcmccccmcmk.', '.km.mccccm.mk.', '.km.m.cc.m.mk.', '.km.mc..cm.mk.', '.kMMMMMMMMMMk.', 'kkkkkkkkkkkkkk'],
+    ],
+  },
   // Mago del culto: encapuchado que canaliza un rayo frío hacia su pilar.
   mago: {
     pal: { k: K, P: '#3a2a6a', p: '#24184a', e: '#7fe8ff', b: '#7fe8ff', B: '#d8fcff', g: '#8a70d0' },
@@ -342,7 +357,7 @@ export const sprName = (cls) => (cls === 'arcanista' || !cls ? 'player' : cls);
 const iconCache = {};
 
 // Sprites base y variantes de color (élites y altares). El generador de arte (tools/build-art.mjs) usa la misma lista.
-export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'sucubo', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
+export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'sucubo', 'necro', 'jaula', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
 export const VARIANTS = {
   grunt_marcado: ['grunt', { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' }],
   archer_marcado: ['archer', { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' }],
@@ -364,6 +379,7 @@ export const VARIANTS = {
   cangrejo_jefe: ['cangrejo', { r: '#5a4210', R: '#9a7a20' }],
   pilar_azul: ['pilar', { C: '#a8d4ff', c: '#3a7aff', r: '#4a9aff' }],
   pilar_verde: ['pilar', { C: '#b0ffc0', c: '#30c050', r: '#50e070' }],
+  pilar_faro: ['pilar', { C: '#fff4b0', c: '#e0b030', r: '#ffd060' }],
   pilar_rojo: ['pilar', { C: '#ffb0a0', c: '#e03030', r: '#ff5040' }],
   altar_ira: ['altar', { c: '#ff4040', C: '#ffa0a0' }],
   altar_viento: ['altar', { c: '#40d0ff', C: '#b0f0ff' }],

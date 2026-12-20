@@ -313,7 +313,7 @@ function updateHud() {
     t.classList.remove('low');
     const left = r.barsLeft();
     $('hud-progress-fill').style.width = (g ? Math.max(0, g.hp) / g.maxHp * 100 : 0) + '%';
-    const mech = g && g.mech ? { pilares: 'Pilares', giro: 'Giro', colores: 'Resplandor', patron: 'Patrón', guia: 'Orbes', simon: 'Conos', frenesi: 'Frenesí' }[g.mech.kind] : '';
+    const mech = g && g.mech ? { pilares: 'Pilares', giro: 'Giro', colores: 'Resplandor', patron: 'Patrón', guia: 'Orbes', simon: 'Conos', frenesi: 'Frenesí', jaulas: 'Jaulas', faros: 'Faros', luz: 'Luz', oscuridad: 'Oscuridad' }[g.mech.kind] : '';
     $('hud-progress-text').textContent = r.state === 'complete' ? (r.died ? 'Derrota' : 'Victoria') : `Barra ${left} de ${r.A.bars}${mech ? ` · ${mech}` : ''}`;
     if (r.guardian && g) {
       bb.classList.remove('hidden');
@@ -347,6 +347,7 @@ function updateHud() {
   }
   const buffs = [];
   for (const k of Object.keys(PYLONS)) if (p.buffs[k] > 0) buffs.push(`<div class="buff" style="border-color:${PYLONS[k].color}">Altar de ${PYLONS[k].name} ${Math.ceil(p.buffs[k])}s</div>`);
+  if (p.fear > 0) buffs.push(`<div class="buff" style="border-color:#7dff8a">Miedo ${Math.ceil(p.fear)}s</div>`);
   if (p.colorBuff) buffs.push(`<div class="buff" style="border-color:${p.colorBuff === 'azul' ? '#4a9aff' : '#ff3a3a'}">Marca ${p.colorBuff === 'azul' ? 'azul' : 'roja'}</div>`);
   if (p.buffs.fury > 0) buffs.push(`<div class="buff" style="border-color:#ff5050">${r.C.skills[4].name} ${Math.ceil(p.buffs.fury)}s</div>`);
   $('buffs').innerHTML = buffs.join('');
