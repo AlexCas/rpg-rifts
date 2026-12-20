@@ -28,6 +28,43 @@ export const MONSTERS = {
   brute: { name: 'Cornúpeta', hp: 170, dmg: 22, speed: 62, radius: 24, color: '#8a4fb8', progress: 4, kind: 'slam', range: 70, atkCd: 2.4, xp: 14 },
 };
 
+// Bestiarios: cada grieta elige uno al abrirse. Todos comparten los papeles y estadísticas de MONSTERS
+// (la dificultad sale solo del escalado por profundidad); cambian el nombre, el sprite y la forma de atacar.
+//  - estilo: variante del ataque de ese papel (ver Rift.updateMonsters / monsterStrike).
+//  - jefe.moves: rotación de golpes del Heraldo de ese bestiario.
+export const BESTIARIES = {
+  osario: {
+    name: 'Osario',
+    mobs: {
+      grunt: { name: 'Gnarlo', spr: 'grunt', estilo: 'basico' },
+      swarm: { name: 'Larva del pozo', spr: 'swarm', estilo: 'basico' },
+      archer: { name: 'Osario tirador', spr: 'archer', estilo: 'flecha', shot: '#e8e0a0' },
+      brute: { name: 'Cornúpeta', spr: 'brute', estilo: 'golpe' },
+    },
+    jefe: { spr: 'guardian', title: 'Heraldo de la Grieta', names: ['Vorgath', 'Mirelda', 'Skarn', 'Ulvash', 'Tessmor', 'Ozzkar'], moves: ['slam', 'ring', 'charge', 'summon', 'slam'], color: '#ff6040' },
+  },
+  colmena: {
+    name: 'Colmena de Ceniza',
+    mobs: {
+      grunt: { name: 'Obrera de ceniza', spr: 'escarabajo', estilo: 'salto' },
+      swarm: { name: 'Chispa alada', spr: 'chispa', estilo: 'zigzag' },
+      archer: { name: 'Escupidor', spr: 'escupidor', estilo: 'acido', shot: '#ff9a30' },
+      brute: { name: 'Mantis carapacho', spr: 'mantis', estilo: 'embestida' },
+    },
+    jefe: { spr: 'reina', title: 'Reina de la Colmena', names: ['Zyrrha', 'Ashkara', 'Vesspa', 'Kethrix', 'Ombrela', 'Thraxa'], moves: ['acid', 'spiral', 'charge', 'summon', 'acid'], color: '#ffa030' },
+  },
+  abismo: {
+    name: 'Abismo Ahogado',
+    mobs: {
+      grunt: { name: 'Ahogado', spr: 'ahogado', estilo: 'barrido' },
+      swarm: { name: 'Sanguijuela', spr: 'sanguijuela', estilo: 'impulsos' },
+      archer: { name: 'Sirena de la marea', spr: 'sirena', estilo: 'abanico', shot: '#7ff0e0' },
+      brute: { name: 'Cangrejo de roca', spr: 'cangrejo', estilo: 'oleada' },
+    },
+    jefe: { spr: 'leviatan', title: 'Leviatán de la Marea', names: ['Thalassor', 'Nhyrra', 'Brakkul', 'Ysmeria', 'Qorvath', 'Undine'], moves: ['whirl', 'wave', 'ring', 'summon', 'whirl'], color: '#60e0d0' },
+  },
+};
+
 export const ELITE_AFFIXES = {
   rapido: { name: 'Veloz', color: '#7fe3ff' },
   fortificado: { name: 'Pétreo', color: '#c9c9c9' },

@@ -145,12 +145,14 @@ function startRift(level) {
   if (touchMode) buildTouch();
   rift = new Rift({
     level, stats, input, cls: profile.cls,
+    // ?bestiario=osario|colmena|abismo fuerza un bestiario (para probar); si no, cada grieta elige uno al azar.
+    bestiary: params.get('bestiario'),
     onEnd: endRift,
     onLoot: (it) => lootLine(it),
     onMessage: (t, c) => message(t, c),
   });
   paused = false;
-  message(`Grieta · Profundidad ${level}`, '#c9a0ff');
+  message(`Grieta · Profundidad ${level} · ${rift.bestiary.name}`, '#c9a0ff');
 }
 
 function endRift(r) {
@@ -255,7 +257,7 @@ function updateHud() {
   t.classList.toggle('low', r.time < 60);
   const pct = Math.min(100, (r.progress / PROGRESS_GOAL) * 100);
   $('hud-progress-fill').style.width = pct + '%';
-  $('hud-progress-text').textContent = r.state === 'running' ? `${pct.toFixed(1)}%` : r.state === 'guardian' ? 'Derrota al Heraldo' : 'Sellada';
+  $('hud-progress-text').textContent = r.state === 'running' ? `${pct.toFixed(1)}%` : r.state === 'guardian' ? `Derrota a ${r.guardian ? r.guardian.name.split(',')[0] : 'el jefe'}` : 'Sellada';
   const bb = $('boss-bar');
   if (r.guardian) {
     bb.classList.remove('hidden');
