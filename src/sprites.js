@@ -4,6 +4,7 @@
 
 export const K = '#0d0910'; // contorno común
 export const CLASS_SCALE = 2; // escala de las clases con arte de Codixel (el resto de sprites va a 3)
+export const MOB_SCALE = 2; // escala de las criaturas, NPC y decorado pintados con Codixel
 
 export const ART = {
   // Arcanista del linaje Velado: capucha, ojos que brillan, báculo con cristal.
@@ -416,9 +417,14 @@ export async function loadArt(base = 'assets/') {
       new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = base + 'art.png'; }),
     ]);
     const cut = (m) => m.f.map(([x, y]) => variant({ width: m.w, height: m.h }, (c) => c.drawImage(img, x, y, m.w, m.h, 0, 0, m.w, m.h)));
-    SPR.anim = {}; SPR.fx = {}; SPR.banim = {};
+    SPR.anim = {}; SPR.fx = {}; SPR.banim = {}; SPR.manim = {}; SPR.cp = {};
     for (const [name, m] of Object.entries(meta)) {
       if (name.startsWith('fx_')) { SPR.fx[name.slice(3)] = setFromFrames(cut(m)); continue; }
+      // Criaturas y NPC pintados con Codixel: ma_<sprite>_<animación> (el sprite puede llevar _marcado o _jefe).
+      const ma = name.match(/^ma_([a-z_]+)_([a-z]+)$/);
+      if (ma) { ((SPR.manim[ma[1]] = SPR.manim[ma[1]] || {}))[ma[2]] = setFromFrames(cut(m)); continue; }
+      // Decorado y baldosas del campamento.
+      if (name.startsWith('cp_')) { SPR.cp[name.slice(3)] = setFromFrames(cut(m)); continue; }
       // Animaciones de jefes: ba_<sprite>_<animación> (por ejemplo ba_demonio_fly).
       const ba = name.match(/^ba_([a-z]+)_([a-z]+)$/);
       if (ba) { ((SPR.banim[ba[1]] = SPR.banim[ba[1]] || {}))[ba[2]] = setFromFrames(cut(m)); continue; }
@@ -444,9 +450,9 @@ export function drawFx(ctx, name, frame, x, y, scale) {
 }
 
 // Primer fotograma de un sprite como data URL (vista previa de clase).
-// Las clases con arte de Codixel usan su primer cuadro de reposo, recortado al personaje.
+// Las clases y los antiguos con arte de Codixel usan su primer cuadro de reposo, recortado al personaje.
 export function spriteURL(name) {
-  const A = SPR.anim && SPR.anim[name];
+  const A = (SPR.anim && SPR.anim[name]) || (SPR.banim && SPR.banim[name]);
   if (A) {
     const f = A.idle.frames[0], d = f.getContext('2d').getImageData(0, 0, f.width, f.height).data;
     let x0 = f.width, y0 = f.height, x1 = -1, y1 = -1;

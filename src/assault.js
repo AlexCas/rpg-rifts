@@ -467,7 +467,7 @@ export class Assault extends Rift {
   // Encima va un movimiento continuo hecho en el juego: flota, respira y se inclina hacia donde se mueve.
   spriteFor(m, now = 0, moving = false) {
     const g = this.boss, A = m === g && SPR.banim && SPR.banim[this.A.spr];
-    if (!A) return super.spriteFor(m);
+    if (!A) return super.spriteFor(m, now, moving);
     const M = g.mech, t = this.elapsed, sc = this.A.sprScaleArt || BOSS_SCALE, fl = this.A.floats;
     // Inclinación suave según la velocidad horizontal.
     const an = g.anim || (g.anim = { t, x: g.x, lean: 0 });

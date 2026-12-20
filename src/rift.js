@@ -5,7 +5,7 @@ import {
 } from './config.js';
 import { generateMap } from './map.js';
 import { rollItem, armorReduction, RARITY, isMythic, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
-import { SPR, drawFx, sprName, CLASS_SCALE, itemTile, orbTile } from './sprites.js';
+import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTile, orbTile } from './sprites.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -1580,17 +1580,44 @@ export class Rift {
     ctx.drawImage(f, -w / 2, -h, w, h);
     ctx.restore();
   }
-  spriteFor(m) {
+  spriteFor(m, now, moving = false) {
     if (m.sprScale) return { set: SPR[m.spr], scale: m.sprScale };
     const base = m.spr;
-    let set = SPR[base];
+    let name = base;
     if (!m.guardian && m.type !== 'swarm') {
-      if (m.elite === 'champion') set = SPR[base + '_marcado'];
-      else if (m.elite === 'rare') set = SPR[base + '_jefe'];
+      if (m.elite === 'champion') name = base + '_marcado';
+      else if (m.elite === 'rare') name = base + '_jefe';
     }
     const defR = m.guardian ? 24 : m.def.radius;
+    const A = SPR.manim && (SPR.manim[name] || SPR.manim[base]);
+    if (A) return this.mobAnim(m, A, now, moving, defR);
+    const set = SPR[name] || SPR[base];
     const scale = Math.max(2, Math.round((m.guardian ? 4 : 3) * (m.r / defR) * 2) / 2);
     return { set, scale };
+  }
+  // Criaturas pintadas con Codixel (tools/mobs): reposo, paso y golpe dibujados cuadro a cuadro.
+  // Preparar el golpe recorre los dos primeros cuadros del ataque; al golpear, los dos últimos.
+  // Los jefes conjuran (cast) en los golpes a distancia.
+  mobAnim(m, A, now, moving, defR) {
+    const scale = Math.max(1.5, Math.round(MOB_SCALE * (m.r / defR) * 4) / 4);
+    if (now === undefined) return { set: A.idle, scale, frame: 0 };
+    const t = now + (m.seed || 0) * 3.1;
+    const cast = m.guardian && A.cast && m.windup > 0 && m.move !== 'slam' && m.move !== 'charge';
+    if (cast) return { set: A.cast, scale, frame: Math.floor(t * 8) % A.cast.frames.length };
+    if (m.strikeT > 0) return { set: A.attack, scale, frame: m.strikeT > 0.075 ? 2 : 3 };
+    if (m.windup > 0) {
+      const tot = m.windTot && m.windTot >= m.windup ? m.windTot : (m.windTot = m.windup);
+      return { set: A.attack, scale, frame: m.windup > tot * 0.5 ? 0 : 1 };
+    }
+    m.windTot = 0;
+    if (m.frozen > 0) return { set: A.idle, scale, frame: 0 };
+    // Se considera que camina un rato después de moverse, para no alternar paso y reposo a saltos.
+    if (moving) m.walkT = now;
+    if (m.walkT !== undefined && now - m.walkT < 0.2) {
+      const fps = Math.max(6, Math.min(14, m.speed / 9));
+      return { set: A.walk, scale, frame: Math.floor(t * fps) % A.walk.frames.length, sy: 1 };
+    }
+    return { set: A.idle, scale, frame: Math.floor(t * 5) % A.idle.frames.length, sy: 1 + Math.sin(now * 3 + (m.seed || 0)) * 0.015 };
   }
   shadow(ctx, x, y, r) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
