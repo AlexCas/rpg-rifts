@@ -81,6 +81,88 @@ export const ART = {
       ['........................', '..h.....h......h.....h..', '..hh....hh....hh....hh..', '...hh...hkkkkkkh...hh...', '....hhkkgAAAAAAgkkhh....', '.....kaAAAAAAAAAAak.....', '.....kaAkkkkkkkkAak.....', '.....kakyykkkkyykak.....', '.....kaAkkkkkkkkAak.....', '......kaAAAAAAAAak......', '..kkkkkkaagaagaakkkkkk..', '.kAAakcccCCCCCCcccakAAk.', 'kAAAakcccCCggCCcccakAAAk', 'kaAAkkccCCCggCCCcckkAAak', 'kaak.kccCCCCCCCCcck.kaak', '.kk..kcccCCCCCCccck..kk.', '.....kdccccccccccdk.....', '.....kaaAk.kk.kAaak.....', '....kaaAak....kaAaak....', '....kkkkk......kkkkk....'],
     ],
   },
+  // ----- Colmena de Ceniza (bestiario alternativo) -----
+  // Obrera de ceniza: escarabajo de caparazón agrietado con brasas.
+  escarabajo: {
+    pal: { k: K, C: '#5e3e2c', c: '#3a2620', h: '#9a6a40', e: '#ffd060', E: '#ff7a20', l: '#2a1a14' },
+    frames: [
+      ['...k......k...', '....k....k....', '....kkkkkk....', '...kCCCCCCk...', '...kCeCCeCk...', '..lkkcccckkl..', '.l.kCChCCCk.l.', '..kCChCECCCk..', '.lkCChCECCCkl.', 'l.kCCCCECCCk.l', '..kcCCCECCck..', '...kccEEcck...', '..l.kkkkkk.l..'],
+      ['...k......k...', '....k....k....', '....kkkkkk....', '...kCCCCCCk...', '...kCeCCeCk...', '.l.kkcccckk.l.', '..lkCChCCCkl..', '..kCChCECCCk..', 'l.kCChCECCCk.l', '.lkCCCCECCCkl.', '..kcCCCECCck..', '...kccEEcck...', '.l..kkkkkk..l.'],
+    ],
+  },
+  // Chispa alada: avispa de fuego.
+  chispa: {
+    pal: { k: K, E: '#ff7a20', F: '#ffd040', C: '#3a2620', e: '#fff0a0', w: '#c8b890', W: '#f0e8c8', l: '#2a1a14' },
+    frames: [
+      ['....wW.Ww...', '...wWWkWWw..', '.kkkkkkkkkk.', 'kEEkEEkCCekk', 'kFEkFEkCCCk.', '.kkkkkkkkk..', '..l.l..l....'],
+      ['............', '............', '.kkkkkkkkkk.', 'kEEkEEkCCekk', 'kFEkFEkCCCk.', '.kkwWWkWWw..', '..lwWw.Ww...'],
+    ],
+  },
+  // Escupidor: insecto hinchado con un saco de ácido ardiente.
+  escupidor: {
+    pal: { k: K, C: '#5e3e2c', c: '#3a2620', e: '#ffd060', d: '#1a0e0a', E: '#d86a18', F: '#ffb030', l: '#2a1a14' },
+    frames: [
+      ['..............', '.....kkkk.....', '....kCCCCk....', '...kCeCCeCk...', '...kCCCCCCk...', '....kkddkk....', '..kkkEEEEkk...', '.kEEFFFFEEEk..', '.kEFFFFFFEEk..', '.kEEFFFFEEEk..', '..kkEEEEEkk...', '...kCCCCCk....', '..lkCk.kCkl...', '..l.kk.kk.l...', '..............'],
+      ['..............', '..............', '.....kkkk.....', '....kCCCCk....', '...kCeCCeCk...', '...kCCCCCCk...', '...kkkddkkk...', '.kkEEEEEEEEk..', 'kEEFFFFFFFEEk.', 'kEFFFFFFFFEEk.', '.kEEFFFFFEEk..', '..kkkkkkkkk...', '...kCCCCCk....', '..lkCk.kCkl...', '..l.kk.kk.l...'],
+    ],
+  },
+  // Mantis carapacho: depredador de guadañas que embiste.
+  mantis: {
+    pal: { k: K, C: '#5e3e2c', c: '#3a2620', h: '#9a6a40', e: '#ffd060', d: '#1a0e0a', E: '#ff7a20', H: '#e0d0a0', l: '#2a1a14' },
+    frames: [
+      ['....................', '........kkkk........', '.......kCCCCk.......', '......kCeCCeCk......', '......kCCCCCCk......', '.......kCddCk.......', '..kk....kCCk....kk..', '.kHk...kCCCCk...kHk.', '.kHHk.kCChCCCk.kHHk.', '..kHHkCCChCCCCkHHk..', '...kHHkCChCCCkHHk...', '....kkkCCECCCkkk....', '......kCCECCCk......', '......kcCECCck......', '......kccEEcck......', '.......kcccck.......', '......lk.kk.kl......', '.....l.l....l.l.....', '....l..l....l..l....'],
+      ['....................', '.kk.....kkkk.....kk.', 'kHk....kCCCCk....kHk', 'kHHk..kCeCCeCk..kHHk', '.kHHk.kCCCCCCk.kHHk.', '..kHHk.kCddCk.kHHk..', '...kHHk.kCCk.kHHk...', '....kkkkCCCCkkkk....', '......kCChCCCk......', '......kCChCCCk......', '......kCChCCCk......', '......kCCECCCk......', '......kCCECCCk......', '......kcCECCck......', '......kccEEcck......', '.......kcccck.......', '.......lkkkkl.......', '......l.l..l.l......', '.....l..l..l..l.....'],
+    ],
+  },
+  // Reina de la Colmena: soberana alada con abdomen de brasa.
+  reina: {
+    pal: { k: K, C: '#5e3e2c', c: '#3a2620', h: '#e0c070', e: '#ffe060', d: '#1a0e0a', E: '#d86a18', F: '#ffc040', w: '#a89878', W: '#e8dcb8', l: '#2a1a14' },
+    frames: [
+      ['...h......h..h......h...', '...hh....hh..hh....hh...', '....hh..kkkkkkkk..hh....', '.....hkkCCCCCCCCkkh.....', '......kCCeeCCeeCCk......', '......kCCeeCCeeCCk......', '......kcCCCCCCCCck......', '.......kcCddddCck.......', '.ww.....kkCCCCkk.....ww.', 'wWWw..kkCCCCCCCCkk..wWWw', 'wWWWwkCCChCCCChCCCkwWWWw', '.wWWWkCCChCEECChCCkWWWw.', '..wWkkCCCCEFFECCCCkkWw..', '...wk.kCCCEFFECCCk.kw...', '....k.kEEEEFFEEEEk.k....', '......kEFFFFFFFFEk......', '......kEEFFFFFFEEk......', '.......kEEEFFEEEk.......', '......lkkEEEEEEkkl......', '.....l..kkkkkkkk..l.....', '....l..............l....'],
+      ['........................', '...h......h..h......h...', '...hh....hh..hh....hh...', '....hh..kkkkkkkk..hh....', '.....hkkCCCCCCCCkkh.....', '......kCCeeCCeeCCk......', '......kCCeeCCeeCCk......', '......kcCCCCCCCCck......', '.......kcCddddCck.......', '......kkkCCCCCCkkk......', '.....kCCCCCCCCCCCCk.....', 'w...kCCChCCCCChCCCCk...w', 'Ww..kCChCCEECCChCCCk..wW', 'WWwwkkCCCCEFFECCCCkkwwWW', 'WWWWk.kCCCEFFECCCk.kWWWW', '.wwwk.kEEEEFFEEEEk.kwww.', '......kEFFFFFFFFEk......', '......kEEFFFFFFEEk......', '.......kEEEFFEEEk.......', '......lkkEEEEEEkkl......', '.....l.lkkkkkkkkl.l.....'],
+    ],
+  },
+  // ----- Abismo Ahogado (bestiario alternativo) -----
+  // Ahogado: marinero hundido cubierto de algas.
+  ahogado: {
+    pal: { k: K, s: '#8ab8a0', e: '#a0fff0', b: '#123030', a: '#1e4a4a', A: '#2f7a6a', W: '#5a8a3a' },
+    frames: [
+      ['..............', '....kkkkk.....', '...kWssssk....', '..kWWssssk....', '..kWsesesk....', '..kWsssssk....', '...kWsbsk.....', '..kaAAAAaak...', '.kaAAWAAAaak..', 'ksaAAWAAAaask.', 'ks.kaWAAAakssk', '...kaWaaaak...', '...kak..kak...', '...kk....kk...'],
+      ['..............', '..............', '....kkkkk.....', '...kWssssk....', '..kWWssssk....', '..kWsesesk....', '..kWsssssk....', '...kWsbsk.....', '..kaAAAAaak...', '.kaAAWAAAaak..', 'ksaAAWAAAaask.', 'ks.kaWaaaakssk', '...kak..kak...', '....kk..kk....'],
+    ],
+  },
+  // Sanguijuela del abismo.
+  sanguijuela: {
+    pal: { k: K, a: '#2a5a4a', A: '#4a8a6a', b: '#163028', r: '#d04050' },
+    frames: [
+      ['............', '...kkkkkk...', '..kaaAAaak..', '.kaAAAAAaakk', 'kaaaaaaaarrk', 'kbabababaaak', '.kkkkkkkkkk.'],
+      ['............', '............', '..kkkkkkkk..', '.kaAAAAAAakk', 'kaaAAAAaarrk', 'kbabababaaak', '.kkkkkkkkkk.'],
+    ],
+  },
+  // Sirena de la marea: hechicera con báculo de coral.
+  sirena: {
+    pal: { k: K, s: '#8ab8a0', e: '#a0fff0', a: '#1e4a4a', A: '#2f7a6a', W: '#4a8a5a', C: '#ff7a8a', c: '#c04a5a', p: '#c8b8a0' },
+    frames: [
+      ['....kkkk...kk.', '...kWWWWk.kCck', '..kWsssWWkkcCk', '..kWesesWk.kk.', '..kWssssWk..p.', '...kWsssk...p.', '..kkAAAAkk..p.', '.ksskAAkssssp.', '.ks.kAAk....p.', '....kAAk....p.', '...kaAAak...p.', '..kaaAAaak..p.', '.kaaAAAAaak.p.', '.kaAaaaaAak...', '..kkkkkkkk....'],
+      ['....kkkk...kk.', '...kWWWWk.kCck', '..kWsssWWkkcCk', '..kWesesWk.kk.', '..kWssssWk..p.', '...kWsssk...p.', '..kkAAAAkk..p.', '.ksskAAkssssp.', '.ks.kAAk....p.', '....kAAk....p.', '...kaAAak...p.', '...kaAAaak..p.', '..kaaAAAAak.p.', '..kaaAaaAak...', '..kkkkkkkk....'],
+    ],
+  },
+  // Cangrejo de roca: caparazón con percebes y pinzas enormes.
+  cangrejo: {
+    pal: { k: K, R: '#2a6a7a', r: '#1a4050', e: '#a0fff0', h: '#c8d8c0' },
+    frames: [
+      ['.kkk............kkk.', 'kRRRk..........kRRRk', 'kRrkRk........kRkrRk', 'kRRkRk........kRkRRk', '.kRRk..........kRRk.', '..kRk...k..k...kRk..', '...kRk..e..e..kRk...', '....kRkkkkkkkkRk....', '...kkRRRRRRRRRRkk...', '..kRRRRhRRRRhRRRRk..', '.kRRRhRRRRRRRRhRRRk.', '.krRRRRRRRRRRRRRRrk.', '..krrrRRRRRRRRrrrk..', '...kkkrrrrrrrrkkk...', '..kRk.kkkkkkkk.kRk..', '.kRk..kRk..kRk..kRk.', '.kk...kk....kk...kk.'],
+      ['....................', '.kkk............kkk.', 'kRRRk..........kRRRk', 'kRrkRk........kRkrRk', 'kRRkRk........kRkRRk', '.kRRk...k..k...kRRk.', '..kRk...e..e...kRk..', '...kRkkkkkkkkkkRk...', '...kkRRRRRRRRRRkk...', '..kRRRRhRRRRhRRRRk..', '.kRRRhRRRRRRRRhRRRk.', '.krRRRRRRRRRRRRRRrk.', '..krrrRRRRRRRRrrrk..', '...kkkrrrrrrrrkkk...', '...kRkkkkkkkkkkRk...', '..kRk.kRk..kRk.kRk..', '..kk..kk....kk..kk..'],
+    ],
+  },
+  // Leviatán de la Marea: serpiente colosal que emerge del agua negra.
+  leviatan: {
+    pal: { k: K, a: '#1e4a4a', A: '#2f7a6a', s: '#8ab8a0', e: '#a0fff0', h: '#e8dcc0', w: '#f0f0e0', d: '#0a1418', f: '#3a8a7a', F: '#6ac0a0', b: '#123a52', B: '#3a8ab0' },
+    frames: [
+      ['.......hk......kh.......', '.......hhk....khh.......', '........hkkkkkkh........', '......kkAAAAAAAAkk......', '.....kAAAAAAAAAAAAk.....', '....kAAeeAAAAAAeeAAk....', '....kAAAeAAAAAAeAAAk....', '....kaAAAAAAAAAAAAak....', '....kakwkwkwkwkwkwak....', '....kakddddddddddkak....', '....kakwkwkwkwkwkwak....', '..f..kaAAAAAAAAAAak..f..', '.fFf.kaAAsssssAAAak.fFf.', 'fFFFfkaAssssssssAakfFFFf', '.fFFkkaAssssssssAakkFFf.', '..fk.kaAAssssssAAak.kf..', '.....kaaAAAAAAAAaak.....', '..bbbkkaaaaaaaaaakkbbb..', '.bBBbbbkkkkkkkkkkbbbBBb.', 'bBbbBBbbbBBbbBBbbbBBbbBb', '.bbbbbbbbbbbbbbbbbbbbbb.'],
+      ['........................', '.......hk......kh.......', '.......hhk....khh.......', '........hkkkkkkh........', '......kkAAAAAAAAkk......', '.....kAAAAAAAAAAAAk.....', '....kAAeeAAAAAAeeAAk....', '....kAAAeAAAAAAeAAAk....', '....kaAAAAAAAAAAAAak....', '....kakwkwkwkwkwkwak....', '....kakddddddddddkak....', '....kakwkwkwkwkwkwak....', '.f...kaAAAAAAAAAAak...f.', 'fFf..kaAAsssssAAAak..fFf', 'FFFffkaAssssssssAakffFFF', 'fFFkkkaAssssssssAakkkFFf', '.fk..kaAAssssssAAak..kf.', '..bbbkkaaaaaaaaaakkbbb..', '.bbBBbbkkkkkkkkkkbbBBbb.', 'BbbBBbbBBbbbBBbbBBbbbBBb', '.bbbbbbbbbbbbbbbbbbbbbb.'],
+    ],
+  },
   // ----- Campamento -----
   herrero: {
     pal: { k: K, s: '#b07a5a', S: '#d09a78', b: '#8a5a2a', B: '#c08040', a: '#4a3020', A: '#6a4a30', h: '#7a7a8a', H: '#b0b0c0', w: '#5a3a20', e: '#1a1010', p: '#3a2a2a' },
@@ -228,7 +310,7 @@ export const sprName = (cls) => (cls === 'arcanista' || !cls ? 'player' : cls);
 const iconCache = {};
 
 // Sprites base y variantes de color (élites y altares). El generador de arte (tools/build-art.mjs) usa la misma lista.
-export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
+export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
 export const VARIANTS = {
   grunt_marcado: ['grunt', { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' }],
   archer_marcado: ['archer', { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' }],
@@ -236,6 +318,18 @@ export const VARIANTS = {
   grunt_jefe: ['grunt', { o: '#9a7a20', O: '#d0a830', d: '#5a4210' }],
   archer_jefe: ['archer', { b: '#d0b850', B: '#f0e080', d: '#806a20' }],
   brute_jefe: ['brute', { m: '#7a5a10', M: '#b08a20', d: '#40300a' }],
+  escarabajo_marcado: ['escarabajo', { c: '#20304e', C: '#3c5a9a', h: '#5a80c8' }],
+  escupidor_marcado: ['escupidor', { c: '#20304e', C: '#3c5a9a' }],
+  mantis_marcado: ['mantis', { c: '#20304e', C: '#3c5a9a', h: '#5a80c8' }],
+  escarabajo_jefe: ['escarabajo', { c: '#5a4210', C: '#9a7a20', h: '#d0a830' }],
+  escupidor_jefe: ['escupidor', { c: '#5a4210', C: '#9a7a20' }],
+  mantis_jefe: ['mantis', { c: '#5a4210', C: '#9a7a20', h: '#d0a830' }],
+  ahogado_marcado: ['ahogado', { a: '#20304e', A: '#3c5a9a' }],
+  sirena_marcado: ['sirena', { a: '#20304e', A: '#3c5a9a' }],
+  cangrejo_marcado: ['cangrejo', { r: '#20304e', R: '#3c5a9a' }],
+  ahogado_jefe: ['ahogado', { a: '#5a4210', A: '#9a7a20' }],
+  sirena_jefe: ['sirena', { a: '#5a4210', A: '#9a7a20' }],
+  cangrejo_jefe: ['cangrejo', { r: '#5a4210', R: '#9a7a20' }],
   altar_ira: ['altar', { c: '#ff4040', C: '#ffa0a0' }],
   altar_viento: ['altar', { c: '#40d0ff', C: '#b0f0ff' }],
   altar_egida: ['altar', { c: '#f0e060', C: '#fff8c0' }],

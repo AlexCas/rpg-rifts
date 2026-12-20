@@ -396,7 +396,7 @@ writeFileSync(new URL('art.json', OUT), JSON.stringify(meta));
 console.log(`assets/art.png ${atlas.w}x${atlas.h}, ${Object.keys(meta).length} sprites`);
 
 if (process.argv.includes('--preview')) {
-  const pick = ['monje', 'monje_idle', 'monje_walk', 'monje_attack', 'gunner', 'gunner_idle', 'gunner_attack', 'player', 'player_attack', 'centinela', 'centinela_walk', 'centinela_attack', 'grunt', 'brute', 'archer', 'guardian'];
+  const pick = ['monje', 'monje_idle', 'monje_walk', 'monje_attack', 'gunner', 'gunner_idle', 'gunner_attack', 'player', 'player_attack', 'centinela', 'centinela_walk', 'centinela_attack', 'grunt', 'brute', 'archer', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'escarabajo_jefe', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'cangrejo_marcado'];
   const items = [];
   for (const k of pick) entries[k].forEach((f, i) => items.push({ buf: f, label: i ? '' : k.replace('_', ' ').toUpperCase().slice(0, 14), scale: 5 }));
   P.save(P.sheet(items, { cols: 12, gap: 4 }), '/tmp/cx/prev-chars.png');

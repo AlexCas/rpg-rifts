@@ -1,7 +1,7 @@
 // Simulación y renderizado de una grieta.
 import {
   TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED,
-  scale, MONSTERS, ELITE_AFFIXES, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE,
+  scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE,
 } from './config.js';
 import { generateMap } from './map.js';
 import { rollItem, armorReduction, RARITY, isMythic, goldScale } from './loot.js';
@@ -13,8 +13,11 @@ const dist2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Rift {
-  constructor({ level, stats, cls = 'arcanista', input, onEnd, onLoot, onMessage }) {
+  constructor({ level, stats, cls = 'arcanista', bestiary, input, onEnd, onLoot, onMessage }) {
     this.L = level;
+    // Bestiario de esta grieta: solo cambia el aspecto y la forma de atacar, no la dificultad.
+    this.bestiaryId = BESTIARIES[bestiary] ? bestiary : pick(Object.keys(BESTIARIES));
+    this.bestiary = BESTIARIES[this.bestiaryId];
     this.cls = cls;
     this.C = CLASSES[cls];
     this.st = stats;
@@ -222,6 +225,7 @@ export class Rift {
   }
   spawnMonster(type, pos, opts = {}) {
     const d = MONSTERS[type];
+    const look = this.bestiary.mobs[type];
     const L = this.L;
     let hp = d.hp * scale.hp(L), dmg = d.dmg * scale.dmg(L), speed = d.speed, r = d.radius;
     let progress = d.progress, xp = d.xp, atkCd = d.atkCd;
@@ -235,7 +239,8 @@ export class Rift {
       type, def: d, x: pos.x, y: pos.y, r, hp, maxHp: hp, dmg, speed, progress, xp, atkCd,
       elite: opts.elite || null, affixes, aggro: false, atkT: rand(0, atkCd), windup: 0,
       slow: 0, frozen: 0, flash: 0, shieldT: 0, shieldCd: rand(3, 6), affT: rand(1, 4), trailT: 0,
-      name: opts.name || d.name, color: d.color, guardian: !!opts.guardian, phase: 0, seed: Math.random() * 10,
+      name: opts.name || look.name, color: d.color, guardian: !!opts.guardian, phase: 0, seed: Math.random() * 10,
+      spr: look.spr, estilo: look.estilo, shot: look.shot, dashT: 0,
     };
     if (opts.elite === 'rare') m.name = `${pick(['Gorth', 'Vex', 'Moloch', 'Ulgar', 'Sarnak'])} el ${pick(['Profano', 'Hambriento', 'Eterno', 'Cruel'])}`;
     this.monsters.push(m);
@@ -255,15 +260,16 @@ export class Rift {
     }
     pos = pos || this.scatter(this.player, TILE * 3);
     const L = this.L;
-    const name = pick(['Vorgath', 'Mirelda', 'Skarn', 'Ulvash', 'Tessmor', 'Ozzkar']);
-    const g = this.spawnMonster('brute', pos, { guardian: true, name: `${name}, Heraldo de la Grieta` });
+    const J = this.bestiary.jefe;
+    const g = this.spawnMonster('brute', pos, { guardian: true, name: `${pick(J.names)}, ${J.title}` });
+    g.spr = J.spr; g.moves = J.moves; g.shot = J.color;
     g.hp = g.maxHp = 40 * 38 * scale.hp(L);
     g.dmg = 20 * scale.dmg(L);
     g.r = 40; g.speed = 70; g.color = '#d9302a'; g.progress = 0; g.xp = 200; g.atkCd = 2.2;
     g.aggro = true;
     this.guardian = g;
     this.shake = 12;
-    this.onMessage('¡El Heraldo de la Grieta ha despertado!', '#ff5040');
+    this.onMessage(`¡${g.name} ha despertado!`, '#ff5040');
   }
 
   // ---------- Bucle ----------
@@ -942,7 +948,7 @@ export class Rift {
     this.hazards = [];
     this.projectiles = [];
     this.shake = 15;
-    this.onMessage(this.failed ? 'Heraldo derrotado (fuera de tiempo)' : '¡Grieta sellada!', this.failed ? '#ffb070' : '#ffd23a');
+    this.onMessage(this.failed ? 'Jefe derrotado (fuera de tiempo)' : '¡Grieta sellada!', this.failed ? '#ffb070' : '#ffd23a');
     this.endTimer = 3.0;
   }
   // Se acabó el tiempo: la grieta se cierra, las criaturas desaparecen y el jugador sale con lo recogido.
@@ -1068,7 +1074,15 @@ export class Rift {
         m.kx *= f; m.ky *= f;
         if (Math.abs(m.kx) + Math.abs(m.ky) < 4) m.kx = m.ky = 0;
       }
-      if (m.frozen > 0) { m.frozen -= dt; continue; }
+      if (m.frozen > 0) { m.frozen -= dt; m.dashT = 0; continue; }
+      // Saltos y embestidas en curso: avanzan y golpean una sola vez al tocar al jugador.
+      if (m.dashT > 0) {
+        m.dashT -= dt;
+        this.move(m, m.dvx * dt, m.dvy * dt);
+        if (m.dashHit && !p.dead && dist2(m.x, m.y, p.x, p.y) < (m.r + p.r + 10) ** 2) { m.dashHit = false; this.damagePlayer(m.dmg, m, true); }
+        if (m.dashT <= 0) m.dashHit = false;
+        continue;
+      }
       if (!m.aggro && d2p < (TILE * 10) ** 2 && this.lineOfSight(m.x, m.y, p.x, p.y)) {
         m.aggro = true;
         for (const o of this.monsters) if (!o.aggro && dist2(o.x, o.y, m.x, m.y) < (TILE * 4) ** 2) o.aggro = true;
@@ -1092,15 +1106,28 @@ export class Rift {
           if (m.atkT <= 0) {
             m.atkT = m.atkCd;
             m.strikeT = 0.15;
-            const a = Math.atan2(p.y - m.y, p.x - m.x);
-            this.projectiles.push({ x: m.x, y: m.y, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, r: 6, dmg: m.dmg, life: 2, owner: 'enemy', src: m, color: '#e8e0a0' });
+            this.rangedAttack(m, p);
           }
           continue;
         }
-      } else if (d < m.def.range + m.r + p.r && m.atkT <= 0) {
+      } else if (m.estilo === 'embestida' && m.atkT <= 0 && los && d < 230) {
+        // Mantis: carga en línea recta hacia donde estaba el jugador.
         m.atkT = m.atkCd;
-        m.windup = m.def.kind === 'slam' ? 0.7 : 0.3;
+        m.windup = 0.7;
+        m.chargeA = Math.atan2(p.y - m.y, p.x - m.x);
+        continue;
+      } else if (m.estilo === 'salto' && m.atkT <= 0 && los && d < m.def.range + m.r + p.r + 60) {
+        // Obrera de ceniza: se agacha y salta sobre el jugador.
+        m.atkT = m.atkCd;
+        m.windup = 0.35;
+        m.chargeA = Math.atan2(p.y - m.y, p.x - m.x);
+        m.leapD = Math.max(0, d - m.r - p.r);
+        continue;
+      } else if (m.estilo !== 'embestida' && d < m.def.range + m.r + p.r && m.atkT <= 0) {
+        m.atkT = m.atkCd;
+        m.windup = m.def.kind === 'slam' ? 0.7 : m.estilo === 'barrido' ? 0.4 : 0.3;
         if (m.def.kind === 'slam') m.slamX = p.x, m.slamY = p.y;
+        m.chargeA = Math.atan2(p.y - m.y, p.x - m.x);
         continue;
       } else if (d < m.def.range + m.r + p.r) {
         continue;
@@ -1109,7 +1136,18 @@ export class Rift {
       let dir = null;
       if (los) dir = { x: (p.x - m.x) / d, y: (p.y - m.y) / d };
       else dir = this.flowDir(m);
-      if (dir) this.move(m, dir.x * spd * dt, dir.y * spd * dt);
+      if (!dir) continue;
+      let k = 1;
+      if (m.estilo === 'zigzag') {
+        // Chispa alada: vuela en eses (un poco más rápida para llegar al mismo tiempo).
+        const w = Math.sin(this.elapsed * 7 + m.seed * 3) * 0.75, c = Math.cos(w), s = Math.sin(w);
+        dir = { x: dir.x * c - dir.y * s, y: dir.x * s + dir.y * c };
+        k = 1.12;
+      } else if (m.estilo === 'impulsos') {
+        // Sanguijuela: avanza a tirones (misma velocidad media).
+        k = ((this.elapsed + m.seed) % 0.8) < 0.35 ? 1.8 : 0.33;
+      }
+      this.move(m, dir.x * spd * k * dt, dir.y * spd * k * dt);
     }
     // Separación entre monstruos
     for (let i = 0; i < active.length; i++) {
@@ -1130,9 +1168,56 @@ export class Rift {
     for (const m of active) this.collide(m);
   }
 
+  // Disparo de las criaturas a distancia según su bestiario.
+  rangedAttack(m, p) {
+    const a = Math.atan2(p.y - m.y, p.x - m.x);
+    if (m.estilo === 'acido') {
+      // Escupidor: glóbulo que cae donde estaba el jugador y deja ácido ardiendo un momento.
+      this.hazards.push({ owner: 'enemy', x: p.x + rand(-12, 12), y: p.y + rand(-12, 12), r: 34, t: 0.8, max: 0.8, dmg: m.dmg * 0.8, life: 1.2, dps: m.dmg * 0.35, color: m.shot, kind: 'acid' });
+    } else if (m.estilo === 'abanico') {
+      // Sirena: tres gotas en abanico, más lentas y débiles.
+      for (const off of [-0.26, 0, 0.26]) {
+        this.projectiles.push({ x: m.x, y: m.y, vx: Math.cos(a + off) * 250, vy: Math.sin(a + off) * 250, r: 5, dmg: m.dmg * 0.45, life: 2.2, owner: 'enemy', src: m, color: m.shot });
+      }
+    } else {
+      this.projectiles.push({ x: m.x, y: m.y, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, r: 6, dmg: m.dmg, life: 2, owner: 'enemy', src: m, color: m.shot || '#e8e0a0' });
+    }
+  }
+
   monsterStrike(m) {
     const p = this.player;
     m.strikeT = 0.15;
+    if (m.estilo === 'embestida') {
+      m.dashT = 0.32; m.dashHit = true;
+      m.dvx = Math.cos(m.chargeA) * 560; m.dvy = Math.sin(m.chargeA) * 560;
+      this.effects.push({ kind: 'poof', x: m.x, y: m.y, t: 0.3, color: '#6a4a32' });
+      this.shake = Math.max(this.shake, 3);
+      return;
+    }
+    if (m.estilo === 'salto') {
+      const t = 0.16, dist = Math.min(80, (m.leapD || 0) + 10);
+      m.dashT = t; m.dashHit = true;
+      m.dvx = Math.cos(m.chargeA) * dist / t; m.dvy = Math.sin(m.chargeA) * dist / t;
+      return;
+    }
+    if (m.estilo === 'oleada') {
+      // Cangrejo: ola en cono hacia delante.
+      const reach = 150, arc = 1.2;
+      this.effects.push({ kind: 'slash', x: m.x, y: m.y, a: m.chargeA, arc: arc * 2, r: reach, t: 0.3, max: 0.3, dir: 1, color: '#7ff0e0' });
+      const d = Math.sqrt(dist2(p.x, p.y, m.x, m.y));
+      let da = Math.atan2(p.y - m.y, p.x - m.x) - m.chargeA;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (d < reach + p.r && Math.abs(da) < arc) this.damagePlayer(m.dmg, m, true);
+      this.shake = Math.max(this.shake, 4);
+      return;
+    }
+    if (m.estilo === 'barrido') {
+      // Ahogado: zarpazo en arco, algo más lento pero de mayor alcance.
+      this.effects.push({ kind: 'slash', x: m.x, y: m.y - 6, a: m.chargeA, arc: 1.8, r: m.def.range + m.r + 14, t: 0.18, max: 0.18, dir: 1, color: '#a0fff0' });
+      const d = Math.sqrt(dist2(p.x, p.y, m.x, m.y));
+      if (d < m.def.range + m.r + p.r + 22) this.damagePlayer(m.dmg, m, true);
+      return;
+    }
     if (m.def.kind === 'slam') {
       const r = 80;
       this.effects.push({ kind: 'ring', x: m.slamX, y: m.slamY, r, t: 0.3, max: 0.3, color: '#b070ff' });
@@ -1177,6 +1262,18 @@ export class Rift {
       if (g.windup <= 0) this.guardianStrike(g);
       return;
     }
+    if (g.spiralT > 0) {
+      // Espiral de la Reina: dos chorros que giran.
+      g.spiralT -= dt; g.spiralTick -= dt;
+      while (g.spiralTick <= 0) {
+        g.spiralTick += 0.07; g.spiralA += 0.32;
+        for (const o of [0, Math.PI]) {
+          const a = g.spiralA + o;
+          this.projectiles.push({ x: g.x, y: g.y, vx: Math.cos(a) * 220, vy: Math.sin(a) * 220, r: 8, dmg: g.dmg * 0.5, life: 3, owner: 'enemy', src: g, color: g.shot });
+        }
+      }
+      return;
+    }
     if (g.charging > 0) {
       g.charging -= dt;
       this.move(g, g.cvx * dt, g.cvy * dt);
@@ -1186,10 +1283,11 @@ export class Rift {
     const spd = g.speed * (g.slow > 0 ? 0.6 : 1);
     if (g.atkT <= 0 && !p.dead) {
       g.atkT = g.atkCd * (g.hp < g.maxHp * 0.5 ? 0.75 : 1);
-      const moves = ['slam', 'ring', 'charge', 'summon', 'slam'];
+      const moves = g.moves;
       g.move = moves[g.phase++ % moves.length];
       if (g.move === 'slam') { g.windup = 0.9; g.slamX = p.x; g.slamY = p.y; }
-      else if (g.move === 'ring') { g.windup = 0.5; }
+      else if (g.move === 'ring' || g.move === 'spiral' || g.move === 'acid' || g.move === 'whirl') { g.windup = 0.5; }
+      else if (g.move === 'wave') { g.windup = 0.7; g.waveA = Math.atan2(p.y - g.y, p.x - g.x); }
       else if (g.move === 'charge') { g.windup = 0.6; }
       else { g.windup = 0.4; }
       return;
@@ -1212,7 +1310,29 @@ export class Rift {
       const n = 18, off = Math.random();
       for (let i = 0; i < n; i++) {
         const a = ((i + off) / n) * Math.PI * 2;
-        this.projectiles.push({ x: g.x, y: g.y, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: 9, dmg: g.dmg, life: 3, owner: 'enemy', src: g, color: '#ff6040' });
+        this.projectiles.push({ x: g.x, y: g.y, vx: Math.cos(a) * 260, vy: Math.sin(a) * 260, r: 9, dmg: g.dmg, life: 3, owner: 'enemy', src: g, color: g.shot });
+      }
+    } else if (g.move === 'spiral') {
+      g.spiralT = 1.4; g.spiralTick = 0; g.spiralA = Math.random() * Math.PI * 2;
+    } else if (g.move === 'acid') {
+      // Lluvia de ácido: uno sobre el jugador y cuatro alrededor.
+      for (let i = 0; i < 5; i++) {
+        const a = Math.random() * Math.PI * 2, r = i ? rand(60, 130) : 0;
+        this.hazards.push({ owner: 'enemy', x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, r: 55, t: 1.0, max: 1.0, dmg: g.dmg * 1.6, life: 2, dps: g.dmg * 0.3, color: g.shot, kind: 'acid' });
+      }
+    } else if (g.move === 'whirl') {
+      // Remolinos: uno sobre el jugador y tres cerca.
+      for (let i = 0; i < 4; i++) {
+        const a = Math.random() * Math.PI * 2, r = i ? rand(70, 140) : 0;
+        this.hazards.push({ owner: 'enemy', x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r, r: 60, t: 1.2, max: 1.2, dmg: g.dmg * 2, color: g.shot, kind: 'whirl' });
+      }
+    } else if (g.move === 'wave') {
+      // Muro de agua hacia el jugador con un hueco para esquivar.
+      const n = 13, gap = 2 + ((Math.random() * (n - 5)) | 0), a = g.waveA, nx = -Math.sin(a), ny = Math.cos(a);
+      for (let i = 0; i < n; i++) {
+        if (i === gap || i === gap + 1) continue;
+        const o = (i - (n - 1) / 2) * 26;
+        this.projectiles.push({ x: g.x + nx * o, y: g.y + ny * o, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, r: 10, dmg: g.dmg * 1.2, life: 3.2, owner: 'enemy', src: g, color: g.shot });
       }
     } else if (g.move === 'charge') {
       const a = Math.atan2(p.y - g.y, p.x - g.x);
@@ -1411,7 +1531,7 @@ export class Rift {
     ctx.restore();
   }
   spriteFor(m) {
-    const base = m.guardian ? 'guardian' : m.type;
+    const base = m.spr;
     let set = SPR[base];
     if (!m.guardian && m.type !== 'swarm') {
       if (m.elite === 'champion') set = SPR[base + '_marcado'];
@@ -1602,7 +1722,22 @@ export class Rift {
       const m = e;
       ctx.save();
       // Telegrafía de golpes
-      if (m.windup > 0 && (m.def.kind === 'slam' || m.guardian)) {
+      if (m.windup > 0 && (m.estilo === 'embestida' || m.estilo === 'oleada' || (m.guardian && m.move === 'wave'))) {
+        // Embestida (línea), oleada (cono) y muro de agua (franja).
+        ctx.fillStyle = 'rgba(255,60,40,0.18)';
+        ctx.strokeStyle = 'rgba(255,80,50,0.8)'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+        const a = m.guardian ? m.waveA : m.chargeA;
+        ctx.save();
+        ctx.translate(m.x, m.y); ctx.rotate(a);
+        if (m.estilo === 'oleada' && !m.guardian) {
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 150, -1.2, 1.2); ctx.closePath();
+        } else {
+          const len = m.guardian ? 260 : 180, w = m.guardian ? 170 : m.r + 14;
+          ctx.beginPath(); ctx.rect(0, -w, len, w * 2);
+        }
+        ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+        ctx.restore();
+      } else if (m.windup > 0 && (m.def.kind === 'slam' || m.guardian)) {
         ctx.fillStyle = 'rgba(255,60,40,0.18)';
         ctx.strokeStyle = 'rgba(255,80,50,0.8)'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
         let r = 80, x = m.slamX, y = m.slamY;

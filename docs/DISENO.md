@@ -21,9 +21,25 @@ ARPG web de descensos contra reloj: entrar a una grieta de la profundidad elegid
 | Rarezas | Común, Encantado, Excepcional, Mítico, Primigenio |
 | Élites | Marcados (grupo de 4) y Jefes de manada con nombre y secuaces |
 | Afijos de élite | Veloz, Pétreo, Ascua, Escarcha, Sanguíneo, Volátil, Égida |
-| Criaturas | Gnarlo, Larva del pozo, Osario tirador, Cornúpeta |
+| Criaturas (Osario) | Gnarlo, Larva del pozo, Osario tirador, Cornúpeta |
+| Criaturas (Colmena de Ceniza) | Obrera de ceniza, Chispa alada, Escupidor, Mantis carapacho; jefa: Reina de la Colmena |
+| Criaturas (Abismo Ahogado) | Ahogado, Sanguijuela, Sirena de la marea, Cangrejo de roca; jefe: Leviatán de la Marea |
 | Habilidades | Saeta de Umbra, Lluvia de Ascuas, Paso del Velo, Anillo Gélido, Frenesí, Tónico |
 | Curación en el suelo | Esencias de vida |
+
+## Bestiarios
+
+Cada grieta elige al abrirse uno de tres bestiarios (`BESTIARIES` en `src/config.js`). Es solo variedad: todos usan los mismos papeles y estadísticas de `MONSTERS` y la dificultad sale del escalado por profundidad. Cambian el nombre, el sprite y la forma de atacar.
+
+| Papel | Osario | Colmena de Ceniza | Abismo Ahogado |
+|---|---|---|---|
+| Cuerpo a cuerpo | Gnarlo: golpe corto | Obrera de ceniza: se agacha y salta sobre el jugador | Ahogado: zarpazo en arco, algo más lento y de más alcance |
+| Enjambre | Larva del pozo: va recto | Chispa alada: vuela en eses | Sanguijuela: avanza a tirones |
+| A distancia | Osario tirador: flecha recta | Escupidor: glóbulo que cae donde estabas y deja ácido un momento | Sirena: tres gotas en abanico, más débiles |
+| Bruto | Cornúpeta: pisotón en área | Mantis carapacho: embestida en línea | Cangrejo de roca: ola en cono |
+| Jefe | Heraldo: pisotón, anillo, carga, invocar | Reina: lluvia de ácido, espiral, carga, invocar | Leviatán: remolinos, muro de agua con hueco, anillo, invocar |
+
+Comprobado con una simulación (profundidad 10, jugador quieto que no ataca, misma manada): el daño recibido de las manadas y de los jefes queda dentro de un ±10% entre bestiarios. Para probar uno en concreto: `?bestiario=osario`, `?bestiario=colmena` o `?bestiario=abismo`.
 
 ## Dirección de arte
 
