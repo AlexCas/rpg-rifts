@@ -5,7 +5,7 @@ import {
 } from './config.js';
 import { generateMap } from './map.js';
 import { rollItem, armorReduction, RARITY, isMythic, goldScale } from './loot.js';
-import { SPR, drawFx, sprName } from './sprites.js';
+import { SPR, drawFx, sprName, CLASS_SCALE } from './sprites.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -1930,10 +1930,11 @@ export class Rift {
           ctx.fillRect(Math.round(e.x + Math.cos(a) * r) - 3, Math.round(e.y + Math.sin(a) * r) - 3, 6, 6);
         }
       } else if (e.kind === 'after') {
-        const set = SPR[sprName(this.cls)];
+        const A = SPR.anim && SPR.anim[sprName(this.cls)];
         ctx.globalAlpha = (e.t / e.max) * 0.5;
         ctx.globalCompositeOperation = 'lighter';
-        this.drawSprite(ctx, set, 1, e.x, e.y + 12, 3, e.flip, 'ice');
+        if (A) this.drawSprite(ctx, A.walk, 2, e.x, e.y + 15, CLASS_SCALE, e.flip, 'ice');
+        else this.drawSprite(ctx, SPR[sprName(this.cls)], 1, e.x, e.y + 12, 3, e.flip, 'ice');
       } else if (e.kind === 'slash') {
         // Arco de corte que barre de un lado al otro.
         const k = 1 - e.t / e.max;
@@ -2050,7 +2051,8 @@ export class Rift {
     const flip = Math.cos(p.facing) < 0;
     if (p.dead) {
       ctx.save(); ctx.globalAlpha = 0.5;
-      this.drawSprite(ctx, A ? A.idle : set, A ? 0 : 1, p.x, p.y + 12, 3, flip, null, 1, 1, flip ? -1.5 : 1.5);
+      if (A) this.drawSprite(ctx, A.idle, 0, p.x, p.y + 15, CLASS_SCALE, flip, null, 1, 1, flip ? -1.5 : 1.5);
+      else this.drawSprite(ctx, set, 1, p.x, p.y + 12, 3, flip, null, 1, 1, flip ? -1.5 : 1.5);
       ctx.restore();
       return;
     }
@@ -2081,12 +2083,13 @@ export class Rift {
     this.shadow(ctx, p.x, p.y + 9, 14);
     // Animación: 4 pasos al caminar, rebote, respiración en reposo, retroceso al lanzar, estocada al tajar.
     let frame = p.moving ? [0, 1, 2, 1][Math.floor(p.animT * 9) % 4] : 1;
-    let x = p.x, y = p.y + 12, sx = 1, sy = 1, rot = 0;
+    let x = p.x, y = p.y + 12, sx = 1, sy = 1, rot = 0, scale = 3;
     if (A) {
-      // Animaciones con huesos (Codixel): ataque, caminar o reposo.
-      if (p.atkAnim > 0) { set = A.attack; frame = Math.min(3, Math.floor((1 - p.atkAnim / 0.24) * 4)); }
-      else if (p.moving) { set = A.walk; frame = Math.floor(p.animT * 9) % 4; rot = Math.sin(p.animT * 9 * Math.PI / 2) * 0.03; }
-      else { set = A.idle; frame = Math.floor(now * 3.2) % 4; }
+      // Arte de Codixel (tools/<clase>.mjs): el paso, el rebote y la respiración ya vienen en los cuadros.
+      scale = CLASS_SCALE; y = p.y + 15;
+      if (p.atkAnim > 0) { set = A.attack; frame = Math.min(set.frames.length - 1, Math.floor((1 - p.atkAnim / 0.24) * set.frames.length)); }
+      else if (p.moving) { set = A.walk; frame = Math.floor(p.animT * 14) % set.frames.length; }
+      else { set = A.idle; frame = Math.floor(now * 6) % set.frames.length; }
     } else if (p.moving) { y -= Math.abs(Math.sin(p.animT * 9 * Math.PI / 2)) * 3; rot = Math.sin(p.animT * 9 * Math.PI / 2) * 0.04; }
     else { sy = 1 + Math.sin(now * 2.5) * 0.025; sx = 2 - sy; }
     if (p.castT > 0) { const k = p.castT / 0.2; x -= Math.cos(p.facing) * 4 * k; sy *= 1 + 0.06 * k; }
@@ -2098,8 +2101,8 @@ export class Rift {
     if (p.charge) { rot = (flip ? -1 : 1) * 0.25; sx = 1.1; sy = 0.92; }
     if (p.leap) { const k = p.leap.t / p.leap.max; y -= Math.sin(Math.PI * k) * 46; rot = (flip ? -1 : 1) * Math.PI * 2 * k; }
     ctx.globalAlpha = p.invuln > 0 && !p.charge && !p.leap ? 0.55 + Math.sin(now * 30) * 0.3 : 1;
-    this.drawSprite(ctx, set, frame, x, y, 3, flip, null, sx, sy, rot);
-    if (p.flash > 0) this.drawSprite(ctx, set, frame, x, y, 3, flip, 'white', sx, sy, rot);
+    this.drawSprite(ctx, set, frame, x, y, scale, flip, null, sx, sy, rot);
+    if (p.flash > 0) this.drawSprite(ctx, set, frame, x, y, scale, flip, 'white', sx, sy, rot);
     // Fervor: hasta 5 cuentas sobre la cabeza del Monje.
     if (this.cls === 'monje') {
       const n = Math.floor(p.fervor), full = n >= 5;

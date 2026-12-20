@@ -1,5 +1,5 @@
 // El campamento: un mapa pequeño donde el jugador camina hasta el herrero, la encantadora y la grieta.
-import { SPR, drawSpr, sprName } from './sprites.js';
+import { SPR, drawSpr, sprName, CLASS_SCALE } from './sprites.js';
 
 const T = 40;
 const W = 24, H = 16; // baldosas
@@ -257,8 +257,8 @@ export class Camp {
     const flip = Math.cos(p.facing) < -0.01;
     if (A) {
       // Animaciones con huesos generadas con Codixel.
-      if (p.moving) drawSpr(ctx, A.walk, Math.floor(p.animT * 9) % 4, p.x, p.y + 12, 3, flip);
-      else drawSpr(ctx, A.idle, Math.floor(this.t * 3.2) % 4, p.x, p.y + 12, 3, flip);
+      if (p.moving) drawSpr(ctx, A.walk, Math.floor(p.animT * 14) % A.walk.frames.length, p.x, p.y + 15, CLASS_SCALE, flip);
+      else drawSpr(ctx, A.idle, Math.floor(this.t * 6) % A.idle.frames.length, p.x, p.y + 15, CLASS_SCALE, flip);
       return;
     }
     const set = SPR[sprName(this.cls)];

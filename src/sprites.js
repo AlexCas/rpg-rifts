@@ -3,6 +3,7 @@
 // Se construyen una vez en canvas pequeños (1 píxel = 1 píxel de arte) y se dibujan escalados sin suavizado.
 
 export const K = '#0d0910'; // contorno común
+export const CLASS_SCALE = 2; // escala de las clases con arte de Codixel (el resto de sprites va a 3)
 
 export const ART = {
   // Arcanista del linaje Velado: capucha, ojos que brillan, báculo con cristal.
@@ -443,7 +444,22 @@ export function drawFx(ctx, name, frame, x, y, scale) {
 }
 
 // Primer fotograma de un sprite como data URL (vista previa de clase).
+// Las clases con arte de Codixel usan su primer cuadro de reposo, recortado al personaje.
 export function spriteURL(name) {
+  const A = SPR.anim && SPR.anim[name];
+  if (A) {
+    const f = A.idle.frames[0], d = f.getContext('2d').getImageData(0, 0, f.width, f.height).data;
+    let x0 = f.width, y0 = f.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) {
+      if (d[(y * f.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    }
+    if (x1 >= 0) {
+      const s = Math.max(x1 - x0, y1 - y0) + 1, c = document.createElement('canvas');
+      c.width = c.height = s;
+      c.getContext('2d').drawImage(f, x0, y0, x1 - x0 + 1, y1 - y0 + 1, Math.floor((s - (x1 - x0 + 1)) / 2), s - (y1 - y0 + 1), x1 - x0 + 1, y1 - y0 + 1);
+      return c.toDataURL();
+    }
+  }
   return SPR[name].frames[1 % SPR[name].frames.length].toDataURL();
 }
 
