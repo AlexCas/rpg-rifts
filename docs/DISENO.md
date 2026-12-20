@@ -36,7 +36,7 @@ Todo el arte se genera en `src/sprites.js` a partir de filas de caracteres, así
 1. **Campamento**: estadísticas, puntos de Ascensión, equipo, inventario con comparación de DPS/vida, selector de profundidad.
 2. **Grieta**: cueva procedural, packs normales y élites, altares, esencias de vida, botín en el suelo con haz de luz para míticos.
 3. **Heraldo** al 100%: los monstruos restantes desaparecen y el jefe aparece cerca.
-4. **Resultados**: tiempo, muertes, experiencia, objetos y profundidades desbloqueadas. Todo se guarda en `localStorage`.
+4. **Resultados**: tiempo, experiencia, oro, objetos y profundidades desbloqueadas. Desde ahí se puede continuar a la siguiente profundidad (o reintentar) sin volver al campamento. Morir expulsa de la grieta con lo recogido hasta ese momento; no hay reaparición. Todo se guarda en `localStorage`.
 
 ## Personaje y combate
 

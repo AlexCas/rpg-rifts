@@ -171,14 +171,13 @@ function endRift(r) {
   }
   saveProfile();
 
-  const title = !r.completed ? 'Grieta abandonada' : r.failed ? 'La grieta se cerró' : '¡Grieta sellada!';
+  const title = !r.completed ? 'Grieta abandonada' : r.died ? 'Has caído' : r.failed ? 'La grieta se cerró' : '¡Grieta sellada!';
   const legs = r.loot.filter((i) => isMythic(i.rarity)).length;
   $('results-body').innerHTML = `
     <h2>${title}</h2>
     <div class="results-row"><span>Profundidad</span><b>${r.level}</b></div>
     <div class="results-row"><span>Tiempo</span><b>${clock(r.elapsed)}${r.completed && !r.failed ? ` (sobraron ${clock(r.timeLeft)})` : ''}</b></div>
     <div class="results-row"><span>Enemigos eliminados</span><b>${r.kills}</b></div>
-    <div class="results-row"><span>Muertes</span><b>${r.deaths}</b></div>
     <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${legs ? ` (${legs} mítico${legs > 1 ? 's' : ''})` : ''}</b></div>
@@ -256,7 +255,7 @@ function updateHud() {
     $('boss-name').textContent = r.guardian.name;
   } else bb.classList.add('hidden');
   $('life-fill').style.height = (p.hp / p.maxHp) * 100 + '%';
-  $('life-text').textContent = p.dead ? `${Math.ceil(p.respawn)}s` : fmt(p.hp);
+  $('life-text').textContent = p.dead ? '0' : fmt(p.hp);
   const st = r.st;
   const maxCd = {};
   r.C.skills.forEach((sk, i) => { maxCd[sk.id] = r.skillCd(i); });

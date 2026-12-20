@@ -736,7 +736,7 @@ export class Rift {
     }
     this.drops = [];
     this.onEnd({
-      completed, failed: this.failed, level: this.L, elapsed: this.elapsed, timeLeft: Math.max(0, this.time),
+      completed, failed: this.failed, died: !!this.died, level: this.L, elapsed: this.elapsed, timeLeft: Math.max(0, this.time),
       kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold,
     });
   }
@@ -775,10 +775,20 @@ export class Rift {
     }
     if (d >= 1) this.text(p.x + rand(-6, 6), p.y - 26, `-${fmt(d)}`, '#ff4a4a', 13);
     if (p.hp <= 0) {
+      // Morir expulsa de la grieta: se sale con lo recogido hasta ahora.
       p.hp = 0; p.dead = true; p.deaths++;
-      p.respawn = Math.min(30, 5 * p.deaths);
-      this.onMessage(`Has muerto. Reapareces en ${p.respawn}s`, '#ff4040');
+      p.respawn = Infinity;
+      this.died = true;
+      this.failed = true;
+      this.state = 'complete';
+      this.guardian = null;
+      for (const m of this.monsters) this.effects.push({ kind: 'poof', x: m.x, y: m.y, t: 0.4, color: '#555' });
+      this.monsters = [];
+      this.hazards = [];
+      this.projectiles = [];
+      this.onMessage('Has caído. La grieta te expulsa…', '#ff4040');
       this.shake = 8;
+      this.endTimer = 2.5;
     }
   }
 
