@@ -81,8 +81,9 @@ function sparkle(b, pts, color) {
 const ease = P.ease;
 function characterAnims(name) {
   const art = ART[name], PAD_W = 10, PAD_H = 6;
-  const W = 15 + PAD_W + (name === 'centinela' ? 1 : 0), H = 16 + PAD_H;
-  const ox = Math.floor((W - (name === 'centinela' ? 16 : 15)) / 2), oy = H - 16;
+  const SW = Math.max(...art.frames[0].map((r) => r.length));
+  const W = SW + PAD_W, H = 16 + PAD_H;
+  const ox = Math.floor((W - SW) / 2), oy = H - 16;
   const T = ([x, y]) => [x + ox, y + oy];
   const poly = (pts) => pts.map(T);
   const frames = art.frames.map((rows) => place(fromRows(rows, art.pal), W, H));
@@ -99,6 +100,18 @@ function characterAnims(name) {
       staff: poly([[10.8, -1], [16, -1], [16, 16], [10.8, 16]]),
     };
     weapon = 'staff';
+  } else if (name === 'gunner') {
+    // Gunner: cuerpo, cabeza (con sombrero) y pistola con el brazo, con la articulación en el hombro.
+    bones = [
+      ['body', null, ...T([5, 14]), ...T([5, 7])],
+      ['head', 'body', ...T([6, 7]), ...T([6, 1]), 1],
+      ['gun', 'body', ...T([9.5, 8.5]), ...T([15.5, 8.5]), 2],
+    ];
+    paint = {
+      head: poly([[0.5, -1], [12.5, -1], [12.5, 6.5], [0.5, 6.5]]),
+      gun: poly([[8.6, 6.6], [17, 6.6], [17, 11], [8.6, 11]]),
+    };
+    weapon = 'gun';
   } else {
     // Centinela: cuerpo, cabeza y mandoble (con hombro y mano), con la articulación en la mano.
     bones = [
@@ -120,6 +133,7 @@ function characterAnims(name) {
     const dy = i === 2 ? 1 : 0;
     const f = rigs[0]({ head: { dy }, [weapon]: { a: i === 2 ? 0.04 : 0, dy } });
     if (name === 'player' && i % 2) sparkle(f, [T([13, 1]), T([12, 0])], hex(pal.Y));
+    if (name === 'gunner' && i % 2) sparkle(f, [T([5, 4]), T([7, 4])], [255, 220, 150]);
     if (name === 'centinela' && i === 1) sparkle(f, [T([13, 2])], [255, 255, 255]);
     return f;
   });
@@ -127,7 +141,16 @@ function characterAnims(name) {
   const legs = [2, 1, 0, 1], bob = [0, -1, 0, -1], sway = [0.08, 0, -0.08, 0];
   out.walk = legs.map((l, i) => rigs[l]({ body: { dy: bob[i] }, head: { dy: i % 2 ? 0 : 1 }, [weapon]: { a: sway[i] } }));
   // Ataque.
-  if (name === 'player') {
+  if (name === 'gunner') {
+    // Disparo: fogonazo en la boca del cañón y retroceso hacia arriba.
+    const a = [0, -0.32, -0.16, -0.05];
+    out.attack = a.map((ang, i) => {
+      const f = rigs[0]({ body: { dx: i === 1 ? -1 : 0 }, [weapon]: { a: ang } });
+      if (i === 0) sparkle(f, [T([16, 8]), T([17, 7]), T([17, 9]), T([18, 8]), T([16, 7]), T([16, 9])], [255, 220, 120]);
+      if (i === 0) sparkle(f, [T([17, 8])], [255, 255, 240]);
+      return f;
+    });
+  } else if (name === 'player') {
     // Lanzar: el báculo va atrás, luego adelante, el cristal destella.
     const a = [-0.35, 0.35, 0.6, 0.3];
     out.attack = a.map((ang, i) => {
@@ -304,9 +327,9 @@ function orb(R, frames, cols) {
 
 // ---------- Atlas ----------
 const entries = {}; // nombre -> lista de Buf del mismo tamaño
-for (const k of SPRITE_NAMES) entries[k] = ART[k].frames.map((f) => polish(fromRows(f, ART[k].pal), k === 'player' || k === 'centinela' ? {} : { lit: [70, 54, 80], rim: 0.22 }));
+for (const k of SPRITE_NAMES) entries[k] = ART[k].frames.map((f) => polish(fromRows(f, ART[k].pal), ['player', 'centinela', 'gunner'].includes(k) ? {} : { lit: [70, 54, 80], rim: 0.22 }));
 for (const [k, [base, pal]] of Object.entries(VARIANTS)) entries[k] = ART[base].frames.map((f) => polish(fromRows(f, { ...ART[base].pal, ...pal }), { lit: [70, 54, 80], rim: 0.22 }));
-for (const c of ['player', 'centinela']) {
+for (const c of ['player', 'centinela', 'gunner']) {
   const a = characterAnims(c);
   for (const [k, fr] of Object.entries(a)) entries[`${c}_${k}`] = fr;
 }
@@ -323,6 +346,9 @@ entries.fx_heal = healRise(8);
 entries.fx_bolt = orb(5, 4, ramp(['#1a3a6a', '#3a7ad0', '#8fd8ff', '#e8fdff']));
 entries.fx_bolt_ice = orb(5, 4, ICE.slice(2));
 entries.fx_shard = orb(3, 2, ICE.slice(3));
+entries.fx_bullet = orb(3, 3, ramp(['#8a5a10', '#ffb030', '#fff0a0', '#ffffff']));
+entries.fx_muzzle = burst(7, 4, ramp(['#7a3a10', '#ff9a30', '#ffe080', '#ffffff']), { seed: 12, tongues: 0.9, hollow: 0.2 });
+entries.fx_impact = burst(8, 5, DUST, { seed: 14, tongues: 0.9, hollow: 0.7 });
 
 // Empaquetado simple por filas.
 const MAXW = 1024;
@@ -345,7 +371,7 @@ writeFileSync(new URL('art.json', OUT), JSON.stringify(meta));
 console.log(`assets/art.png ${atlas.w}x${atlas.h}, ${Object.keys(meta).length} sprites`);
 
 if (process.argv.includes('--preview')) {
-  const pick = ['player', 'player_idle', 'player_walk', 'player_attack', 'centinela', 'centinela_walk', 'centinela_attack', 'grunt', 'brute', 'archer', 'guardian'];
+  const pick = ['gunner', 'gunner_idle', 'gunner_walk', 'gunner_attack', 'player', 'player_attack', 'centinela', 'centinela_walk', 'centinela_attack', 'grunt', 'brute', 'archer', 'guardian'];
   const items = [];
   for (const k of pick) entries[k].forEach((f, i) => items.push({ buf: f, label: i ? '' : k.replace('_', ' ').toUpperCase().slice(0, 14), scale: 5 }));
   P.save(P.sheet(items, { cols: 12, gap: 4 }), '/tmp/cx/prev-chars.png');

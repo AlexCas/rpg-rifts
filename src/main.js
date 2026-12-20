@@ -5,7 +5,7 @@ import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
   effAffix, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, enchantCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
 } from './loot.js';
-import { initSprites, loadArt, itemIcon, skillIcon, spriteURL } from './sprites.js';
+import { initSprites, loadArt, itemIcon, skillIcon, spriteURL, sprName } from './sprites.js';
 import { Camp } from './camp.js';
 import { TALENTS, talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun } from './save.js';
@@ -367,7 +367,7 @@ function renderHub() {
   const pts = profile.unspent;
   const charTabs = `<div class="tabs"><button class="tab ${charTab === 'stats' ? 'on' : ''}" data-ctab="stats">Estadísticas${pts ? ' •' : ''}</button><button class="tab ${charTab === 'talentos' ? 'on' : ''}" data-ctab="talentos">Talentos${freeTalents() > 0 ? ' •' : ''}</button></div>`;
   $('hub-left').innerHTML = charTabs + (charTab === 'talentos' ? renderTalents() : `
-    <div class="muted">Linaje Velado · Rango de Ascensión ${profile.level} · XP ${fmt(profile.xp)}/${fmt(xpForLevel(profile.level))}</div>
+    <div class="muted">${CLASSES[profile.cls].name} · Rango de Ascensión ${profile.level} · XP ${fmt(profile.xp)}/${fmt(xpForLevel(profile.level))}</div>
     <h3>Daño por segundo (${skillsOf()[0].name})</h3>
     <div class="big-dps">${fmt(st.dps)}</div>
     <h3>Estadísticas</h3>
@@ -416,14 +416,14 @@ function renderHub() {
     <div class="gr-info center" style="margin-bottom:10px">Bienvenido al campamento. Antes de descender a las grietas, elige quién eres. Cada clase tiene su propio equipo y progreso, y puedes cambiar cuando quieras desde el botón Clase.</div>
     <div class="class-pick first">${Object.entries(CLASSES).map(([k, c]) => `
       <button class="class-card on" data-cls="${k}">
-        <img class="icon-img" src="${spriteURL(k === 'centinela' ? 'centinela' : 'player')}" alt="">
+        <img class="icon-img" src="${spriteURL(sprName(k))}" alt="">
         <b>${c.name}</b><span>${c.role}</span>
         <span class="muted cdesc">${c.desc}</span>
         <span class="pick">Elegir</span>
       </button>`).join('')}</div>` : `
     <div class="class-pick">${Object.entries(CLASSES).map(([k, c]) => `
       <button class="class-card ${profile.cls === k ? 'on' : ''}" data-cls="${k}">
-        <img class="icon-img" src="${spriteURL(k === 'centinela' ? 'centinela' : 'player')}" alt="">
+        <img class="icon-img" src="${spriteURL(sprName(k))}" alt="">
         <b>${c.name}</b><span>${c.role}</span>
         <span>${(() => { const ch = peekCharacter(k); return ch ? `Rango ${ch.level} · Prof. ${ch.maxLevel}` : 'Nueva'; })()}</span>
       </button>`).join('')}</div>
@@ -613,7 +613,7 @@ function itemCard(it, extra = '', opts = {}) {
     <div class="name" style="color:${R.color}"><img class="icon-img small" src="${itemIcon(it.slot, R.color, it.cls)}" alt=""> ${it.name}${it.up ? ` <span class="up">+${it.up}</span>` : ''}</div>
     <div class="sub">${R.name} · ${SLOTS[it.slot]} · Nivel de objeto ${it.ilvl}</div>
     ${main}
-    ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}${(() => { const r = affixRole(a); return r ? ` <span class="role ${r === profile.cls ? 'mine' : ''}">${CLASSES[r].name}</span>` : ''; })()}</span>${opts.ench ? `<button data-ench="${i}" ${profile.gold < opts.ench ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
+    ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}${(() => { const r = affixRole(a); return r ? ` <span class="role ${(r === 'melee') === (profile.cls === 'centinela') ? 'mine' : ''}">${r === 'melee' ? 'Cuerpo a cuerpo' : 'A distancia'}</span>` : ''; })()}</span>${opts.ench ? `<button data-ench="${i}" ${profile.gold < opts.ench ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
     ${it.power ? `<div class="power">${powerText(it.power, profile.cls)}</div>` : ''}
     ${extra}
   </div>`;

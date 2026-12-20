@@ -75,4 +75,17 @@ export const CLASSES = {
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
     ],
   },
+  gunner: {
+    name: 'Gunner', role: 'A distancia',
+    desc: 'Pistola rápida, láser que atraviesa filas enteras y lluvias de balas para limpiar zonas. Ataca muy seguido y vive de no quedarse quieto.',
+    lifeMult: 1.15, armorMult: 1.1, baseAps: 3.2, basicCoef: 0.8, autoRange: 440,
+    skills: [
+      { id: 'shot', key: 'Clic izq.', name: 'Disparo', cd: 0 },
+      { id: 'laser', key: 'Clic der.', name: 'Láser', cd: 3.5 },
+      { id: 'dash', key: 'Espacio', name: 'Rodada', cd: 3 },
+      { id: 'barrage', key: 'Q', name: 'Lluvia de balas', cd: 8 },
+      { id: 'overdrive', key: 'E', name: 'Sobrecarga', cd: 15 },
+      { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+    ],
+  },
 };

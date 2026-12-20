@@ -74,6 +74,41 @@ export const TALENTS = {
       ],
     },
   ],
+  gunner: [
+    {
+      id: 'gatillo', name: 'Gatillo', color: '#ffb040', desc: 'Velocidad de ataque y daño general',
+      nodes: [
+        { id: 'g1', name: 'Gatillo fácil', max: 3, desc: (r) => `${pct(5)(r)} de velocidad de ataque.` },
+        { id: 'g2', name: 'Calibre', max: 3, desc: (r) => `${pct(3)(r)} de daño a todas las habilidades.` },
+        { id: 'g3', name: 'Ráfaga', max: 1, key: true, desc: () => 'Cada cuarto Disparo sale en abanico de 3 balas.' },
+        { id: 'g4', name: 'Adrenalina', max: 3, desc: (r) => `Sobrecarga dura ${r} s más.` },
+        { id: 'g5', name: 'Cadencia', max: 3, desc: (r) => `Sobrecarga da ${pct(10)(r)} más de velocidad de ataque.` },
+        { id: 'g6', name: 'Gatillo infinito', max: 1, key: true, desc: () => 'Cada Disparo reduce 0.1 s el enfriamiento de Láser y de Lluvia de balas.' },
+      ],
+    },
+    {
+      id: 'laser', name: 'Láser', color: '#ff4060', desc: 'El láser del clic derecho',
+      nodes: [
+        { id: 'l1', name: 'Foco', max: 3, desc: (r) => `Láser inflige ${pct(12)(r)} de daño.` },
+        { id: 'l2', name: 'Lente rápida', max: 3, desc: (r) => `Láser sale más rápido (${Math.max(0.04, 0.22 - 0.05 * r).toFixed(2)} s) y se recarga ${(0.3 * r).toFixed(1)} s antes.` },
+        { id: 'l3', name: 'Haz doble', max: 1, key: true, desc: () => 'Disparas 2 láseres en lugar de 1.' },
+        { id: 'l4', name: 'Amplitud', max: 3, desc: (r) => `Láser es ${pct(15)(r)} más largo y más ancho.` },
+        { id: 'l5', name: 'Prisma', max: 3, desc: (r) => `Láser inflige ${pct(6)(r)} de daño.${r >= 3 ? ' Disparas un láser más.' : ' Con 3 rangos disparas un láser más.'}` },
+        { id: 'l6', name: 'Cañón de carga', max: 1, key: true, desc: () => 'Mantén el clic derecho para cargar el láser hasta 1.2 s: al soltar inflige hasta +125% de daño y es más ancho.' },
+      ],
+    },
+    {
+      id: 'metralla', name: 'Metralla', color: '#ffd040', desc: 'Lluvia de balas',
+      nodes: [
+        { id: 'm1', name: 'Saturación', max: 3, desc: (r) => `Lluvia de balas inflige ${pct(12)(r)} de daño.` },
+        { id: 'm2', name: 'Área amplia', max: 3, desc: (r) => `Lluvia de balas cubre un área ${pct(10)(r)} mayor.` },
+        { id: 'm3', name: 'Plomo', max: 1, key: true, desc: () => 'Las criaturas alcanzadas quedan vulnerables 3 s: reciben un 15% más de daño de todo.' },
+        { id: 'm4', name: 'Persistencia', max: 3, desc: (r) => `Lluvia de balas dura ${(0.5 * r).toFixed(1)} s más.` },
+        { id: 'm5', name: 'Supresión', max: 3, desc: (r) => `La lluvia ralentiza a las criaturas y les hace ${pct(6)(r)} de daño si ya están ralentizadas.` },
+        { id: 'm6', name: 'Detonación final', max: 1, key: true, desc: () => 'Al terminar, la lluvia estalla e inflige un golpe fuerte en toda el área.' },
+      ],
+    },
+  ],
 };
 
 export const TALENT_CAP = 30;

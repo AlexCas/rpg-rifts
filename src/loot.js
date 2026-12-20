@@ -29,22 +29,22 @@ const AFFIXES = [
   { id: 'elite', label: (v) => `+${v}% daño a élites`, min: 6, max: 15 },
   { id: 'armor', label: (v) => `+${v} armadura`, min: 8, max: 16, scaled: true },
   // Atributos de rol: valen mucho para una clase y poco para la otra.
-  { id: 'proj', label: (v) => `+${v}% daño de proyectiles`, min: 5, max: 12, role: 'arcanista' },
-  { id: 'leech', label: (v) => `${v}% del daño cuerpo a cuerpo se convierte en vida`, min: 0.5, max: 1.5, dec: 1, role: 'centinela' },
+  { id: 'proj', label: (v) => `+${v}% daño de proyectiles`, min: 5, max: 12, role: 'ranged' },
+  { id: 'leech', label: (v) => `${v}% del daño cuerpo a cuerpo se convierte en vida`, min: 0.5, max: 1.5, dec: 1, role: 'melee' },
 ];
-// Clase a la que favorece un atributo (o null si sirve a todas).
+// Tipo de clase al que favorece un atributo: 'ranged' (a distancia), 'melee' (cuerpo a cuerpo) o null.
 export const affixRole = (a) => AFFIXES.find((x) => x.id === a.id).role || null;
 
 // Poderes míticos: cada uno tiene una versión para cada clase.
 export const POWERS = {
-  torrente: { arcanista: 'Saeta de Umbra dispara 3 saetas en abanico.', centinela: 'Tajo cubre un arco mucho más amplio y llega más lejos.' },
-  eco: { arcanista: 'Saeta de Umbra atraviesa a todos los enemigos.', centinela: 'Tajo lanza una onda de acero que atraviesa enemigos.' },
-  meteoroDoble: { arcanista: 'Lluvia de Ascuas cae una segunda vez.', centinela: 'Torbellino gira una segunda vez.' },
-  pasoSombrio: { arcanista: 'Paso del Velo deja una explosión de sombra en el origen.', centinela: 'Embestida termina con una explosión.' },
+  torrente: { arcanista: 'Saeta de Umbra dispara 3 saetas en abanico.', centinela: 'Tajo cubre un arco mucho más amplio y llega más lejos.', gunner: 'Disparo sale siempre en abanico de 3 balas.' },
+  eco: { arcanista: 'Saeta de Umbra atraviesa a todos los enemigos.', centinela: 'Tajo lanza una onda de acero que atraviesa enemigos.', gunner: 'Las balas de Disparo atraviesan a todos los enemigos.' },
+  meteoroDoble: { arcanista: 'Lluvia de Ascuas cae una segunda vez.', centinela: 'Torbellino gira una segunda vez.', gunner: 'Lluvia de balas cae una segunda vez.' },
+  pasoSombrio: { arcanista: 'Paso del Velo deja una explosión de sombra en el origen.', centinela: 'Embestida termina con una explosión.', gunner: 'Rodada deja una explosión de sombra en el origen.' },
   vacio: 'Inflige un 60% más de daño a élites y al Heraldo.',
   caparazon: 'Recibes un 35% menos de daño con menos del 50% de vida.',
   escarcha: 'Los enemigos congelados o aturdidos reciben un 40% más de daño.',
-  furiaEterna: { arcanista: 'Frenesí dura el doble y reduce los enfriamientos a la mitad.', centinela: 'Juramento dura el doble y reduce los enfriamientos a la mitad.' },
+  furiaEterna: { arcanista: 'Frenesí dura el doble y reduce los enfriamientos a la mitad.', centinela: 'Juramento dura el doble y reduce los enfriamientos a la mitad.', gunner: 'Sobrecarga dura el doble y reduce los enfriamientos a la mitad.' },
 };
 export function powerText(id, cls = 'arcanista') {
   const v = POWERS[id];
@@ -61,6 +61,9 @@ const LEG_NAMES = {
   amuleto: ['Talismán de la Escarcha', 'Colgante del Juramento'],
 };
 const LEG_SWORDS = ['Mandoble del Juramento', 'Hoja del Último Umbral', 'Rompeyelmos de Skarn'];
+const LEG_GUNS = ['Trueno de Ozzkar', 'Pistola del Último Disparo', 'Boca de Fuego Velada'];
+// Nombre base del arma según la clase.
+const weaponBase = (cls) => (cls === 'centinela' ? 'Mandoble' : cls === 'gunner' ? 'Pistola' : BASE.arma);
 const PREFIX = ['Brutal', 'Sombrío', 'Ardiente', 'Gélido', 'Feroz', 'Arcano', 'Antiguo', 'Maldito'];
 const BASE = {
   arma: 'Varita', casco: 'Capucha', pecho: 'Túnica', guantes: 'Guanteletes',
@@ -108,11 +111,11 @@ export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
   }
   if (isMythic(rarity)) {
     item.power = pick(Object.keys(POWERS));
-    item.name = pick(slot === 'arma' && cls === 'centinela' ? LEG_SWORDS : LEG_NAMES[slot]);
+    item.name = pick(slot === 'arma' && cls === 'centinela' ? LEG_SWORDS : slot === 'arma' && cls === 'gunner' ? LEG_GUNS : LEG_NAMES[slot]);
   } else if (rarity === 'comun') {
-    item.name = slot === 'arma' && cls === 'centinela' ? 'Mandoble mellado' : `${BASE[slot]} gastada`;
+    item.name = slot === 'arma' && cls === 'centinela' ? 'Mandoble mellado' : slot === 'arma' && cls === 'gunner' ? 'Pistola oxidada' : `${BASE[slot]} gastada`;
   } else {
-    item.name = `${slot === 'arma' && cls === 'centinela' ? 'Mandoble' : BASE[slot]} ${pick(PREFIX).toLowerCase()}`;
+    item.name = `${slot === 'arma' ? weaponBase(cls) : BASE[slot]} ${pick(PREFIX).toLowerCase()}`;
   }
   return item;
 }
@@ -217,7 +220,8 @@ export function computeStats(profile, equipped = profile.equipped) {
   }
   const p = profile.paragon;
   // Talentos pasivos que cambian estadísticas.
-  st.aspd += 5 * tr(T, 'v1') + 5 * tr(T, 's2') + 20 * tr(T, 'r6');
+  st.aspd += 5 * tr(T, 'v1') + 5 * tr(T, 's2') + 20 * tr(T, 'r6') + 5 * tr(T, 'g1');
+  st.dmg += 3 * tr(T, 'g2');
   st.critDmg += 10 * tr(T, 'v4');
   st.ms += 4 * tr(T, 'r4');
   st.elite += 8 * tr(T, 'r5');

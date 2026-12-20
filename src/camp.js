@@ -1,5 +1,5 @@
 // El campamento: un mapa pequeño donde el jugador camina hasta el herrero, la encantadora y la grieta.
-import { SPR, drawSpr } from './sprites.js';
+import { SPR, drawSpr, sprName } from './sprites.js';
 
 const T = 40;
 const W = 24, H = 16; // baldosas
@@ -207,7 +207,7 @@ export class Camp {
 
   renderPlayer(ctx) {
     const p = this.p;
-    const A = SPR.anim && SPR.anim[this.cls === 'centinela' ? 'centinela' : 'player'];
+    const A = SPR.anim && SPR.anim[sprName(this.cls)];
     this.shadow(ctx, p.x, p.y + 9, 14);
     const flip = Math.cos(p.facing) < -0.01;
     if (A) {
@@ -216,7 +216,7 @@ export class Camp {
       else drawSpr(ctx, A.idle, Math.floor(this.t * 3.2) % 4, p.x, p.y + 12, 3, flip);
       return;
     }
-    const set = SPR[this.cls === 'centinela' ? 'centinela' : 'player'];
+    const set = SPR[sprName(this.cls)];
     const frame = p.moving ? [0, 1, 2, 1][Math.floor(p.animT * 9) % 4] : 1;
     let y = p.y + 12, sx = 1, sy = 1;
     if (p.moving) y -= Math.abs(Math.sin(p.animT * 9 * Math.PI / 2)) * 3;

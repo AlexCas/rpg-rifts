@@ -23,6 +23,15 @@ export const ART = {
       ['....kkkkk....k..', '...kAAAAAk..ksk.', '..kAAaaaAAk.ksk.', '..kakkkkkak.ksk.', '..kakekekak.ksk.', '..kaAkkkAak.ksk.', '.kkkaAAAakkkksk.', 'kAAkTTTTTkAkSSS.', 'kaakTTSTTkakhk..', 'kaakTTTTTkk.k...', '.kkkTTTTTk......', '...kaaaaak......', '...kaAkAak......', '.kaak...kaak....', '.kbbk....kbbk...', '.kkk......kkk...'],
     ],
   },
+  // Gunner: abrigo largo, sombrero de ala ancha, gafas que brillan y pistola.
+  gunner: {
+    pal: { k: K, h: '#2a2226', H: '#4a3a40', s: '#c08a68', g: '#ff9a40', r: '#a02838', c: '#4a3a32', C: '#74604a', m: '#6a6a78', M: '#c8c8d8', b: '#1e1618' },
+    frames: [
+      ['....kkkkk.......', '...kHHHHHk......', '...khhhhhk......', '.kkkkkkkkkkk....', '..ksgggggsk.....', '..ksssssssk.....', '...krrrrrk......', '..kcrrCcck.kkkk.', '.kcccCCcckkMMMMk', '.kcckCCcsskmkkk.', '.kcckCCckkkmk...', '.kccccccck.kk...', '..kccccccck.....', '..kcck.kcck.....', '..kbbk.kbbk.....', '..kkk...kkk.....'],
+      ['....kkkkk.......', '...kHHHHHk......', '...khhhhhk......', '.kkkkkkkkkkk....', '..ksgggggsk.....', '..ksssssssk.....', '...krrrrrk......', '..kcrrCcck.kkkk.', '.kcccCCcckkMMMMk', '.kcckCCcsskmkkk.', '.kcckCCckkkmk...', '.kccccccck.kk...', '..kccccccck.....', '...kcckcck......', '...kbbkbbk......', '...kkkkkkk......'],
+      ['....kkkkk.......', '...kHHHHHk......', '...khhhhhk......', '.kkkkkkkkkkk....', '..ksgggggsk.....', '..ksssssssk.....', '...krrrrrk......', '..kcrrCcck.kkkk.', '.kcccCCcckkMMMMk', '.kcckCCcsskmkkk.', '.kcckCCckkkmk...', '.kccccccck.kk...', '..kccccccck.....', '.kcck...kcck....', '.kbbk....kbbk...', '.kkk......kkk...'],
+    ],
+  },
   // Gnarlo: necrófago encorvado de piel ocre.
   grunt: {
     pal: { k: K, o: '#8a5a32', O: '#b07a44', d: '#4e3020', r: '#ff3a2a', w: '#e8dcc0', c: '#d8d0b8' },
@@ -127,6 +136,7 @@ export const ART = {
 
 // Iconos de objetos (12x12). 't' y 'T' toman el color de la rareza.
 const ICONS = {
+  pistola: ['............', '............', '.kkkkkkkkk..', 'kMMMMMMMMMk.', 'kmmmmmmmmkk.', '.kkkmtkkk...', '...kmtk.....', '...kttk.....', '..kttk......', '..kkk.......', '............', '............'],
   espada: ['..........kk', '.........kmk', '........kmMk', '.......kmMk.', '......kmMk..', '.....kmMk...', '.k..kmMk....', '.kkkmMk.....', '..kttk......', '.kwkkk......', 'kwk..k......', 'kk..........'],
   arma: ['..........kk', '.........kTk', '........kTtk', '.......kwkk.', '......kwk...', '.....kwk....', '....kwk.....', '...kwk......', '..kwk.......', '.kwk........', 'kwk.........', 'kk..........'],
   casco: ['............', '...kkkkkk...', '..kmMMMMmk..', '.kmMttttMmk.', '.kmttttttmk.', '.kmkkkkkkmk.', '.kmk.TT.kmk.', '.kmk....kmk.', '.kmmk..kmmk.', '..kk....kk..'],
@@ -149,6 +159,10 @@ const SKILL_ICONS = {
   charge: { pal: { k: K, a: '#6a1820', b: '#c03040', c: '#ffd0a0' }, rows: ['............', '......kk....', '......kbk...', 'kkkkkkkbbk..', 'kcccccbbbbk.', 'kbbbbbbbbbbk', 'kbbbbbbbbbbk', 'kcccccbbbbk.', 'kkkkkkkbbk..', '......kbk...', '......kk....', '............'] },
   shout: { pal: { k: K, a: '#a06020', b: '#ffb050', c: '#fff0c0' }, rows: ['............', '.k......k...', '..k.kk.k....', '...kbbk.....', 'kk.kbcbk.kk.', '..kbccbk....', '..kbccbk....', 'kk.kbcbk.kk.', '...kbbk.....', '..k.kk.k....', '.k......k...', '............'] },
   oath: { pal: { k: K, a: '#8a6a20', b: '#c9a040', c: '#fff0a0' }, rows: ['....kkkk....', '...kbccbk...', '..kbcbbcbk..', '..kbbbbbbk..', '..kbbcbbbk..', '..kbccccbk..', '..kbbcbbbk..', '..kbbcbbbk..', '...kbbbbk...', '....kbbk....', '.....kk.....'] },
+  shot: { pal: { k: K, a: '#8a6a20', b: '#ffd040', c: '#fff8d0' }, rows: ['............', '............', '..........k.', '.kkkkkk..kbk', 'kccccbbk.kck', 'kbbbbbbbkk..', 'kaaaaabk....', '.kkkkkk.....', '............', '.k.k.k......', '............', '............'] },
+  laser: { pal: { k: K, a: '#a01830', b: '#ff4060', c: '#ffffff' }, rows: ['............', '............', '............', 'kk..........', 'kbkkkkkkkkkk', 'kcbbbbbbbbbb', 'kccccccccccc', 'kcbbbbbbbbbb', 'kbkkkkkkkkkk', 'kk..........', '............', '............'] },
+  barrage: { pal: { k: K, a: '#8a6a20', b: '#ffd040', c: '#fff8d0' }, rows: ['.b...b...b..', '.c...c...c..', '.b..b..b..b.', '...c..c..c..', '..b..b...b..', '..c..c...c..', '............', '..kkkkkkkk..', '.kaabbbbaak.', 'kabbccccbbak', '.kaabbbbaak.', '..kkkkkkkk..'] },
+  overdrive: { pal: { k: K, a: '#a05010', b: '#ff9a30', c: '#fff0a0' }, rows: ['......kk....', '.....kbk....', '....kbbk....', '...kbbk.....', '..kbcbkkkk..', '.kbcccccbk..', '..kkkkcbk...', '....kbbk....', '...kbbk.....', '...kbk......', '...kk.......', '............'] },
   potion: { pal: { k: K, a: '#900818', b: '#ff3050', c: '#ffc0c8', g: '#a8a0b0', w: '#6b4a2a' }, rows: ['....kkkk....', '....kwwk....', '....kggk....', '...kg..gk...', '..kgbbbbgk..', '.kgbbcbbbgk.', '.kgbcbbbbgk.', '.kgbbbbbagk.', '.kgabbbaagk.', '..kgaaaagk..', '...kkkkkk...'] },
 };
 export function skillIcon(id) {
@@ -194,10 +208,12 @@ function makeSet(art, palOverride = {}) {
 }
 
 export const SPR = {};
+// Nombre del sprite de cada clase.
+export const sprName = (cls) => (cls === 'arcanista' || !cls ? 'player' : cls);
 const iconCache = {};
 
 // Sprites base y variantes de color (élites y altares). El generador de arte (tools/build-art.mjs) usa la misma lista.
-export const SPRITE_NAMES = ['player', 'centinela', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
+export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
 export const VARIANTS = {
   grunt_marcado: ['grunt', { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' }],
   archer_marcado: ['archer', { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' }],
@@ -240,7 +256,7 @@ export async function loadArt(base = 'assets/') {
     SPR.anim = {}; SPR.fx = {};
     for (const [name, m] of Object.entries(meta)) {
       if (name.startsWith('fx_')) { SPR.fx[name.slice(3)] = setFromFrames(cut(m)); continue; }
-      const mm = name.match(/^(player|centinela)_(idle|walk|attack)$/);
+      const mm = name.match(/^(player|centinela|gunner)_(idle|walk|attack)$/);
       if (mm) { (SPR.anim[mm[1]] = SPR.anim[mm[1]] || {})[mm[2]] = setFromFrames(cut(m)); continue; }
       if (SPR[name]) SPR[name] = setFromFrames(cut(m));
     }
@@ -268,7 +284,7 @@ export function spriteURL(name) {
 
 // Icono de objeto como data URL, coloreado según la rareza.
 export function itemIcon(slot, color, cls, light = '#ffffff') {
-  const art = slot === 'arma' && cls === 'centinela' ? 'espada' : slot;
+  const art = slot === 'arma' && cls === 'centinela' ? 'espada' : slot === 'arma' && cls === 'gunner' ? 'pistola' : slot;
   const key = art + color;
   if (!iconCache[key]) {
     const c = build(ICONS[art], { k: K, t: color, T: light, m: '#6a6070', M: '#9a90a0', w: '#6b4a2a' });

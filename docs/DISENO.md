@@ -65,11 +65,15 @@ Cada clase tiene 3 ramas de 6 nodos encadenados (Personaje → Talentos). Se gan
 - Arcanista: Ascuas (Lluvia de Ascuas, quemaduras, suelo ardiendo, cometas), Escarcha (Anillo Gélido, ralentizar, escudo de hielo, esquirlas) y Velo (velocidad de ataque, doble Paso del Velo, saetas que rebotan).
 - Centinela: Acero (Tajo y Torbellino, onda cada tercer tajo, danza de acero), Bastión (armadura, vida, espinas, no morir durante Juramento) y Sangre (curación, daño con poca vida, Embestida que se recarga al matar, berserker).
 
+## Gunner
+
+Tercera clase, a distancia. Pistola rápida (Disparo, clic izq.), Láser (clic der., atraviesa en línea hasta un muro), Rodada (Espacio), Lluvia de balas (Q, círculo donde apuntas que golpea cada 0.25 s) y Sobrecarga (E, +60% de velocidad de ataque). Talentos: Gatillo (velocidad de ataque y daño general, ráfagas), Láser (más daño, lanzamiento más rápido, 2 y 3 haces, cañón de carga manteniendo el clic) y Metralla (área, daño, duración, vulnerabilidad, ralentización y detonación final).
+
 ## Atributos de rol
 
 Dos atributos de objeto valen mucho para una clase y poco para la otra, para que el encantamiento tenga decisiones de rol. En la ficha del objeto llevan la etiqueta de la clase a la que favorecen.
 
-- Daño de proyectiles (5–12%): saetas del Arcanista, esquirlas y ondas de acero.
+- Daño de proyectiles (5–12%): saetas del Arcanista, balas y láser del Gunner, esquirlas y ondas de acero.
 - Robo de vida cuerpo a cuerpo (0.5–1.5%): Tajo, Torbellino y Embestida del Centinela.
 
 ## Curación
