@@ -1,7 +1,8 @@
 // Generador de arte con Codixel (https://github.com/mankidev/codixel, MIT, copia en tools/vendor/codixel).
 // Lee los sprites de src/sprites.js y produce assets/art.png + assets/art.json:
 //  - Contorno selectivo (luz arriba a la izquierda) y luz de bordes en personajes, criaturas y objetos.
-//  - Animaciones con huesos para cada clase (reposo, caminar, ataque).
+//  - Las cuatro clases pintadas en código desde sus hojas de referencia (tools/<clase>.mjs):
+//    reposo y caminar de 8 cuadros y ataque de 6, a doble resolución que los sprites viejos.
 //  - Efectos de habilidades hechos en código, cuadro por cuadro (fuego, hielo, acero, humo, polvo).
 // Uso: node tools/build-art.mjs [--preview]   (con --preview guarda también assets/preview.png)
 import { createRequire } from 'module';
@@ -10,6 +11,10 @@ import { ART, K, SPRITE_NAMES, VARIANTS } from '../src/sprites.js';
 import { azrakhar } from './azrakhar.mjs';
 import { nyxara } from './nyxara.mjs';
 import { morthis } from './morthis.mjs';
+import { arcanista } from './arcanista.mjs';
+import { centinela } from './centinela.mjs';
+import { gunner } from './gunner.mjs';
+import { monje } from './monje.mjs';
 
 const require = createRequire(import.meta.url);
 const P = require('./vendor/codixel/pixel.js');
@@ -56,141 +61,7 @@ function polish(src, { lit = [96, 72, 118], rim = 0.3 } = {}) {
   return P.crop(P.selout(r, lit, hex(K)), 1, 1, W, H);
 }
 
-// ---------- Animación con huesos ----------
-// Se trabaja a 4x para que los giros no rompan las líneas y se reduce con voto por mayoría.
-const S4 = 4;
-function rigged(src, bones, paint) {
-  const big = src.scaled(S4), rig = new P.Rig(big);
-  for (const [name, parent, x, y, ex, ey, z] of bones) rig.bone(name, parent, x * S4, y * S4, ex * S4, ey * S4, z || 0);
-  const p4 = {};
-  for (const [k, poly] of Object.entries(paint)) p4[k] = poly.map(([x, y]) => [x * S4, y * S4]);
-  rig.bind({ joint: 2, paint: p4 });
-  return (pose) => {
-    const q = {};
-    for (const [k, v] of Object.entries(pose)) q[k] = typeof v === 'number' ? v : { a: v.a || 0, dx: (v.dx || 0) * S4, dy: (v.dy || 0) * S4 };
-    const out = new P.Buf(big.w, big.h);
-    rig.draw(out, 0, 0, q);
-    return P.resize(out, src.w, src.h, { mode: true });
-  };
-}
-
-// Añade píxeles sueltos (destellos) en coordenadas del lienzo.
-function sparkle(b, pts, color) {
-  const c = P.col(color);
-  for (const [x, y] of pts) if (x >= 0 && y >= 0 && x < b.w && y < b.h) b.px[y * b.w + x] = c;
-  return b;
-}
-
 const ease = P.ease;
-function characterAnims(name) {
-  const art = ART[name], PAD_W = 10, PAD_H = 6;
-  const SW = Math.max(...art.frames[0].map((r) => r.length));
-  const W = SW + PAD_W, H = 16 + PAD_H;
-  const ox = Math.floor((W - SW) / 2), oy = H - 16;
-  const T = ([x, y]) => [x + ox, y + oy];
-  const poly = (pts) => pts.map(T);
-  const frames = art.frames.map((rows) => place(fromRows(rows, art.pal), W, H));
-  let bones, paint, weapon;
-  if (name === 'player') {
-    // Arcanista: cuerpo, cabeza y báculo (con la mano), con la articulación en la mano.
-    bones = [
-      ['body', null, ...T([6, 14]), ...T([6, 7])],
-      ['head', 'body', ...T([6, 7]), ...T([6, 1]), 1],
-      ['staff', 'body', ...T([11.5, 8]), ...T([12.5, 0]), 2],
-    ];
-    paint = {
-      head: poly([[1.5, -1], [11, -1], [11, 6.5], [1.5, 6.5]]),
-      staff: poly([[10.8, -1], [16, -1], [16, 16], [10.8, 16]]),
-    };
-    weapon = 'staff';
-  } else if (name === 'gunner') {
-    // Gunner: cuerpo, cabeza (con sombrero) y pistola con el brazo, con la articulación en el hombro.
-    bones = [
-      ['body', null, ...T([11, 14]), ...T([11, 7])],
-      ['head', 'body', ...T([12, 7]), ...T([12, 1]), 1],
-      ['gun', 'body', ...T([14.5, 9]), ...T([25.5, 9]), 2],
-    ];
-    paint = {
-      head: poly([[6.5, -1], [18.5, -1], [18.5, 6.5], [6.5, 6.5]]),
-      gun: poly([[13.6, 7.6], [27, 7.6], [27, 11], [13.6, 11]]),
-    };
-    weapon = 'gun';
-  } else if (name === 'monje') {
-    // Monje: cuerpo, cabeza y puño adelantado, con la articulación en el hombro.
-    bones = [
-      ['body', null, ...T([7, 14]), ...T([7, 7])],
-      ['head', 'body', ...T([7, 5]), ...T([7, 0]), 1],
-      ['fist', 'body', ...T([11, 8]), ...T([15.5, 8]), 2],
-    ];
-    paint = {
-      head: poly([[3.5, -1], [11.5, -1], [11.5, 4.6], [3.5, 4.6]]),
-      fist: poly([[10.6, 6.6], [17, 6.6], [17, 10], [10.6, 10]]),
-    };
-    weapon = 'fist';
-  } else {
-    // Centinela: cuerpo, cabeza y mandoble (con hombro y mano), con la articulación en la mano.
-    bones = [
-      ['body', null, ...T([6, 14]), ...T([6, 7])],
-      ['head', 'body', ...T([6, 7]), ...T([6, 1]), 1],
-      ['sword', 'body', ...T([12.5, 8]), ...T([13.5, 0]), 2],
-    ];
-    paint = {
-      head: poly([[1.5, -1], [11.5, -1], [11.5, 6.5], [1.5, 6.5]]),
-      sword: poly([[11.2, -1], [17, -1], [17, 9.5], [11.2, 9.5]]),
-    };
-    weapon = 'sword';
-  }
-  const rigs = frames.map((f) => rigged(f, bones, paint));
-  const pal = art.pal;
-  const out = {};
-  // Reposo: respiración (la cabeza baja 1 píxel) y el cristal o la hoja brillan.
-  out.idle = [0, 1, 2, 3].map((i) => {
-    const dy = i === 2 ? 1 : 0;
-    const f = rigs[0]({ head: { dy }, [weapon]: { a: i === 2 ? 0.04 : 0, dy } });
-    if (name === 'player' && i % 2) sparkle(f, [T([13, 1]), T([12, 0])], hex(pal.Y));
-    if (name === 'gunner' && i % 2) sparkle(f, [T([11, 4]), T([13, 4])], [255, 220, 150]);
-    if (name === 'monje' && i % 2) sparkle(f, [T([6, 3]), T([8, 3])], [255, 250, 210]);
-    if (name === 'centinela' && i === 1) sparkle(f, [T([13, 2])], [255, 255, 255]);
-    return f;
-  });
-  // Caminar: piernas alternas, rebote y balanceo del arma.
-  const legs = [2, 1, 0, 1], bob = [0, -1, 0, -1], sway = [0.08, 0, -0.08, 0];
-  out.walk = legs.map((l, i) => rigs[l]({ body: { dy: bob[i] }, head: { dy: i % 2 ? 0 : 1 }, [weapon]: { a: sway[i] } }));
-  // Ataque.
-  if (name === 'gunner') {
-    // Disparo: fogonazo en la boca del cañón y retroceso hacia arriba.
-    const a = [0, -0.18, -0.09, -0.03];
-    out.attack = a.map((ang, i) => {
-      const f = rigs[0]({ body: { dx: i === 1 ? -1 : 0 }, [weapon]: { a: ang, dx: i === 1 ? -1 : 0 } });
-      if (i === 0) sparkle(f, [T([26, 9]), T([27, 8]), T([27, 10]), T([28, 9]), T([26, 8]), T([26, 10])], [255, 220, 120]);
-      if (i === 0) sparkle(f, [T([27, 9])], [255, 255, 240]);
-      return f;
-    });
-  } else if (name === 'monje') {
-    // Puñetazo: el puño se recoge, sale disparado con un destello de luz y vuelve.
-    const dx = [-1, 2, 1, 0];
-    out.attack = dx.map((d, i) => {
-      const f = rigs[i === 1 ? 2 : 0]({ body: { dx: i === 1 ? 1 : 0 }, head: { dx: i === 1 ? 1 : 0 }, [weapon]: { dx: d } });
-      if (i === 1) sparkle(f, [T([18, 8]), T([19, 7]), T([19, 9]), T([20, 8]), T([18, 7]), T([18, 9])], [255, 230, 140]);
-      if (i === 1) sparkle(f, [T([19, 8])], [255, 255, 240]);
-      return f;
-    });
-  } else if (name === 'player') {
-    // Lanzar: el báculo va atrás, luego adelante, el cristal destella.
-    const a = [-0.35, 0.35, 0.6, 0.3];
-    out.attack = a.map((ang, i) => {
-      const f = rigs[0]({ body: { dx: i === 0 ? -1 : i === 2 ? 1 : 0 }, [weapon]: { a: ang } });
-      if (i === 2) sparkle(f, [T([16, 1]), T([17, 2]), T([15, 0]), T([18, 0]), T([17, 0])], hex(pal.Y));
-      return f;
-    });
-  } else {
-    // Tajo: la espada se levanta atrás y baja en arco hacia adelante.
-    const a = [-0.9, 0.5, 1.45, 1.1];
-    out.attack = a.map((ang, i) => rigs[i === 0 ? 1 : 2]({ body: { dx: i === 0 ? -1 : i >= 2 ? 1 : 0 }, head: { dx: i >= 2 ? 1 : 0 }, [weapon]: { a: ang } }));
-  }
-  for (const k of Object.keys(out)) out[k] = out[k].map((f) => polish(f));
-  return out;
-}
 
 // ---------- Efectos ----------
 const ramp = (cols) => cols.map((c) => (typeof c === 'string' ? hex(c) : c));
@@ -544,9 +415,14 @@ function runeCircle(R, frames, cols) {
 const entries = {}; // nombre -> lista de Buf del mismo tamaño
 for (const k of SPRITE_NAMES) entries[k] = ART[k].frames.map((f) => polish(fromRows(f, ART[k].pal), ['player', 'centinela', 'gunner', 'monje'].includes(k) ? {} : { lit: [70, 54, 80], rim: 0.22 }));
 for (const [k, [base, pal]] of Object.entries(VARIANTS)) entries[k] = ART[base].frames.map((f) => polish(fromRows(f, { ...ART[base].pal, ...pal }), { lit: [70, 54, 80], rim: 0.22 }));
-for (const c of ['player', 'centinela', 'gunner', 'monje']) {
-  const a = characterAnims(c);
-  for (const [k, fr] of Object.entries(a)) entries[`${c}_${k}`] = fr;
+// Clases: cada una con su propio pintor. Se dibujan a escala 2 en el juego (los sprites viejos van a 3).
+for (const [c, paint] of [['player', arcanista], ['centinela', centinela], ['gunner', gunner], ['monje', monje]]) {
+  const anims = paint(P, hex), sheet = [];
+  for (const [k, fr] of Object.entries(anims)) {
+    entries[`${c}_${k}`] = fr.map((f) => polish(f, { rim: 0.22 }));
+    entries[`${c}_${k}`].forEach((f, i) => sheet.push({ buf: f, label: i ? '' : k.toUpperCase(), scale: 5 }));
+  }
+  P.save(P.sheet(sheet, { cols: 8, gap: 6 }), `/tmp/cx/prev-${c}.png`);
 }
 entries.fx_fire = burst(34, 9, FIRE, { seed: 3 });
 entries.fx_comet = burst(16, 7, FIRE, { seed: 8 });
