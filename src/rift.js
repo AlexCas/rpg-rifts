@@ -351,9 +351,7 @@ export class Rift {
       return;
     }
     if (this.state === 'complete') return;
-    // Fuera de combate (3 s sin recibir daño) la vida se recupera sola; en combate hay que usar poción u orbes.
-    p.calmT = (p.calmT || 0) + dt;
-    if (p.calmT > 3) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.04 * dt);
+    // Sin regeneración pasiva: la vida solo se recupera con el Tónico, los orbes de vida y el robo de vida.
 
     // Fervor (Monje): tras 4 s sin golpear se pierde una carga por segundo.
     if (p.fervor > 0) {
@@ -1027,7 +1025,6 @@ export class Rift {
       p.shield -= a; d -= a;
       if (p.shield <= 0) { p.shield = 0; p.shieldT = 0; }
     }
-    p.calmT = 0;
     if (d <= 0) return;
     p.hp -= d;
     // Juramento inquebrantable (b6)
