@@ -325,7 +325,8 @@ export class Assault extends Rift {
       if (!p.dead && dist2(p.x, p.y, g.x, g.y) < (REAP_R + p.r) ** 2 && Math.abs(angDiff(Math.atan2(p.y - g.y, p.x - g.x), g.aimA)) < REAP_ARC / 2) this.damagePlayer(g.dmg * 1.5, g, true);
       this.move(g, Math.cos(g.aimA) * 70, Math.sin(g.aimA) * 70);
       this.shake = Math.max(this.shake, 5);
-      if (g.move === 'reap') { g.move = 'reap2'; g.aimA = Math.atan2(p.y - g.y, p.x - g.x); g.windup = 0.45; }
+      // El segundo guadañazo repite la dirección del primero aunque el jugador se mueva.
+      if (g.move === 'reap') { g.move = 'reap2'; g.windup = 0.45; }
     } else if (g.move === 'pools') {
       this.markPlayer();
     } else if (g.move === 'wall') {
