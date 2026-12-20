@@ -426,9 +426,10 @@ function renderHub() {
       <button class="class-card ${profile.cls === k ? 'on' : ''}" data-cls="${k}">
         <img class="icon-img" src="${spriteURL(sprName(k))}" alt="">
         <b>${c.name}</b><span>${c.role}</span>
+        <span class="muted cdesc">${c.desc}</span>
         <span>${(() => { const ch = peekCharacter(k); return ch ? `Rango ${ch.level} · Prof. ${ch.maxLevel}` : 'Nueva'; })()}</span>
       </button>`).join('')}</div>
-    <div class="muted" style="margin:6px 0 10px">${CLASSES[profile.cls].desc}</div>
+    <div style="margin-bottom:10px"></div>
     <h3></h3><button id="btn-reset" class="danger" style="font-size:12px;padding:4px 10px">Borrar progreso de esta clase</button>
   `;
   for (const b of document.querySelectorAll('[data-cls]')) {
