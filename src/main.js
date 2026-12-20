@@ -370,6 +370,7 @@ function renderHub() {
   const charTabs = `<div class="tabs"><button class="tab ${charTab === 'stats' ? 'on' : ''}" data-ctab="stats">Estadísticas${pts ? ' •' : ''}</button><button class="tab ${charTab === 'talentos' ? 'on' : ''}" data-ctab="talentos">Talentos${freeTalents() > 0 ? ' •' : ''}</button></div>`;
   $('hub-left').innerHTML = charTabs + (charTab === 'talentos' ? renderTalents() : `
     <div class="muted">${CLASSES[profile.cls].name} · Rango de Ascensión ${profile.level} · XP ${fmt(profile.xp)}/${fmt(xpForLevel(profile.level))}</div>
+    <div class="char-cols"><div>
     <h3>Daño por segundo (${skillsOf()[0].name})</h3>
     <div class="big-dps">${fmt(st.dps)}</div>
     <h3>Estadísticas</h3>
@@ -389,6 +390,7 @@ function renderHub() {
     ${statRow('Robo de vida cuerpo a cuerpo', `${st.leech.toFixed(1)}%`)}
     ${profile.cls === 'monje' ? statRow('Daño por carga de Fervor', `+${FERVOR_PER_CHARGE + st.fervor}%`) : ''}
     ${st.dr ? statRow('Reducción de daño (talentos)', `${st.dr}%`) : ''}
+    </div><div>
     <h3>Puntos de Ascensión ${pts ? `<span style="color:#ffd23a">(${pts} sin asignar)</span>` : ''}</h3>
     ${Object.entries(PARAGON).map(([k, d]) => `
       <div class="paragon-row" title="${d.desc}">
@@ -397,6 +399,7 @@ function renderHub() {
         <button data-para="${k}" ${!pts || (d.cap && profile.paragon[k] >= d.cap) ? 'disabled' : ''}>+</button>
       </div>`).join('')}
     ${st.powers.size ? `<h3>Poderes míticos activos</h3>${[...st.powers].map((p) => `<div class="muted" style="color:#e05cff">• ${powerText(p, profile.cls)}</div>`).join('')}` : ''}
+    </div></div>
   `);
   for (const el of document.querySelectorAll('[data-ctab]')) el.onclick = () => { charTab = el.dataset.ctab; renderHub(); };
   for (const el of document.querySelectorAll('[data-branch]')) el.onclick = () => { talentBranch = +el.dataset.branch; renderHub(); };
@@ -514,6 +517,7 @@ function renderHub() {
     ${tab === 'herrero' && smithTab === 'mejorar' ? '<div class="muted tab-help">El herrero mejora un objeto hasta +10: cada nivel da +10% al daño del arma y a la armadura, y +5% a sus atributos.</div>' : ''}
     ${shop ? '<div class="muted tab-help">Marca los objetos del inventario que quieras vender y el herrero te los compra. El precio depende de la rareza, el nivel y las mejoras.</div>' : ''}
     ${tab === 'encantador' ? '<div class="muted tab-help">El encantador cambia un atributo del objeto por otro al azar que no tenga. Cada encantamiento en el mismo objeto cuesta más.</div>' : ''}
+    <div class="inv-layout"><div class="inv-main">
     ${shop ? '' : `<h3>Equipado</h3>
     <div class="equip-grid">${eqCells}</div>`}
     <h3>Inventario (${profile.inventory.length}/${INV_MAX})</h3>
@@ -521,10 +525,12 @@ function renderHub() {
       <button id="sell-pick">Marcar todo menos míticos</button>
       <button id="sell-clear" ${sellSel.size ? '' : 'disabled'}>Desmarcar</button></div>` : ''}
     <div class="inv-grid">${invCells.join('')}</div>
+    </div><div class="inv-side">
     ${shop ? `<div class="sell-box">
       <div>${sellItems.length ? `${sellItems.length} objeto${sellItems.length > 1 ? 's' : ''} marcado${sellItems.length > 1 ? 's' : ''}${sellItems.some((i) => isMythic(i.rarity)) ? ' <span style="color:#e05cff">(incluye míticos)</span>' : ''}` : 'Toca objetos para marcarlos.'}</div>
       <button id="btn-sell" class="smith" ${sellItems.length ? '' : 'disabled'}>Vender · ${fmt(sellTotal)} oro</button></div>`
-    : `<div id="item-detail">${renderSelected(st)}</div>`}`;
+    : `<div id="item-detail">${renderSelected(st)}</div>`}
+    </div></div>`;
   for (const el of document.querySelectorAll('[data-stab]')) el.onclick = () => { smithTab = el.dataset.stab; selected = null; xferTo = null; sellSel.clear(); renderHub(); };
   // Transferir: el primer toque elige el origen; luego, un objeto del mismo tipo es el destino.
   const pickXfer = (ref) => {
@@ -586,6 +592,7 @@ function renderHub() {
   // Mostrar sólo la sección del panel abierto.
   const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center' }[panel] || 'hub-right';
   for (const id of ['hub-left', 'hub-class', 'hub-center', 'hub-right']) $(id).classList.toggle('hidden', id !== show);
+  document.querySelector('#hub .modal').dataset.panel = panel || '';
   $('panel-title').textContent = panel === 'clase' && firstRun ? 'Elige tu clase' : PANEL_TITLES[panel] || '';
   updateCampUI();
 }

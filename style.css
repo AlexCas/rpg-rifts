@@ -251,3 +251,43 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
 .class-pick.first .pick { justify-self: start; margin-top: 4px; padding: 3px 12px; border: 2px solid #e0b050; color: #ffe8b0; }
 .toast { position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); z-index: 60; max-width: 86vw; padding: 10px 16px; background: #17111f; border: 2px solid #e0b050; color: #ffe8b0; text-align: center; animation: toast 4.5s forwards; pointer-events: none; }
 @keyframes toast { 0% { opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- Ventanas en horizontal (celular acostado y PC) ---------- */
+.inv-side:empty { display: none; }
+@media (orientation: landscape) and (min-width: 700px) {
+  .panel.modal[data-panel="equipo"], .panel.modal[data-panel="herrero"], .panel.modal[data-panel="encantador"], .panel.modal[data-panel="stats"] { width: min(980px, 96vw); }
+  .panel.modal[data-panel="clase"] { width: min(900px, 96vw); }
+  .inv-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 36%); gap: 16px; align-items: start; }
+  .inv-side { position: sticky; top: 0; }
+  .inv-side .item-card, .inv-side .sell-box { margin-top: 0; }
+  .inv-side > :first-child { margin-top: 30px; }
+  .equip-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .inv-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+  .slot .lbl { font-size: 8px; }
+  .char-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .class-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .class-card { height: 100%; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #hub.overlay { align-items: center; padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  .panel.modal { max-height: 100%; padding: 0 14px 10px; }
+  .modal-head { position: sticky; top: 0; z-index: 2; background: #120e17; padding: 8px 0 6px; margin-bottom: 4px; }
+  .modal-head h2 { font-size: 18px; }
+  #panel-close { width: 32px; height: 32px; font-size: 14px; }
+  .inv-side { top: 48px; }
+  .inv-side > :first-child { margin-top: 26px; }
+  .panel.modal h3 { margin: 8px 0 5px; font-size: 14px; }
+  .tabs { margin-bottom: 4px; }
+  .tab-help { font-size: 11px; }
+  .item-card { padding: 8px; font-size: 12px; }
+  .item-card .actions button { padding: 6px 10px; }
+  .class-pick.first .class-card { grid-template-columns: 72px 1fr; padding: 8px; }
+  .class-pick.first .class-card img, .class-card img { height: 44px; }
+  .class-card { grid-template-columns: 64px 1fr; }
+  #hub-class .gr-info { font-size: 12px; line-height: 1.4; }
+  #hub-center .gr-info { line-height: 1.4; }
+  #hub-center .gr-select { margin: 6px 0; }
+  #hub-center .center[style] { margin-top: 8px !important; }
+  #hub-center button.primary { font-size: 18px; padding: 8px 22px; }
+  #hub-center .keys { margin-top: 8px; line-height: 1.5; }
+}
