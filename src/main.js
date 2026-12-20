@@ -184,8 +184,14 @@ function endRift(r) {
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${legs ? ` (${legs} mítico${legs > 1 ? 's' : ''})` : ''}</b></div>
     ${unlocked ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">Desbloqueada hasta la profundidad ${profile.maxLevel} (+${unlocked})</div>` : ''}
     ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
-    <button id="btn-town" class="primary">Volver al campamento</button>`;
+    ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
+    <div class="results-actions">
+      <button id="btn-next" class="primary">${unlocked ? `Continuar a profundidad ${selectedLevel}` : `Reintentar profundidad ${r.level}`}</button>
+      <button id="btn-town">Volver al campamento</button>
+    </div>`;
   $('results').classList.remove('hidden');
+  // Seguir directamente: a la profundidad recién desbloqueada o, si no se completó, la misma.
+  $('btn-next').onclick = () => { rift = null; startRift(unlocked ? selectedLevel : r.level); };
   $('btn-town').onclick = () => {
     rift = null;
     $('results').classList.add('hidden');
