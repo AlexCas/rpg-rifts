@@ -128,8 +128,10 @@ export class Assault extends Rift {
     this.spawnBoss();
   }
 
-  // El antiguo y su escolta usan su propio daño (con el Tormento), sin el extra de las grietas.
-  enemyDmgMult() { return 1; }
+  // El antiguo y su escolta no llevan el extra de las grietas, pero su daño crece un 12% por nivel
+  // (como la vida y la armadura del equipo) en vez del 11% de scale.dmg, para que no se queden
+  // atrás en profundidades altas (x1.6 en el nivel 53).
+  enemyDmgMult() { return Math.pow(1.12 / 1.11, this.L - 1); }
   // Cada Tormento cuenta como un nivel más para la armadura: el botín ya cae con ese nivel de objeto.
   armorLevel() { return this.L + this.torment; }
   leechRule() { return LEECH.assault; }
@@ -165,7 +167,7 @@ export class Assault extends Rift {
     const T = this.tMods;
     g.bar = GUARDIAN_HP * scale.hp(L) * T.hp * (A.barHp || 1);
     g.hp = g.maxHp = g.bar * A.bars;
-    g.dmg = g.baseDmg = 20 * scale.dmg(L) * T.dmg;
+    g.dmg = g.baseDmg = 20 * scale.dmg(L) * this.enemyDmgMult() * T.dmg;
     g.r = A.r; g.speed = A.speed; g.color = A.color; g.progress = 0; g.xp = 0; g.atkCd = 1.9;
     // Afijos de Tormento: Escarcha usa la lógica de los élites; los demás se llevan en updateTorment.
     g.affixes = this.tAffixes.filter((k) => k === 'gelido');
