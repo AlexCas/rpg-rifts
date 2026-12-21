@@ -317,6 +317,11 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
 .ancient-card.soon .anc-pic img { width: 36px; }
 .ancient-card .anc-drop { margin: 2px 0 4px; }
 .ancient-card button { margin-top: 8px; }
+.ancient-card.locked .anc-pic img { filter: grayscale(1) brightness(0.45); }
+.ancient-card.locked { box-shadow: 0 0 0 2px #2a2f4a; }
+.ancient-lock { margin: 8px auto 12px; max-width: 420px; }
+.ancient-lock-bar { height: 12px; margin: 6px 0; background: #0d0910; border: 2px solid #3a4a8a; }
+.ancient-lock-bar span { display: block; height: 100%; background: linear-gradient(90deg, #5a6ad8, #a8b8ff); }
 @media (max-width: 600px) {
   .ancient-card, .ancient-card.soon { grid-template-columns: 64px 1fr; gap: 10px; }
   .ancient-card .anc-pic img { width: 64px; }

@@ -1,5 +1,5 @@
 // Punto de entrada: entrada, bucle principal, HUD y el campamento (hub).
-import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE, RIFT_DMG } from './config.js';
+import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE, RIFT_DMG, ANCIENT_UNLOCK } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_AFFIXES, tormentMods, tormentUnlocked } from './assault.js';
 import {
@@ -133,6 +133,7 @@ $('tpause').addEventListener('click', () => { if (rift && !rift.ended) togglePau
 
 // ---------- Grieta ----------
 function startRift(level, ancient = null, torment = 0) {
+  if (ancient && !ancientsOpen()) return;
   const stats = computeStats(profile);
   closePanel();
   $('camp-ui').classList.add('hidden');
@@ -169,6 +170,7 @@ function endRift(r) {
   const gained = addXp(profile, r.xp);
   profile.gold = (profile.gold || 0) + (r.gold || 0);
   let unlocked = 0;
+  const wasOpen = ancientsOpen();
   if (r.completed && !r.failed) {
     const frac = r.timeLeft / RIFT_TIME;
     unlocked = frac > 0.5 ? 3 : frac > 0.25 ? 2 : 1;
@@ -196,7 +198,7 @@ function endRift(r) {
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${legs ? ` (${legs} mítico${legs > 1 ? 's' : ''})` : ''}</b></div>
     ${orbsRow(r.orbs)}
     ${unlocked ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">Desbloqueada hasta la profundidad ${profile.maxLevel} (+${unlocked})</div>` : ''}
-    ${unlocked > prevUnlocked ? `<div class="torment-tag" style="font-size:16px;margin-top:6px">Tormento ${unlocked} desbloqueado</div>` : ''}
+    ${!wasOpen && ancientsOpen() ? `<div style="color:#a8b8ff;font-size:18px;margin-top:6px">¡El portal del Asalto a los antiguos se ha abierto en el campamento!</div>` : ''}
     ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
     ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
     <div class="results-actions">
@@ -263,6 +265,9 @@ function endAssault(r) {
     showHub();
   };
 }
+// El Asalto a los antiguos se abre al desbloquear la profundidad ANCIENT_UNLOCK de la grieta.
+const ancientsOpen = () => (profile.maxLevel || 1) >= ANCIENT_UNLOCK;
+
 // Nivel de los antiguos: 3 por encima de la mayor profundidad que el personaje ha sellado.
 function assaultLevel() {
   const sealed = Object.keys(profile.best || {}).map(Number).filter((n) => n > 0);
@@ -411,11 +416,12 @@ function updateCampUI() {
   $('camp-gold').textContent = `${fmt(profile.gold || 0)} oro`;
   $('btn-stats').classList.toggle('badge', profile.unspent > 0 || freeTalents() > 0);
   const n = camp && camp.near;
-  const hint = n ? (touchMode ? '' : `<kbd>E</kbd> ${n.name}: ${n.hint}`) : (touchMode ? 'Usa el joystick para caminar hasta un personaje o la grieta' : '<kbd>W A S D</kbd> para caminar · acércate a un personaje o a la grieta');
+  const nHint = n && n.id === 'asalto' && !ancientsOpen() ? `Sellado hasta la profundidad ${ANCIENT_UNLOCK}` : n && n.hint;
+  const hint = n ? (touchMode ? '' : `<kbd>E</kbd> ${n.name}: ${nHint}`) : (touchMode ? 'Usa el joystick para caminar hasta un personaje o la grieta' : '<kbd>W A S D</kbd> para caminar · acércate a un personaje o a la grieta');
   if (hint !== lastHint) { $('camp-hint').innerHTML = hint; lastHint = hint; }
   const act = $('camp-act');
   act.classList.toggle('hidden', !(touchMode && n));
-  if (n) act.textContent = n.id === 'grieta' || n.id === 'asalto' ? 'Entrar' : `Hablar: ${n.name}`;
+  if (n) act.textContent = n.id === 'asalto' && !ancientsOpen() ? 'Ver portal' : n.id === 'grieta' || n.id === 'asalto' ? 'Entrar' : `Hablar: ${n.name}`;
 }
 
 const freeTalents = () => talentPoints(profile) - spentPoints(profile);
@@ -698,6 +704,7 @@ let lastEnch = null;
 
 // Portal del Asalto a los antiguos: elegir antiguo. Cada uno suelta una ranura; los que faltan, "Próximamente".
 function renderAssault() {
+  if (!ancientsOpen()) { renderAssaultLocked(); return; }
   const L = assaultLevel();
   const kills = profile.ancients || {};
   const best = profile.tormentBest || {};
@@ -735,6 +742,32 @@ function renderAssault() {
       renderAssault();
     };
   }
+}
+
+// Portal sellado: los antiguos se ven, pero no se pueden desafiar hasta la profundidad ANCIENT_UNLOCK.
+function renderAssaultLocked() {
+  const D = profile.maxLevel || 1;
+  const pct = Math.min(100, Math.round((D / ANCIENT_UNLOCK) * 100));
+  const cards = ANCIENT_SLOTS.map((slot) => {
+    const id = Object.keys(ANCIENTS).find((k) => ANCIENTS[k].slot === slot);
+    if (!id) return '';
+    const A = ANCIENTS[id];
+    return `<div class="ancient-card locked">
+      <div class="anc-pic"><img src="${spriteURL(A.spr)}" alt=""></div>
+      <div>
+        <b>${A.name}, ${A.title}</b>
+        <div class="anc-drop"><img class="icon-img small" src="${itemIcon(slot, 'primigenio', profile.cls)}" alt=""> Suelta: <b style="color:${RARITY.primigenio.color}">${SLOTS[slot]}</b></div>
+        <button class="primary" disabled>Sellado · profundidad ${ANCIENT_UNLOCK}</button>
+      </div></div>`;
+  }).join('');
+  $('hub-center').innerHTML = `
+    <div class="gr-info center">El portal está sellado. Los antiguos solo aceptan a quien ha descendido hasta la <b>profundidad ${ANCIENT_UNLOCK}</b> de la Grieta del Velo.</div>
+    <div class="ancient-lock">
+      <div class="gr-info center">Profundidad desbloqueada: <b>${D}</b> / ${ANCIENT_UNLOCK}</div>
+      <div class="ancient-lock-bar"><span style="width:${pct}%"></span></div>
+      <div class="gr-info center muted">Sella grietas para desbloquear más profundidad. Al llegar a la ${ANCIENT_UNLOCK} el portal se abrirá.</div>
+    </div>
+    <div class="ancient-list">${cards}</div>`;
 }
 
 // Selector de Tormento del portal: qué cambia en el combate y en el botín.
