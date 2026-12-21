@@ -65,13 +65,19 @@ export const ANCIENTS = {
 // Capas de dificultad que el jugador elige antes de desafiar a un antiguo, para que siga siendo un reto
 // cuando su equipo ya supera el nivel del asalto. Cada Tormento sube la vida y el daño del antiguo,
 // le da afijos al azar y mejora el botín (ver tormentMods y assaultLoot/assaultOrbs en loot.js).
-export const TORMENT_MAX = 10;
+// No hay tope: cada Tormento sube la vida y el daño del antiguo un 21% compuesto (x6.7 en T10,
+// x45 en T20), más rápido que el equipo que cae con nivel de objeto +T (12% compuesto), para que
+// cada nivel se note aunque te equipes con su botín.
+export const TORMENT_STEP = 1.21;
+// Tormento más alto disponible: como la profundidad de las grietas, vencer a cualquier antiguo
+// en un Tormento abre el siguiente. best: récord por antiguo (profile.tormentBest).
+export function tormentUnlocked(best = {}) {
+  return Math.max(-1, ...Object.values(best)) + 1;
+}
 export function tormentMods(t) {
   return {
-    hp: 1 + 0.25 * t, // vida del antiguo
-    // Daño del antiguo: crece un 20% compuesto por nivel (x6.2 en Tormento 10), más rápido que el
-    // equipo que cae con nivel de objeto +T (12% compuesto), para que cada Tormento pegue más fuerte.
-    dmg: Math.pow(1.2, t),
+    hp: Math.pow(TORMENT_STEP, t), // vida del antiguo
+    dmg: Math.pow(TORMENT_STEP, t), // daño del antiguo
     affixes: t <= 0 ? 0 : t <= 2 ? 1 : t <= 5 ? 2 : 3, // afijos al azar en cada combate
     ilvl: t, // niveles de objeto por encima del nivel del asalto
     reward: 1 + 0.2 * t, // experiencia y oro
@@ -105,7 +111,7 @@ export class Assault extends Rift {
     super({ ...opts, bestiary: 'osario' });
     this.assaultId = opts.ancient in ANCIENTS ? opts.ancient : 'demonio';
     this.A = ANCIENTS[this.assaultId];
-    this.torment = Math.max(0, Math.min(TORMENT_MAX, opts.torment | 0));
+    this.torment = Math.max(0, opts.torment | 0);
     this.tMods = tormentMods(this.torment);
     this.tAffixes = shuffle(Object.keys(TORMENT_AFFIXES)).slice(0, this.tMods.affixes);
     this.tTimers = { ardiente: 4, andanada: 6, escolta: 12 };

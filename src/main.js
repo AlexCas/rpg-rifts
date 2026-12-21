@@ -1,7 +1,7 @@
 // Punto de entrada: entrada, bucle principal, HUD y el campamento (hub).
 import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE, RIFT_DMG } from './config.js';
 import { Rift, fmt } from './rift.js';
-import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_MAX, TORMENT_AFFIXES, tormentMods } from './assault.js';
+import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_AFFIXES, tormentMods, tormentUnlocked } from './assault.js';
 import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
   effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
@@ -196,6 +196,7 @@ function endRift(r) {
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${legs ? ` (${legs} mítico${legs > 1 ? 's' : ''})` : ''}</b></div>
     ${orbsRow(r.orbs)}
     ${unlocked ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">Desbloqueada hasta la profundidad ${profile.maxLevel} (+${unlocked})</div>` : ''}
+    ${unlocked > prevUnlocked ? `<div class="torment-tag" style="font-size:16px;margin-top:6px">Tormento ${unlocked} desbloqueado</div>` : ''}
     ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
     ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
     <div class="results-actions">
@@ -227,8 +228,10 @@ function endAssault(r) {
   if (won) profile.ancients = { ...(profile.ancients || {}), [r.assault]: (profile.ancients?.[r.assault] || 0) + 1 };
   // Récord de Tormento por antiguo: el más alto vencido.
   const prevBest = profile.tormentBest?.[r.assault] ?? -1;
+  const prevUnlocked = tormentUnlocked(profile.tormentBest);
   const record = won && r.torment > prevBest && r.torment > 0;
   if (won && r.torment > prevBest) profile.tormentBest = { ...(profile.tormentBest || {}), [r.assault]: r.torment };
+  const unlocked = tormentUnlocked(profile.tormentBest);
   saveProfile();
   const A = ANCIENTS[r.assault];
   const title = !r.completed ? 'Asalto abandonado' : r.died ? 'Has caído' : `¡${A.name} ha caído!`;
@@ -243,6 +246,7 @@ function endAssault(r) {
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${primals ? ` <span style="color:${RARITY.primigenio.color}">(${primals} primigenio${primals > 1 ? 's' : ''})</span>` : ''}</b></div>
     ${orbsRow(r.orbs)}
     ${record ? `<div class="torment-tag" style="font-size:18px;margin-top:6px">¡Nuevo récord: Tormento ${r.torment}!</div>` : ''}
+    ${unlocked > prevUnlocked ? `<div class="torment-tag" style="font-size:16px;margin-top:6px">Tormento ${unlocked} desbloqueado</div>` : ''}
     ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
     ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
     <div class="results-actions">
@@ -696,8 +700,9 @@ let lastEnch = null;
 function renderAssault() {
   const L = assaultLevel();
   const kills = profile.ancients || {};
-  const T = Math.max(0, Math.min(TORMENT_MAX, profile.torment | 0));
   const best = profile.tormentBest || {};
+  const maxT = tormentUnlocked(best);
+  const T = Math.max(0, Math.min(maxT, profile.torment | 0));
   const M = tormentMods(T);
   const cards = ANCIENT_SLOTS.map((slot) => {
     const id = Object.keys(ANCIENTS).find((k) => ANCIENTS[k].slot === slot);
@@ -720,12 +725,12 @@ function renderAssault() {
   $('hub-center').innerHTML = `
     <div class="gr-info center">Tras el portal esperan los antiguos, más grandes y más crueles que los Heraldos. Solo ellos guardan los objetos <b style="color:${RARITY.primigenio.color}">primigenios</b>.</div>
     <div class="gr-info center" style="margin:6px 0 10px">Nivel de los antiguos: <b>${L}</b> <span class="muted">(tu mayor profundidad sellada +3)</span> · Sin límite de tiempo</div>
-    ${tormentPanel(T, M)}
+    ${tormentPanel(T, M, maxT)}
     <div class="ancient-list">${cards}</div>`;
   for (const b of document.querySelectorAll('[data-ancient]')) b.onclick = () => startRift(L, b.dataset.ancient, T);
   for (const b of document.querySelectorAll('[data-torment]')) {
     b.onclick = () => {
-      profile.torment = Math.max(0, Math.min(TORMENT_MAX, T + Number(b.dataset.torment)));
+      profile.torment = Math.max(0, Math.min(maxT, T + Number(b.dataset.torment)));
       saveProfile();
       renderAssault();
     };
@@ -733,7 +738,8 @@ function renderAssault() {
 }
 
 // Selector de Tormento del portal: qué cambia en el combate y en el botín.
-function tormentPanel(T, M) {
+// maxT: Tormento más alto desbloqueado.
+function tormentPanel(T, M, maxT) {
   const pct = (x) => `+${Math.round((x - 1) * 100)}%`;
   const extras = [];
   if (T >= 5) extras.push(T >= 10 ? 'tres primigenios garantizados' : 'segundo primigenio garantizado');
@@ -743,9 +749,10 @@ function tormentPanel(T, M) {
     <div class="torment-pick">
       <button data-torment="-1" ${T <= 0 ? 'disabled' : ''} aria-label="Bajar Tormento">−</button>
       <b class="${T ? 'torment-tag' : ''}">${T ? `Tormento ${T}` : 'Sin Tormento'}</b>
-      <button data-torment="1" ${T >= TORMENT_MAX ? 'disabled' : ''} aria-label="Subir Tormento">+</button>
+      <button data-torment="1" ${T >= maxT ? 'disabled' : ''} aria-label="Subir Tormento">+</button>
     </div>
-    ${T ? `<div class="gr-info center">Antiguo: <b>${pct(M.hp)}</b> vida · <b>${pct(M.dmg)}</b> daño · <b>${M.affixes}</b> afijo${M.affixes > 1 ? 's' : ''} al azar</div>
+    <div class="gr-info center muted">${maxT ? `Desbloqueado hasta Tormento ${maxT} · vence a un antiguo en Tormento ${maxT} para abrir el Tormento ${maxT + 1}` : 'Vence a un antiguo para desbloquear el Tormento 1'}</div>
+    ${T ? `<div class="gr-info center">Antiguo: <b>x${M.hp.toFixed(1)}</b> vida · <b>x${M.dmg.toFixed(1)}</b> daño · <b>${M.affixes}</b> afijo${M.affixes > 1 ? 's' : ''} al azar</div>
     <div class="gr-info center">Botín: objetos de nivel <b>+${M.ilvl}</b> · más primigenios y Susurros · <b>${pct(M.reward)}</b> experiencia y oro${extras.length ? ` · <b style="color:${RARITY.primigenio.color}">${extras.join(', ')}</b>` : ''}</div>
     <div class="gr-info center muted">Afijos posibles: ${aff}</div>`
     : '<div class="gr-info center muted">Sube el Tormento cuando tu equipo supere a los antiguos: más vida, más daño y afijos al azar, a cambio de mejor botín.</div>'}

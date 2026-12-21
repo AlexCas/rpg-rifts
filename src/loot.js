@@ -185,11 +185,11 @@ export function rollOrbWeighted() {
   return 'comun';
 }
 // Susurros que suelta un antiguo: dos de calidad al azar y, con suerte, uno primigenio.
-// Con Tormento: uno más de calidad cada dos niveles y más probabilidad de primigenio;
-// desde el Tormento 6 el primigenio está garantizado y puede caer un segundo.
+// Con Tormento: uno más de calidad cada dos niveles (hasta el Tormento 20) y más probabilidad de
+// primigenio; desde el Tormento 6 el primigenio está garantizado y puede caer un segundo.
 export function assaultOrbs(torment = 0) {
   const out = [];
-  for (let i = 0; i < 2 + Math.floor(torment / 2); i++) out.push(rollOrbWeighted());
+  for (let i = 0; i < 2 + Math.floor(Math.min(torment, 20) / 2); i++) out.push(rollOrbWeighted());
   if (torment >= 6) {
     out.push('primigenio');
     if (Math.random() < 0.1 * (torment - 5)) out.push('primigenio');
