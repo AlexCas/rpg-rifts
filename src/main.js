@@ -915,14 +915,6 @@ function drawTitleBackdrop(t) {
     ctx.lineWidth = 8;
     ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.6, t * 0.1 * (i % 2 ? 1 : -1), 0, Math.PI * 2); ctx.stroke();
   }
-  if (booting) {
-    ctx.save();
-    ctx.fillStyle = `rgba(200,180,255,${0.55 + Math.sin(t * 3) * 0.25})`;
-    ctx.font = '600 20px "Pixelify Sans", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('Cargando…', cx, cy);
-    ctx.restore();
-  }
 }
 
 // Acceso de depuración desde la consola.
@@ -936,11 +928,15 @@ if (touchMode) buildTouch();
 requestAnimationFrame(frame);
 // El campamento espera al arte generado para no mostrar un instante los sprites dibujados en código.
 // Si tarda demasiado (red lenta), se entra igual y el arte se aplica al llegar.
-let booting = true;
-const artReady = Promise.all([loadArt(), loadItemArt()]);
+// La pantalla de carga (index.html) muestra el avance: cada parte que llega suma a la barra.
+const loader = window.__loader;
+loader?.set(0.35, 'Despertando a las criaturas…');
+let loaded = 0;
+const part = (p) => p.then((v) => { loaded++; loader?.set(0.35 + loaded * 0.3, loaded < 2 ? 'Forjando el botín…' : 'Encendiendo la fogata…'); return v; });
+const artReady = Promise.all([part(loadArt()), part(loadItemArt())]);
 Promise.race([artReady, new Promise((res) => setTimeout(res, 8000))]).then(() => {
-  booting = false;
   showHub();
+  loader?.done();
   if (firstRun) openPanel('clase');
   artReady.then(() => { if (panel) renderHub(); });
 });
