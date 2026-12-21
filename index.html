@@ -17,8 +17,68 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="preload" href="assets/loading-bg.png" as="image">
+<link rel="preload" href="assets/loading-rift.png" as="image">
 </head>
 <body>
+<!-- Pantalla de carga: escena pintada con Codixel (tools/loading.mjs), animada solo con CSS para verse antes que el juego. -->
+<div id="loader" role="progressbar" aria-label="Cargando" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div id="ld-scene">
+    <div id="ld-rift"></div>
+    <div id="ld-hero"></div>
+  </div>
+  <div id="ld-title"><span>Grietas de</span>Umbra</div>
+  <div id="ld-bottom">
+    <div id="ld-status">Abriendo la grieta…</div>
+    <div id="ld-bar"><div id="ld-fill"></div></div>
+    <div id="ld-tip"></div>
+  </div>
+</div>
+<script>
+// Escala la escena (320x180) en píxeles enteros y lleva la barra; el juego avisa con __loader.set(fracción, texto) y __loader.done().
+(() => {
+  const el = document.getElementById('loader'), scene = document.getElementById('ld-scene'), fill = document.getElementById('ld-fill');
+  const status = document.getElementById('ld-status'), tip = document.getElementById('ld-tip');
+  const fit = () => {
+    const w = innerWidth, h = innerHeight;
+    // Cubre la pantalla, pero en vertical no recorta más allá de la grieta y sus ruinas (150 px de ancho visibles).
+    let k = Math.max(w / 320, Math.min(h / 180, w / 150));
+    k = k >= 2 ? Math.ceil(k) : k;
+    scene.style.transform = `translate(-50%, -50%) scale(${k})`;
+  };
+  fit(); addEventListener('resize', fit);
+  const TIPS = [
+    'Destruye criaturas para llenar la barra antes de que la grieta se cierre.',
+    'Los objetos primigenios solo caen al vencer a los antiguos.',
+    'Cada nivel de Tormento endurece al antiguo, pero mejora el botín.',
+    'La Encantadora cambia un atributo a cambio de un Susurro de la misma calidad.',
+    'Solo un Susurro primigenio abre la línea sellada de un objeto primigenio.',
+    'Los élites sueltan Susurros mucho más seguido que las criaturas comunes.',
+    'Las mecánicas de los antiguos no se explican: se descubren peleando.',
+    'En el celular puedes instalar el juego con «Agregar a la pantalla de inicio».',
+  ];
+  let ti = Math.floor(Math.random() * TIPS.length);
+  const showTip = () => { tip.textContent = TIPS[ti++ % TIPS.length]; tip.classList.remove('in'); void tip.offsetWidth; tip.classList.add('in'); };
+  showTip();
+  const tipTimer = setInterval(showTip, 4500);
+  // La barra avanza hacia la meta y, mientras espera, sigue acercándose despacio a la siguiente.
+  let shown = 0, target = 0.12, ceil = 0.3, finished = false, last = performance.now();
+  const tick = (now) => {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (!finished && target < ceil) target += (ceil - target) * dt * 0.35;
+    shown += (target - shown) * Math.min(1, dt * (finished ? 12 : 5));
+    fill.style.width = (shown * 100).toFixed(1) + '%';
+    el.setAttribute('aria-valuenow', Math.round(shown * 100));
+    if (finished && shown > 0.995) { el.classList.add('out'); clearInterval(tipTimer); setTimeout(() => el.remove(), 600); return; }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  window.__loader = {
+    set(p, msg) { target = Math.max(target, p); ceil = Math.min(0.97, Math.max(ceil, p + 0.25)); if (msg) status.textContent = msg; },
+    done() { finished = true; target = 1; status.textContent = 'Listo'; },
+  };
+})();
+</script>
 <canvas id="game"></canvas>
 
 <!-- HUD durante la grieta -->
