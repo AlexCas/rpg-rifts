@@ -69,7 +69,9 @@ export const TORMENT_MAX = 10;
 export function tormentMods(t) {
   return {
     hp: 1 + 0.25 * t, // vida del antiguo
-    dmg: 1 + 0.15 * t, // daño del antiguo
+    // Daño del antiguo: crece un 20% compuesto por nivel (x6.2 en Tormento 10), más rápido que el
+    // equipo que cae con nivel de objeto +T (12% compuesto), para que cada Tormento pegue más fuerte.
+    dmg: Math.pow(1.2, t),
     affixes: t <= 0 ? 0 : t <= 2 ? 1 : t <= 5 ? 2 : 3, // afijos al azar en cada combate
     ilvl: t, // niveles de objeto por encima del nivel del asalto
     reward: 1 + 0.2 * t, // experiencia y oro
