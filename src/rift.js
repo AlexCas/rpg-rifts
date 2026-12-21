@@ -1,7 +1,7 @@
 // Simulación y renderizado de una grieta.
 import {
   TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED,
-  scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE,
+  scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE, RIFT_DMG, LEECH,
 } from './config.js';
 import { generateMap } from './map.js';
 import { rollItem, armorReduction, RARITY, isMythic, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
@@ -70,6 +70,12 @@ export class Rift {
   }
 
   // Puntos de extensión (el Asalto a los antiguos los sustituye).
+  // Multiplicador de daño de las criaturas y el Heraldo de esta grieta.
+  enemyDmgMult() { return RIFT_DMG; }
+  // Nivel con el que se mide la armadura del jugador (ver armorReduction).
+  armorLevel() { return this.L; }
+  // Robo de vida: cuánto rinde y tope por segundo (fracción de la vida máxima).
+  leechRule() { return LEECH.rift; }
   makeMap() { return generateMap(); }
   startPos() { return this.randomFloor(); }
   // Reloj de la grieta: cuenta atrás y, al terminar, salida tras unos segundos.
@@ -248,7 +254,7 @@ export class Rift {
     const d = MONSTERS[type];
     const look = this.bestiary.mobs[type];
     const L = this.L;
-    let hp = d.hp * scale.hp(L), dmg = d.dmg * scale.dmg(L), speed = d.speed, r = d.radius;
+    let hp = d.hp * scale.hp(L), dmg = d.dmg * scale.dmg(L) * this.enemyDmgMult(), speed = d.speed, r = d.radius;
     let progress = d.progress, xp = d.xp, atkCd = d.atkCd;
     const affixes = opts.affixes || [];
     if (opts.elite === 'champion') { hp *= 4; dmg *= 1.3; progress *= 3; xp *= 4; r *= 1.15; }
@@ -285,7 +291,7 @@ export class Rift {
     const g = this.spawnMonster('brute', pos, { guardian: true, name: `${pick(J.names)}, ${J.title}` });
     g.spr = J.spr; g.moves = J.moves; g.shot = J.color;
     g.hp = g.maxHp = 40 * 38 * scale.hp(L);
-    g.dmg = 20 * scale.dmg(L);
+    g.dmg = 20 * scale.dmg(L) * this.enemyDmgMult();
     g.r = 40; g.speed = 70; g.color = '#d9302a'; g.progress = 0; g.xp = 200; g.atkCd = 2.2;
     g.aggro = true;
     this.guardian = g;
@@ -895,8 +901,12 @@ export class Rift {
     m.hp -= amount;
     // Robo de vida cuerpo a cuerpo.
     if (kind === 'melee' && this.st.leech > 0 && !this.player.dead) {
-      const p = this.player;
-      p.hp = Math.min(p.maxHp, p.hp + amount * this.st.leech / 100);
+      const p = this.player, rule = this.leechRule();
+      // El tope se reparte por segundos de combate.
+      const sec = Math.floor(this.elapsed);
+      if (p.leechSec !== sec) { p.leechSec = sec; p.leechUsed = 0; }
+      const heal = Math.min(amount * this.st.leech / 100 * rule.mult, p.maxHp * rule.cap - p.leechUsed);
+      if (heal > 0) { p.leechUsed += heal; p.hp = Math.min(p.maxHp, p.hp + heal); }
     }
     m.flash = 0.1;
     m.hitT = 0.15;
@@ -1029,7 +1039,7 @@ export class Rift {
     }
     // Mantra (Monje): +50% de armadura y 30% menos de daño mientras dura.
     const mantra = this.cls === 'monje' && p.buffs.fury > 0;
-    let d = amount * (1 - armorReduction(this.st.armor * (mantra ? 1.5 : 1), this.L));
+    let d = amount * (1 - armorReduction(this.st.armor * (mantra ? 1.5 : 1), this.armorLevel()));
     if (this.st.powers.has('caparazon') && p.hp < p.maxHp * 0.5) d *= 0.65;
     if ((this.cls === 'centinela' || mantra) && p.buffs.fury > 0) d *= 0.7;
     // Bloqueo (z4)
