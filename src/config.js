@@ -6,6 +6,8 @@ export const MAP_H = 110;
 
 // Duración de una grieta en segundos.
 export const RIFT_TIME = 300;
+// Profundidad de grieta que hay que desbloquear para entrar al Asalto a los antiguos.
+export const ANCIENT_UNLOCK = 50;
 // Progreso necesario para invocar al Heraldo.
 export const PROGRESS_GOAL = 100;
 // Cuánto progreso total se reparte en el mapa (más del 100% para que no haga falta matar todo).
