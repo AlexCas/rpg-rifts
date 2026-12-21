@@ -186,7 +186,7 @@ export class Rift {
     const packs = [];
     let placed = 0, guard = 0;
     const minFromStart = (TILE * 14) ** 2;
-    while (placed < PROGRESS_PLACED * MOB_DENSITY && guard++ < 3000) {
+    while (placed < PROGRESS_PLACED && guard++ < 3000) {
       const p = this.randomFloor();
       if (dist2(p.x, p.y, start.x, start.y) < minFromStart) continue;
       if (packs.some((q) => dist2(p.x, p.y, q.x, q.y) < (TILE * 7) ** 2)) continue;
@@ -226,7 +226,7 @@ export class Rift {
     let prog = 0;
     for (let rep = 0; rep < MOB_DENSITY; rep++) {
       for (const t of comp) {
-        const m = this.spawnMonster(t, this.scatter(c, TILE * 3));
+        const m = this.packMonster(t, this.scatter(c, TILE * 3));
         prog += m.progress;
       }
     }
@@ -239,18 +239,25 @@ export class Rift {
     let prog = 0;
     if (kind === 'champion') {
       for (let i = 0; i < 4 * MOB_DENSITY; i++) {
-        const m = this.spawnMonster(base, this.scatter(c, TILE * 2), { elite: 'champion', affixes: aff });
+        const m = this.packMonster(base, this.scatter(c, TILE * 2), { elite: 'champion', affixes: aff });
         prog += m.progress;
       }
     } else {
-      const m = this.spawnMonster(base, c, { elite: 'rare', affixes: aff });
+      const m = this.packMonster(base, c, { elite: 'rare', affixes: aff });
       prog += m.progress;
       for (let i = 0; i < 5 * MOB_DENSITY; i++) {
-        const mm = this.spawnMonster(base === 'brute' ? 'grunt' : base, this.scatter(c, TILE * 2), { elite: 'minion' });
+        const mm = this.packMonster(base === 'brute' ? 'grunt' : base, this.scatter(c, TILE * 2), { elite: 'minion' });
         prog += mm.progress;
       }
     }
     return prog;
+  }
+  // Criatura de un grupo del mapa: con MOB_DENSITY hay más, y cada una da menos progreso
+  // para que la grieta dure lo mismo.
+  packMonster(type, pos, opts) {
+    const m = this.spawnMonster(type, pos, opts);
+    m.progress /= MOB_DENSITY;
+    return m;
   }
   spawnMonster(type, pos, opts = {}) {
     const d = MONSTERS[type];

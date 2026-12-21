@@ -13,7 +13,7 @@ export const PROGRESS_GOAL = 100;
 // Cuánto progreso total se reparte en el mapa (más del 100% para que no haga falta matar todo).
 export const PROGRESS_PLACED = 165;
 // Cuántas criaturas trae cada grupo de la grieta respecto al diseño original (2 = el doble).
-// El progreso por muerte no cambia: el Heraldo sigue saliendo con las mismas bajas.
+// Cada muerte da progreso / MOB_DENSITY, así la grieta dura lo mismo.
 export const MOB_DENSITY = 2;
 
 // Multiplicador global del daño de los enemigos (+10%).
