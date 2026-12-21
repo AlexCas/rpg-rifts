@@ -137,17 +137,20 @@ export function rollItem(ilvl, rarityBonus = 0, cls = 'arcanista') {
   return makeItem(pick(Object.keys(SLOTS)), ilvl, rollRarity(rarityBonus), cls);
 }
 
-// Botín del Asalto a los antiguos: solo objetos de la ranura del antiguo, de todas las rarezas,
-// con al menos un primigenio garantizado (y una pequeña probabilidad de un segundo).
+// Botín del Asalto a los antiguos: solo objetos de la ranura del antiguo, de todas las rarezas.
+// El primigenio no está garantizado: cae con PRIMAL_ITEM_CHANCE(torment) y, si cae, puede caer
+// un segundo con PRIMAL_SECOND_CHANCE(torment).
 // primalNames: lista de nombres, o un objeto { clase: lista } para las armas.
-// torment: nivel de Tormento. Sube la probabilidad del segundo primigenio y de míticos;
-// desde el Tormento 5 el segundo primigenio está garantizado y en el 10, también un tercero.
+// torment: nivel de Tormento. Sube la probabilidad de primigenios y de míticos.
+export const PRIMAL_ITEM_CHANCE = (t) => Math.min(0.7, 0.08 + 0.031 * t); // 8% en T0, tope 70% en T20
+export const PRIMAL_SECOND_CHANCE = (t) => Math.min(0.25, 0.0125 * t); // 0% en T0, tope 25% en T20
 export function assaultLoot(slot, ilvl, cls = 'arcanista', primalNames = null, torment = 0) {
   const bonus = 0.15 + 0.03 * torment;
-  const rarities = ['primigenio', 'comun', 'magico', 'raro', 'mitico', rollRarity(bonus), rollRarity(bonus)];
-  if (torment >= 5 || Math.random() < 0.08 + 0.06 * torment) rarities.push('primigenio');
-  if (torment >= 10) rarities.push('primigenio');
-  else if (torment >= 5 && Math.random() < 0.06 * (torment - 4)) rarities.push('primigenio');
+  const rarities = ['comun', 'magico', 'raro', 'mitico', rollRarity(bonus), rollRarity(bonus)];
+  if (Math.random() < PRIMAL_ITEM_CHANCE(torment)) {
+    rarities.unshift('primigenio');
+    if (Math.random() < PRIMAL_SECOND_CHANCE(torment)) rarities.push('primigenio');
+  }
   return rarities.map((r) => {
     const it = makeItem(slot, ilvl, r, cls);
     const names = Array.isArray(primalNames) ? primalNames : primalNames && primalNames[cls];

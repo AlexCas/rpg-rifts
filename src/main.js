@@ -5,7 +5,7 @@ import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_AFFIXES, tormentMods, torment
 import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
   effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
-  ORBS, orbCount, addOrbs, spendOrb, unsealPrimal,
+  ORBS, orbCount, addOrbs, spendOrb, unsealPrimal, PRIMAL_ITEM_CHANCE, PRIMAL_SECOND_CHANCE,
 } from './loot.js';
 import { initSprites, loadArt, loadItemArt, itemIcon, orbIcon, skillIcon, spriteURL, sprName } from './sprites.js';
 import { Camp } from './camp.js';
@@ -721,7 +721,7 @@ function renderAssault() {
       <div class="anc-pic"><img src="${spriteURL(A.spr)}" alt=""></div>
       <div>
         <b>${A.name}, ${A.title}</b>
-        <div class="anc-drop"><img class="icon-img small" src="${itemIcon(slot, 'primigenio', profile.cls)}" alt=""> Suelta: <b style="color:${RARITY.primigenio.color}">${SLOTS[slot]}</b> de todas las rarezas, con al menos un primigenio</div>
+        <div class="anc-drop"><img class="icon-img small" src="${itemIcon(slot, 'primigenio', profile.cls)}" alt=""> Suelta: <b style="color:${RARITY.primigenio.color}">${SLOTS[slot]}</b> de todas las rarezas, con probabilidad de primigenio</div>
         <div class="muted">${A.desc}</div>
         <div class="muted">${A.bars} barras de vida${kills[id] ? ` · Derrotado ${kills[id]} ${kills[id] > 1 ? 'veces' : 'vez'}` : ''}${best[id] > 0 ? ` · Récord: <span class="torment-tag">Tormento ${best[id]}</span>` : ''}</div>
         <button class="primary" data-ancient="${id}">Desafiar${T ? ` · Tormento ${T}` : ''}</button>
@@ -773,7 +773,7 @@ function renderAssaultLocked() {
 function tormentPanel(T, M, maxT) {
   const pct = (x) => `+${Math.round((x - 1) * 100)}%`;
   const extras = [];
-  if (T >= 5) extras.push(T >= 10 ? 'tres primigenios garantizados' : 'segundo primigenio garantizado');
+  extras.push(`primigenio ${Math.round(PRIMAL_ITEM_CHANCE(T) * 100)}%${PRIMAL_SECOND_CHANCE(T) ? ` (segundo ${Math.round(PRIMAL_SECOND_CHANCE(T) * 1000) / 10}%)` : ''}`);
   if (T >= 6) extras.push('Susurro primigenio garantizado');
   const aff = Object.values(TORMENT_AFFIXES).map((a) => `<span style="color:${a.color}" title="${a.desc}">${a.name}</span>`).join(' · ');
   return `<div class="torment-panel">
