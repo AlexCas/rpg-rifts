@@ -1,5 +1,5 @@
 // Punto de entrada: entrada, bucle principal, HUD y el campamento (hub).
-import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE } from './config.js';
+import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE, RIFT_DMG } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_MAX, TORMENT_AFFIXES, tormentMods } from './assault.js';
 import {
@@ -557,7 +557,7 @@ function renderHub() {
       <button id="gr-up" ${L >= profile.maxLevel ? 'disabled' : ''}>+</button>
     </div>
     <div class="gr-info center">
-      Vida de criaturas: <b>x${scale.hp(L).toFixed(1)}</b> · Daño de criaturas: <b>x${scale.dmg(L).toFixed(1)}</b><br>
+      Vida de criaturas: <b>x${scale.hp(L).toFixed(1)}</b> · Daño de criaturas: <b>x${(scale.dmg(L) * RIFT_DMG).toFixed(1)}</b><br>
       Profundidad máxima: <b>${profile.maxLevel}</b>${best ? ` · Mejor tiempo: <b>${clock(best)}</b>` : ''}<br>
       Tiempo límite: <b>${clock(RIFT_TIME)}</b>
     </div>

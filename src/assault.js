@@ -1,7 +1,7 @@
 // Asalto a los antiguos: combate contra un jefe antiguo en una arena circular.
 // Es una Rift sin reloj, sin criaturas ni altares: solo el antiguo y sus mecánicas por barra de vida.
 // Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con al menos un primigenio.
-import { TILE, MAP_W, MAP_H, scale } from './config.js';
+import { TILE, MAP_W, MAP_H, scale, LEECH } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { generateArena } from './map.js';
 import { assaultLoot, assaultOrbs } from './loot.js';
@@ -124,6 +124,12 @@ export class Assault extends Rift {
     }
     this.spawnBoss();
   }
+
+  // El antiguo y su escolta usan su propio daño (con el Tormento), sin el extra de las grietas.
+  enemyDmgMult() { return 1; }
+  // Cada Tormento cuenta como un nivel más para la armadura: el botín ya cae con ese nivel de objeto.
+  armorLevel() { return this.L + this.torment; }
+  leechRule() { return LEECH.assault; }
 
   // ---------- Arena ----------
   makeMap() { return generateArena(ARENA_R); }

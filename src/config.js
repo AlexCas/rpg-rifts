@@ -13,6 +13,15 @@ export const PROGRESS_PLACED = 165;
 
 // Multiplicador global del daño de los enemigos (+10%).
 export const ENEMY_DMG = 1.1;
+// Daño extra de las criaturas y el Heraldo de las grietas normales (+30%), para que sigan siendo un reto.
+// No se aplica en el Asalto a los antiguos, que tiene su propio daño y el Tormento.
+export const RIFT_DMG = 1.3;
+// Robo de vida: tope de curación por segundo, en fracción de la vida máxima, y cuánto rinde.
+// Contra los antiguos rinde la mitad y el tope es más bajo, para que la curación no tape sus golpes.
+export const LEECH = {
+  rift: { mult: 1, cap: 0.03 },
+  assault: { mult: 0.5, cap: 0.01 },
+};
 
 // Escalado por profundidad de la grieta (L). La vida crece más rápido que el equipo,
 // lo que crea un "muro" natural que el jugador empuja optimizando su build.
