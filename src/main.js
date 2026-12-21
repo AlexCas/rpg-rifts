@@ -323,7 +323,7 @@ function updateHud() {
     t.classList.remove('low');
     const left = r.barsLeft();
     $('hud-progress-fill').style.width = (g ? Math.max(0, g.hp) / g.maxHp * 100 : 0) + '%';
-    const mech = g && g.mech ? { pilares: 'Pilares', giro: 'Giro', colores: 'Resplandor', patron: 'Patrón', guia: 'Orbes', simon: 'Conos', frenesi: 'Frenesí', jaulas: 'Jaulas', faros: 'Faros', luz: 'Luz', oscuridad: 'Oscuridad' }[g.mech.kind] : '';
+    const mech = g && g.mech ? { pilares: 'Pilares', giro: 'Giro', colores: 'Resplandor', patron: 'Patrón', guia: 'Orbes', simon: 'Conos', frenesi: 'Frenesí', jaulas: 'Jaulas', faros: 'Faros', luz: 'Luz', oscuridad: 'Oscuridad', franjas: 'Franjas', espada: 'Mandoble', suelo: 'Losas' }[g.mech.kind] : '';
     $('hud-progress-text').textContent = r.state === 'complete' ? (r.died ? 'Derrota' : 'Victoria') : `Barra ${left} de ${r.A.bars}${mech ? ` · ${mech}` : ''}`;
     if (r.guardian && g) {
       bb.classList.remove('hidden');

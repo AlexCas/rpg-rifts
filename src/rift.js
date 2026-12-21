@@ -410,6 +410,8 @@ export class Rift {
       const fa = Math.atan2(p.y - p.fearY, p.x - p.fearX);
       mx = Math.cos(fa); my = Math.sin(fa);
     }
+    // Inmovilizado (agarre de Draventh): no puede moverse ni usar habilidades que lo desplacen.
+    if (p.rooted > 0) { p.rooted -= dt; mx = my = 0; }
     p.moving = !!(mx || my);
     if (p.moving) {
       const slow = this.cls === 'centinela' && p.swingT > 0 ? 0.75 : 1;
@@ -454,6 +456,7 @@ export class Rift {
     const aspdMult = (p.buffs.viento > 0 ? 1.4 : 1) * (this.cls === 'gunner' && p.buffs.fury > 0 ? 1.6 + 0.1 * this.tal('g5') : 1);
     this.C.skills.forEach((sk, i) => {
       if (!want[i] || p.cd[sk.id] > 0 || p.leap || p.charge) return;
+      if (p.rooted > 0 && (i === 2 || sk.id === 'bell')) return;
       p.cd[sk.id] = i === 0 ? 1 / (st.attacksPerSec * aspdMult) : this.skillCd(i);
       this.useSkill(sk.id, ctx);
     });
