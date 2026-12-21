@@ -1,6 +1,6 @@
 // Asalto a los antiguos: combate contra un jefe antiguo en una arena circular.
 // Es una Rift sin reloj, sin criaturas ni altares: solo el antiguo y sus mecánicas por barra de vida.
-// Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con al menos un primigenio.
+// Cada antiguo suelta objetos de una sola ranura, de todas las rarezas, con probabilidad de primigenio.
 import { TILE, MAP_W, MAP_H, scale, LEECH } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { generateArena } from './map.js';
@@ -33,16 +33,11 @@ export const ANCIENTS = {
     primalNames: ['Cuernos de Azrakhar', 'Yelmo del Ala Carmesí', 'Corona del Antiguo Alado'],
   },
   sucubo: {
-    name: 'Nyxara', title: 'la Súcubo del Velo', slot: 'arma', spr: 'sucubo', r: 40, speed: 105, color: '#a05070',
+    name: 'Nyxara', title: 'la Súcubo del Velo', slot: 'botas', spr: 'sucubo', r: 40, speed: 105, color: '#a05070',
     bars: 12, thresholds: [['patron', 10], ['guia', 7], ['simon', 5], ['frenesi', 2]],
     moves: ['charge', 'claws', 'blink', 'bolts'],
     desc: 'Súcubo de alas violetas que habita entre los pliegues del Velo. Nadie que haya oído su voz recuerda cómo volvió.',
-    primalNames: {
-      arcanista: ['Báculo de Nyxara', 'Cetro del Deseo Velado'],
-      centinela: ['Mandoble de la Súcubo', 'Hoja del Ala Violeta'],
-      gunner: ['Rifle del Beso Abisal', 'Trueno de Nyxara'],
-      monje: ['Puños de Nyxara', 'Nudilleras del Ala Violeta'],
-    },
+    primalNames: ['Pasos de Nyxara', 'Botas del Ala Violeta', 'Sandalias del Deseo Velado'],
   },
   necro: {
     name: 'Morthis', title: 'el Segador Velado', slot: 'pecho', spr: 'necro', floats: true, sprScaleArt: 2.75, r: 42, speed: 80, color: '#2a3a2a', teleport: true,
