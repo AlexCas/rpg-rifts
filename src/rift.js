@@ -1,6 +1,6 @@
 // Simulación y renderizado de una grieta.
 import {
-  TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED,
+  TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED, MOB_DENSITY,
   scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE, RIFT_DMG, LEECH,
 } from './config.js';
 import { generateMap } from './map.js';
@@ -186,7 +186,7 @@ export class Rift {
     const packs = [];
     let placed = 0, guard = 0;
     const minFromStart = (TILE * 14) ** 2;
-    while (placed < PROGRESS_PLACED && guard++ < 3000) {
+    while (placed < PROGRESS_PLACED * MOB_DENSITY && guard++ < 3000) {
       const p = this.randomFloor();
       if (dist2(p.x, p.y, start.x, start.y) < minFromStart) continue;
       if (packs.some((q) => dist2(p.x, p.y, q.x, q.y) < (TILE * 7) ** 2)) continue;
@@ -224,9 +224,11 @@ export class Rift {
     else if (roll < 0.85) comp = ['archer', 'archer', 'archer', 'grunt', 'grunt'];
     else comp = ['brute', 'brute', 'swarm', 'swarm', 'swarm', 'swarm'];
     let prog = 0;
-    for (const t of comp) {
-      const m = this.spawnMonster(t, this.scatter(c, TILE * 2.5));
-      prog += m.progress;
+    for (let rep = 0; rep < MOB_DENSITY; rep++) {
+      for (const t of comp) {
+        const m = this.spawnMonster(t, this.scatter(c, TILE * 3));
+        prog += m.progress;
+      }
     }
     return prog;
   }
@@ -236,14 +238,14 @@ export class Rift {
     const base = pick(['grunt', 'archer', 'brute']);
     let prog = 0;
     if (kind === 'champion') {
-      for (let i = 0; i < 4; i++) {
-        const m = this.spawnMonster(base, this.scatter(c, TILE * 1.5), { elite: 'champion', affixes: aff });
+      for (let i = 0; i < 4 * MOB_DENSITY; i++) {
+        const m = this.spawnMonster(base, this.scatter(c, TILE * 2), { elite: 'champion', affixes: aff });
         prog += m.progress;
       }
     } else {
       const m = this.spawnMonster(base, c, { elite: 'rare', affixes: aff });
       prog += m.progress;
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 5 * MOB_DENSITY; i++) {
         const mm = this.spawnMonster(base === 'brute' ? 'grunt' : base, this.scatter(c, TILE * 2), { elite: 'minion' });
         prog += mm.progress;
       }

@@ -12,6 +12,9 @@ export const ANCIENT_UNLOCK = 50;
 export const PROGRESS_GOAL = 100;
 // Cuánto progreso total se reparte en el mapa (más del 100% para que no haga falta matar todo).
 export const PROGRESS_PLACED = 165;
+// Cuántas criaturas trae cada grupo de la grieta respecto al diseño original (2 = el doble).
+// El progreso por muerte no cambia: el Heraldo sigue saliendo con las mismas bajas.
+export const MOB_DENSITY = 2;
 
 // Multiplicador global del daño de los enemigos (+10%).
 export const ENEMY_DMG = 1.1;
