@@ -252,11 +252,12 @@ export class Rift {
     }
     return prog;
   }
-  // Criatura de un grupo del mapa: con MOB_DENSITY hay más, y cada una da menos progreso
-  // para que la grieta dure lo mismo.
+  // Criatura de un grupo del mapa: con MOB_DENSITY hay más, y cada una da menos progreso y XP
+  // para que la grieta dure y rinda lo mismo.
   packMonster(type, pos, opts) {
     const m = this.spawnMonster(type, pos, opts);
     m.progress /= MOB_DENSITY;
+    m.xp /= MOB_DENSITY;
     return m;
   }
   spawnMonster(type, pos, opts = {}) {
