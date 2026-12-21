@@ -217,9 +217,8 @@ function endRift(r) {
   };
 }
 
-// Final del Asalto a los antiguos: no desbloquea profundidades; solo experiencia, oro y botín.
+// Final del Asalto a los antiguos: no desbloquea profundidades ni da experiencia; solo oro y botín.
 function endAssault(r) {
-  const gained = addXp(profile, r.xp);
   profile.gold = (profile.gold || 0) + (r.gold || 0);
   let lost = 0;
   for (const it of r.loot) {
@@ -243,7 +242,6 @@ function endAssault(r) {
     <div class="results-row"><span>Antiguo</span><b>${A.name}, ${A.title}</b></div>
     <div class="results-row"><span>Nivel</span><b>${r.level}${r.torment ? ` · <span class="torment-tag">Tormento ${r.torment}</span>` : ''}</b></div>
     <div class="results-row"><span>Tiempo</span><b>${clock(r.elapsed)}</b></div>
-    <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${primals ? ` <span style="color:${RARITY.primigenio.color}">(${primals} primigenio${primals > 1 ? 's' : ''})</span>` : ''}</b></div>
     ${orbsRow(r.orbs)}
@@ -786,7 +784,7 @@ function tormentPanel(T, M, maxT) {
     </div>
     <div class="gr-info center muted">${maxT ? `Desbloqueado hasta Tormento ${maxT} · vence a un antiguo en Tormento ${maxT} para abrir el Tormento ${maxT + 1}` : 'Vence a un antiguo para desbloquear el Tormento 1'}</div>
     ${T ? `<div class="gr-info center">Antiguo: <b>x${M.hp.toFixed(1)}</b> vida · <b>x${M.dmg.toFixed(1)}</b> daño · <b>${M.affixes}</b> afijo${M.affixes > 1 ? 's' : ''} al azar</div>
-    <div class="gr-info center">Botín: objetos de nivel <b>+${M.ilvl}</b> · más primigenios y Susurros · <b>${pct(M.reward)}</b> experiencia y oro${extras.length ? ` · <b style="color:${RARITY.primigenio.color}">${extras.join(', ')}</b>` : ''}</div>
+    <div class="gr-info center">Botín: objetos de nivel <b>+${M.ilvl}</b> · más primigenios y Susurros · <b>${pct(M.reward)}</b> oro${extras.length ? ` · <b style="color:${RARITY.primigenio.color}">${extras.join(', ')}</b>` : ''}</div>
     <div class="gr-info center muted">Afijos posibles: ${aff}</div>`
     : '<div class="gr-info center muted">Sube el Tormento cuando tu equipo supere a los antiguos: más vida, más daño y afijos al azar, a cambio de mejor botín.</div>'}
   </div>`;
