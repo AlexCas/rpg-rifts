@@ -1,7 +1,7 @@
 // Punto de entrada: entrada, bucle principal, HUD y el campamento (hub).
 import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE, RIFT_DMG } from './config.js';
 import { Rift, fmt } from './rift.js';
-import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_MAX, TORMENT_AFFIXES, tormentMods, tormentUnlocked } from './assault.js';
+import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_AFFIXES, tormentMods, tormentUnlocked } from './assault.js';
 import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
   effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
@@ -751,8 +751,8 @@ function tormentPanel(T, M, maxT) {
       <b class="${T ? 'torment-tag' : ''}">${T ? `Tormento ${T}` : 'Sin Tormento'}</b>
       <button data-torment="1" ${T >= maxT ? 'disabled' : ''} aria-label="Subir Tormento">+</button>
     </div>
-    <div class="gr-info center muted">${maxT >= TORMENT_MAX ? `Todos los Tormentos desbloqueados` : maxT ? `Desbloqueado hasta Tormento ${maxT} · vence a un antiguo en Tormento ${maxT} para abrir el Tormento ${maxT + 1}` : 'Vence a un antiguo para desbloquear el Tormento 1'}</div>
-    ${T ? `<div class="gr-info center">Antiguo: <b>${pct(M.hp)}</b> vida · <b>${pct(M.dmg)}</b> daño · <b>${M.affixes}</b> afijo${M.affixes > 1 ? 's' : ''} al azar</div>
+    <div class="gr-info center muted">${maxT ? `Desbloqueado hasta Tormento ${maxT} · vence a un antiguo en Tormento ${maxT} para abrir el Tormento ${maxT + 1}` : 'Vence a un antiguo para desbloquear el Tormento 1'}</div>
+    ${T ? `<div class="gr-info center">Antiguo: <b>x${M.hp.toFixed(1)}</b> vida · <b>x${M.dmg.toFixed(1)}</b> daño · <b>${M.affixes}</b> afijo${M.affixes > 1 ? 's' : ''} al azar</div>
     <div class="gr-info center">Botín: objetos de nivel <b>+${M.ilvl}</b> · más primigenios y Susurros · <b>${pct(M.reward)}</b> experiencia y oro${extras.length ? ` · <b style="color:${RARITY.primigenio.color}">${extras.join(', ')}</b>` : ''}</div>
     <div class="gr-info center muted">Afijos posibles: ${aff}</div>`
     : '<div class="gr-info center muted">Sube el Tormento cuando tu equipo supere a los antiguos: más vida, más daño y afijos al azar, a cambio de mejor botín.</div>'}
