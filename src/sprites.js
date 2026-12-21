@@ -190,6 +190,20 @@ export const ART = {
       ['...........kkkkkkkkkkkkkk.....', '..........kSSSSSSSSSSSSSS.....', '........kSSssssssssssskkwk....', '.......kSkkkkkkk.......kwk....', '......kSkHHHHHHHk......kwk....', '......kHhhhhhhhhHk.....kwk....', '......kHhkkkkkkhHk.....kwk....', '.....kHhkddddddkhHk....kwk....', '.....kHhkdEddEdkhHk....kwk....', '.....kHhkddddddkhHk....kwk....', '.....kHhhkddddkhhHk....kwk....', '....kHHhhhkkkkhhhHHk...kwk....', '....kHhhhhhhhhhhhhHk...kwk....', '...kHhhhhhhhhhhhhhhHkkppwk....', '...kHhhhhhhhhhhhhhhHkkppwk....', '...kHhhGhhhhhhhhGhhHk..kwk....', '..kHhhhGhhhhhhhhGhhhHk.kwk....', '..kHhhhGhhhhhhhhGhhhHk.kwk....', '..kHhhhGhhhhhhhhGhhhHk.kwk....', '..kHhhhhGhhhhhhGhhhhHk.kwk....', '..kHhhhhGhhhhhhGhhhhHk.kwk....', '..kHhhhhhGhhhhGhhhhhHk.kwk....', '..kkHhhhhGhhhhGhhhhHkk.kwk....', '...kHhkhhkGkkGkhhkhHk..kwk....', '....kk.kk.kkkk.kk.kk...kwk....'],
     ],
   },
+  // Draventh, el Caballero Negro (solo si no carga el arte de Codixel): armadura negra, cuernos y visera azul.
+  caballero: {
+    pal: { k: K, a: '#232838', A: '#363d52', h: '#7a84a0', b: '#3aa0ff', B: '#c8ecff', c: '#0c0e16' },
+    frames: [
+      ['..h........h..', '..h........h..', '...h.kkkk.h...', '...hkAAAAkh...', '....kAkkAk....', '....kbkkbk....', '..kkkaAAakkk..', '.kAAaaBbaaAAk.', 'kcAaaabbaaaAck', 'kcakAAAAAAkack', 'kcakaaaaaaakck', 'kccaakaakaacck', 'kccaaa..aaacck', 'kcckak..kakcck', 'kc.kak..kak.ck', 'kb.kk....kk.bk'],
+    ],
+  },
+  // Su mandoble flotante.
+  mandoble: {
+    pal: { k: K, s: '#626c8a', S: '#9aa6c4', b: '#3aa0ff', a: '#232838' },
+    frames: [
+      ['..kk..', '.kSbk.', '.kSbk.', '.kSbk.', '.kSbk.', '.kSbk.', '.kSbk.', '.kSbk.', '.kSbk.', 'kkkkkk', 'kaaaak', '..ka..', '..ka..', '..kb..', '..kk..'],
+    ],
+  },
   // Jaula con un civil dentro (barra 10 de Morthis).
   jaula: {
     pal: { k: K, M: '#6a6a7a', m: '#3a3a48', s: '#d0a080', e: '#1a1010', c: '#7a5a3a' },
@@ -359,7 +373,7 @@ export const sprName = (cls) => (cls === 'arcanista' || !cls ? 'player' : cls);
 const iconCache = {};
 
 // Sprites base y variantes de color (élites y altares). El generador de arte (tools/build-art.mjs) usa la misma lista.
-export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'sucubo', 'necro', 'jaula', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
+export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'sucubo', 'necro', 'caballero', 'mandoble', 'jaula', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
 export const VARIANTS = {
   grunt_marcado: ['grunt', { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' }],
   archer_marcado: ['archer', { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' }],

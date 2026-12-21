@@ -49,7 +49,7 @@ En el campamento: toca un objeto para ver detalles y compararlo; doble clic para
 
 Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo (la descripción no explica las mecánicas: se descubren peleando): jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con al menos un **primigenio**: los primigenios solo caen aquí, ya no en las grietas.
 
-El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, más 3. Tienen 10 o 12 barras de vida, cada una igual a la vida de un Heraldo de ese nivel, y una mecánica al bajar a ciertas barras. El código está en `src/assault.js`.
+El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, más 3. Tienen 10, 12 o 15 barras de vida, cada una igual a la vida de un Heraldo de ese nivel, y una mecánica al bajar a ciertas barras. El código está en `src/assault.js`.
 
 **Tormento** (0 a 10). Se elige en el menú del portal antes de desafiar y vale para todos los antiguos. Cada nivel sube la vida del antiguo un 25% y su daño un 15%, y le da afijos al azar en cada combate (1 en Tormento 1-2, 2 en 3-5, 3 desde el 6): *Suelo ardiente* (charcos de fuego: resistencia a efectos), *Andanada* (ráfagas de proyectiles desde el borde, avisadas con un destello: defensa contra proyectiles), *Escolta* (dos élites marcados cada 22 s, máximo 4), *Égida* (2 s de inmunidad cada 8-11 s), *Escarcha* y *Furioso* (+25% de ritmo de ataque y velocidad). Los afijos se detienen durante las mecánicas en las que el antiguo no pelea, y la escolta se retira. El botín mejora: objetos de nivel +T, +20% de experiencia y oro por nivel, más míticos, más probabilidad de un segundo primigenio (garantizado desde el Tormento 5; en el 10 caen tres), un Susurro de calidad más cada dos niveles y más probabilidad de Susurro primigenio (garantizado desde el 6). Cada antiguo guarda el récord del Tormento más alto vencido.
 
@@ -73,7 +73,17 @@ El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, m�
 - **Barra 5, luz**: centro, invulnerable. Ilumina un cono de 120° y gira media vuelta, tres veces; cada giro va a un lado al azar, avisado 1 s antes con flechas. Tocar la luz mata (ignora la vida).
 - **Barra 1, oscuridad**: lleva al jugador con él al centro y deja de ser invulnerable. Solo se ve un círculo alrededor del jefe; ataca en cono cada 2 s y llegan esbirros cuerpo a cuerpo con poca vida (máximo 10 a la vez) hasta que muere.
 
-Para probar desde la consola: `__game.startAssault('demonio' | 'sucubo' | 'necro', nivel)`.
+**Draventh, el Caballero Negro** (suelta guantes). Demonio en armadura negra de placas con yelmo de cuernos, visera y gema que arden en azul, y capa hecha jirones. Pintado con Codixel en `tools/caballero.mjs`: flota con los brazos cruzados (reposo, vuelo y conjuro) y desde la barra 5 empuña el mandoble (guardia y tajo); el mandoble flotante tiene su propio sprite. 15 barras, cada una al 80% de las de los demás antiguos (unos 6 minutos de combate). Su código está en `src/caballero.js`.
+
+- **Fase 1** (brazos cruzados, el mandoble ataca solo): viento giratorio alrededor suyo mientras el mandoble da tajos en cono empezando por su espalda hasta dar la vuelta entera (hacia la izquierda o la derecha; si sales del círculo te persigue); si estás lejos, una marca roja te sigue y a los 2 s le cae el mandoble encima; y lanza el mandoble tres veces hacia ti, cada una avisada con un rectángulo rojo.
+- **Fase 2** (desde la barra 5, empuña el mandoble): tres espadazos avanzando hacia ti, 5 s girando con el mandoble mientras te persigue, y aparece a tu espalda con un golpe que, si acierta, te inmoviliza y te da tres golpes más.
+- **Barra 10, franjas**: centro, invulnerable. El mandoble gira alrededor dejando un círculo seguro pequeño (fuera corta el viento) dividido en 3 franjas, verticales u horizontales. Se iluminan franjas en un orden al azar y luego hay que pararse en ellas en ese orden; cada error quita casi toda la vida (88%). Tres rondas.
+- **Barra 7, mandoble**: desaparece y su mandoble cae al centro y pelea solo (giro en área, estocada en línea y caída en picado). Tiene la vida de una barra, pero no cuenta como barra del jefe; al romperlo, Draventh vuelve.
+- **Barra 5, losas**: te lleva al centro y desaparece. El suelo se parte en losas que se iluminan de rojo, de lejos hacia cerca de la única segura, y luego estallan: quedarse en una roja mata. Después empuña el mandoble (fase 2).
+- **Barra 3, tinieblas**: marca media arena (cualquiera de las cuatro mitades) y a los 2 s la cubre de tinieblas hasta el final: estar ahí mata. Él sigue peleando en la otra mitad.
+- **Barra 1, ceguera**: solo ves un círculo pequeño a tu alrededor hasta que muere.
+
+Para probar desde la consola: `__game.startAssault('demonio' | 'sucubo' | 'necro' | 'caballero', nivel)`.
 
 Todos los efectos de los antiguos (explosiones, tajos, rayos, proyectiles, ondas, humo, veneno, runas de color, láseres y el ojo del miedo) son sprites animados generados con Codixel en `tools/build-art.mjs` (los `fx_` de la sección «Efectos de los antiguos»). Los avisos de las áreas (zonas rojas punteadas, conos y la luz) siguen siendo formas, para que se lean bien.
 

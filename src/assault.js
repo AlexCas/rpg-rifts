@@ -6,6 +6,7 @@ import { Rift, fmt } from './rift.js';
 import { generateArena } from './map.js';
 import { assaultLoot, assaultOrbs } from './loot.js';
 import { SPR, drawFx } from './sprites.js';
+import { knight } from './caballero.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -49,6 +50,15 @@ export const ANCIENTS = {
     moves: ['reap', 'pools', 'wall', 'fear'],
     desc: 'Nigromante encapuchado que cosecha las almas perdidas en el Velo. Su guadaña es más antigua que el propio campamento.',
     primalNames: ['Manto del Segador', 'Coraza de Morthis', 'Sudario Verde'],
+  },
+  // Su código está en src/caballero.js. barHp: vida por barra respecto a los demás (unos 6 min de combate).
+  caballero: {
+    name: 'Draventh', title: 'el Caballero Negro', slot: 'guantes', spr: 'caballero', floats: true, sprScaleArt: 2.6, r: 44, speed: 80, color: '#1a2a5a',
+    bars: 15, barHp: 0.8, knight: true,
+    thresholds: [['franjas', 10], ['espada', 7], ['suelo', 5], ['tinieblas', 3], ['ceguera', 1]],
+    moves: [],
+    desc: 'Demonio encerrado en una armadura negra que arde en azul. Su mandoble lucha solo mientras él espera con los brazos cruzados.',
+    primalNames: ['Guanteletes de Draventh', 'Puños del Caballero Negro', 'Manoplas del Mandoble Azul'],
   },
 };
 // ---------- Tormento ----------
@@ -144,7 +154,7 @@ export class Assault extends Rift {
     const g = this.spawnMonster('brute', { x: CX, y: CY - R * 0.3 }, { guardian: true, name: `${A.name}, ${A.title}` });
     g.spr = A.spr; g.sprScale = 5; g.shot = '#ff5040';
     const T = this.tMods;
-    g.bar = GUARDIAN_HP * scale.hp(L) * T.hp;
+    g.bar = GUARDIAN_HP * scale.hp(L) * T.hp * (A.barHp || 1);
     g.hp = g.maxHp = g.bar * A.bars;
     g.dmg = g.baseDmg = 20 * scale.dmg(L) * T.dmg;
     g.r = A.r; g.speed = A.speed; g.color = A.color; g.progress = 0; g.xp = 60 * A.bars * T.reward; g.atkCd = 1.9;
@@ -155,6 +165,7 @@ export class Assault extends Rift {
     g.aggro = true; g.atkT = 2.5; g.fearCd = 8; g.mech = null; g.done = {}; g.lastMove = null;
     this.guardian = g;
     this.boss = g;
+    if (A.knight) this.knightInit(g);
     this.shake = 12;
     this.onMessage(`¡${g.name} despierta!`, '#ff5040');
     if (this.torment) {
@@ -273,6 +284,14 @@ export class Assault extends Rift {
   startMech(g, kind) {
     g.done[kind] = true;
     g.shieldT = 0;
+    if (this.A.knight) {
+      // Tinieblas y ceguera no detienen el combate: no son mecánicas en las que se retire.
+      if (kind !== 'tinieblas' && kind !== 'ceguera') {
+        for (const m of this.monsters) if (m.role === 'escolta') { m.hp = 0; this.puffAt(m.x, m.y, 'violet'); }
+      }
+      this.startKnightMech(g, kind);
+      return;
+    }
     // La escolta de Tormento se retira durante las mecánicas en las que el antiguo no pelea.
     if (!FIGHTING[kind]) {
       for (const m of this.monsters) if (m.role === 'escolta') { m.hp = 0; this.puffAt(m.x, m.y, 'violet'); }
@@ -304,6 +323,7 @@ export class Assault extends Rift {
     this.onMessage(msg, '#d0b0ff');
   }
   endMech(g) {
+    if (this.A.knight) { this.knightEndMech(g); return; }
     const kind = g.mech && g.mech.kind;
     g.mech = null; g.invuln = false; g.tint = null; g.atkT = 1.2; g.flashColor = null;
     g.frenzy = false; g.dmg = g.baseDmg;
@@ -317,6 +337,7 @@ export class Assault extends Rift {
   }
 
   updateGuardian(g, dt, d) {
+    if (this.A.knight) { this.updateKnight(g, dt, d); return; }
     const p = this.player;
     if (g.fearCd > 0) g.fearCd -= dt;
     if (g.mech) { this.updateMech(g, dt); if (g.mech && (!FIGHTING[g.mech.kind] || g.mech.phase === 'move')) return; }
@@ -574,6 +595,8 @@ export class Assault extends Rift {
   // Animaciones propias de cada antiguo (pintadas con Codixel): reposo, vuelo, conjuro, golpe y embestida.
   // Encima va un movimiento continuo hecho en el juego: flota, respira y se inclina hacia donde se mueve.
   spriteFor(m, now = 0, moving = false) {
+    if (m.role === 'espada') return this.bladeLook(m);
+    if (this.A.knight && m === this.boss && SPR.banim && SPR.banim.caballero) return this.knightLook(m, now, moving);
     const g = this.boss, A = m === g && SPR.banim && SPR.banim[this.A.spr];
     if (!A) return super.spriteFor(m, now, moving);
     const M = g.mech, t = this.elapsed, sc = this.A.sprScaleArt || BOSS_SCALE, fl = this.A.floats;
@@ -980,6 +1003,11 @@ export class Assault extends Rift {
       if (Math.random() < 0.3) this.drops.push({ kind: 'globe', x: m.x, y: m.y, bob: 0 });
       return;
     }
+    if (m.role === 'espada') {
+      this.kills++;
+      this.bladeDefeated(m);
+      return;
+    }
     if (m.role === 'esbirro') {
       this.kills++;
       this.puffAt(m.x, m.y, 'green', 0.4);
@@ -1006,6 +1034,7 @@ export class Assault extends Rift {
   playerDies() {
     super.playerDies();
     this.player.fear = 0;
+    this.knightReset();
     this.marks = []; this.poisons = [];
     this.pools = []; this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = [];
   }
@@ -1018,6 +1047,8 @@ export class Assault extends Rift {
     this.pools = []; this.marks = []; this.poisons = [];
     this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = [];
     this.player.colorBuff = null;
+    this.knightReset();
+    if (this.K) this.K.blind = false;
     this.shake = 15;
     this.onMessage(`¡${this.A.name} ha caído!`, '#ffd23a');
     this.endTimer = 4;
@@ -1088,6 +1119,7 @@ export class Assault extends Rift {
     grd.addColorStop(0, 'rgba(90,50,180,0.16)'); grd.addColorStop(1, 'rgba(20,30,90,0)');
     ctx.fillStyle = grd; ctx.fillRect(CX - R, CY - R, R * 2, R * 2);
     ctx.globalCompositeOperation = 'source-over';
+    if (this.K) this.renderKnightUnder(ctx, g, now);
     // Áreas de color (barra 3).
     for (const pl of this.pools) {
       const C = COLORS[pl.color], fade = Math.min(1, pl.life / 0.6), pulse = 0.5 + 0.5 * Math.sin(now * 6);
@@ -1256,6 +1288,7 @@ export class Assault extends Rift {
   // Oscuridad (última barra de Morthis): solo se ve alrededor del jefe.
   renderTop(ctx, now) {
     const g = this.boss;
+    if (this.K) this.renderKnightTop(ctx, now);
     if (!g || g.hp <= 0 || !g.mech || g.mech.kind !== 'oscuridad' || g.mech.phase !== 'run') return;
     const hole = 280 + 12 * Math.sin(now * 2), big = 2400;
     const gr = ctx.createRadialGradient(g.x, g.y, hole * 0.55, g.x, g.y, hole);
@@ -1321,6 +1354,7 @@ export class Assault extends Rift {
   renderOver(ctx, now) {
     const g = this.boss;
     if (!g || g.hp <= 0) return;
+    if (this.K) this.renderKnightOver(ctx, g, now);
     // Pilares de colores (barras 7 y 2 de Nyxara).
     for (const pl of this.cpillars || []) {
       if (!pl.alive) continue;
@@ -1426,4 +1460,6 @@ const LIGHT_ARC = (Math.PI * 2) / 3, LIGHT_TURN = Math.PI, LIGHT_TURN_T = 2.2; /
 const DARK_R = 320, DARK_ARC = 1.2; // conos en la oscuridad (barra 1)
 // Curación por mago vivo, en fracción de una barra por segundo. Con un juego limpio (unos 20 s para
 // los 4 magos y pilares) el jefe recupera alrededor de media barra.
-const MAGE_HEAL = 0.01; // segundos entre resplandores de la barra 3
+const MAGE_HEAL = 0.01;
+// Draventh (src/caballero.js) se mezcla en la clase.
+Object.assign(Assault.prototype, knight);

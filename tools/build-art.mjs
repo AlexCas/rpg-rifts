@@ -11,6 +11,7 @@ import { ART, K, SPRITE_NAMES, VARIANTS } from '../src/sprites.js';
 import { azrakhar } from './azrakhar.mjs';
 import { nyxara } from './nyxara.mjs';
 import { morthis } from './morthis.mjs';
+import { caballero, mandoble } from './caballero.mjs';
 import { arcanista } from './arcanista.mjs';
 import { centinela } from './centinela.mjs';
 import { gunner } from './gunner.mjs';
@@ -489,8 +490,8 @@ entries.fx_spark = burst(8, 4, HOLY, { seed: 23, tongues: 0.9, hollow: 0.4 });
 entries.fx_impact = burst(8, 5, DUST, { seed: 14, tongues: 0.9, hollow: 0.7 });
 // Antiguos
 // Azrakhar pintado con Codixel (hoja de referencia): reposo, vuelo, brazos en alto y embestida de perfil.
-// Nyxara y Morthis igual, cada uno desde su propia hoja de referencia.
-for (const [spr, paint, lit] of [['demonio', azrakhar, [70, 40, 50]], ['sucubo', nyxara, [70, 36, 64]], ['necro', morthis, [40, 60, 50]]]) {
+// Nyxara, Morthis y Draventh (con su mandoble flotante) igual, cada uno desde su propia hoja de referencia.
+for (const [spr, paint, lit] of [['demonio', azrakhar, [70, 40, 50]], ['sucubo', nyxara, [70, 36, 64]], ['necro', morthis, [40, 60, 50]], ['caballero', caballero, [50, 60, 90]], ['mandoble', mandoble, [50, 60, 90]]]) {
   const anims = paint(P, hex), pol = (f) => polish(f, { lit, rim: 0.18 });
   const sheet = [];
   for (const [k, fr] of Object.entries(anims)) {
@@ -509,6 +510,10 @@ entries.fx_vbolt = lightning(22, 80, 5, BLOODPINK);
 entries.fx_claw = crescent(30, 6, PINK, 1.7, { thick: 0.26, seed: 7 });
 entries.fx_reap = crescent(36, 7, VENOM, 1.9, { thick: 0.3, seed: 9 });
 entries.fx_darkreap = crescent(40, 7, VENOM, 1.2, { thick: 0.34, seed: 10 });
+// Draventh: tajos y estela azules del mandoble.
+entries.fx_bslash = crescent(40, 7, COLD, 1.1, { thick: 0.3, seed: 11 });
+entries.fx_bcleave = crescent(36, 7, BLUE, 1.7, { thick: 0.3, seed: 12 });
+entries.fx_streak_blue = streak(40, 14, 5, COLD.slice(1), 17);
 entries.fx_ember = orb(5, 4, CRIMSON.slice(1));
 entries.fx_soul = skullFire(4);
 entries.fx_orb_azul = orb(6, 4, BLUE.slice(1));
