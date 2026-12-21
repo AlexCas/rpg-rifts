@@ -1,6 +1,6 @@
 // Simulación y renderizado de una grieta.
 import {
-  TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED,
+  TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED, MOB_DENSITY,
   scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE, RIFT_DMG, LEECH,
 } from './config.js';
 import { generateMap } from './map.js';
@@ -224,9 +224,11 @@ export class Rift {
     else if (roll < 0.85) comp = ['archer', 'archer', 'archer', 'grunt', 'grunt'];
     else comp = ['brute', 'brute', 'swarm', 'swarm', 'swarm', 'swarm'];
     let prog = 0;
-    for (const t of comp) {
-      const m = this.spawnMonster(t, this.scatter(c, TILE * 2.5));
-      prog += m.progress;
+    for (let rep = 0; rep < MOB_DENSITY; rep++) {
+      for (const t of comp) {
+        const m = this.packMonster(t, this.scatter(c, TILE * 3));
+        prog += m.progress;
+      }
     }
     return prog;
   }
@@ -236,19 +238,27 @@ export class Rift {
     const base = pick(['grunt', 'archer', 'brute']);
     let prog = 0;
     if (kind === 'champion') {
-      for (let i = 0; i < 4; i++) {
-        const m = this.spawnMonster(base, this.scatter(c, TILE * 1.5), { elite: 'champion', affixes: aff });
+      for (let i = 0; i < 4 * MOB_DENSITY; i++) {
+        const m = this.packMonster(base, this.scatter(c, TILE * 2), { elite: 'champion', affixes: aff });
         prog += m.progress;
       }
     } else {
-      const m = this.spawnMonster(base, c, { elite: 'rare', affixes: aff });
+      const m = this.packMonster(base, c, { elite: 'rare', affixes: aff });
       prog += m.progress;
-      for (let i = 0; i < 5; i++) {
-        const mm = this.spawnMonster(base === 'brute' ? 'grunt' : base, this.scatter(c, TILE * 2), { elite: 'minion' });
+      for (let i = 0; i < 5 * MOB_DENSITY; i++) {
+        const mm = this.packMonster(base === 'brute' ? 'grunt' : base, this.scatter(c, TILE * 2), { elite: 'minion' });
         prog += mm.progress;
       }
     }
     return prog;
+  }
+  // Criatura de un grupo del mapa: con MOB_DENSITY hay más, y cada una da menos progreso y XP
+  // para que la grieta dure y rinda lo mismo.
+  packMonster(type, pos, opts) {
+    const m = this.spawnMonster(type, pos, opts);
+    m.progress /= MOB_DENSITY;
+    m.xp /= MOB_DENSITY;
+    return m;
   }
   spawnMonster(type, pos, opts = {}) {
     const d = MONSTERS[type];

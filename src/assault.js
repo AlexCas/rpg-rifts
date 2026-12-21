@@ -80,7 +80,7 @@ export function tormentMods(t) {
     dmg: Math.pow(TORMENT_STEP, t), // daño del antiguo
     affixes: t <= 0 ? 0 : t <= 2 ? 1 : t <= 5 ? 2 : 3, // afijos al azar en cada combate
     ilvl: t, // niveles de objeto por encima del nivel del asalto
-    reward: 1 + 0.2 * t, // experiencia y oro
+    reward: 1 + 0.2 * t, // oro (los antiguos no dan experiencia)
   };
 }
 // Afijos de Tormento: se eligen al azar al empezar cada combate.
@@ -171,7 +171,7 @@ export class Assault extends Rift {
     g.bar = GUARDIAN_HP * scale.hp(L) * T.hp * (A.barHp || 1);
     g.hp = g.maxHp = g.bar * A.bars;
     g.dmg = g.baseDmg = 20 * scale.dmg(L) * T.dmg;
-    g.r = A.r; g.speed = A.speed; g.color = A.color; g.progress = 0; g.xp = 60 * A.bars * T.reward; g.atkCd = 1.9;
+    g.r = A.r; g.speed = A.speed; g.color = A.color; g.progress = 0; g.xp = 0; g.atkCd = 1.9;
     // Afijos de Tormento: Escarcha usa la lógica de los élites; los demás se llevan en updateTorment.
     g.affixes = this.tAffixes.filter((k) => k === 'gelido');
     if (this.tAffixes.includes('furioso')) { g.atkCd *= 0.8; g.speed *= 1.25; }
@@ -235,7 +235,7 @@ export class Assault extends Rift {
         for (let i = 0; i < 2; i++) {
           const a = a0 + i * Math.PI, aff = [pick(['rapido', 'fortificado', 'vampirico'])];
           const m = this.spawnMonster(i ? 'brute' : 'grunt', { x: CX + Math.cos(a) * R * 0.85, y: CY + Math.sin(a) * R * 0.85 }, { elite: 'champion', affixes: aff });
-          Object.assign(m, { role: 'escolta', progress: 0, aggro: true });
+          Object.assign(m, { role: 'escolta', xp: 0, progress: 0, aggro: true });
           m.hp = m.maxHp = m.maxHp * this.tMods.hp;
           m.dmg *= this.tMods.dmg;
           this.puffAt(m.x, m.y, 'violet');
@@ -1029,7 +1029,6 @@ export class Assault extends Rift {
     }
     if (m === this.boss) {
       this.kills++;
-      this.xp += m.xp * scale.xp(this.L);
       const look = this.spriteFor(m);
       this.effects.push({ kind: 'corpse', set: look.set, scale: look.scale, x: m.x, y: m.y + m.r * 0.6, flip: this.player.x < m.x, t: 1.2, max: 1.2 });
       const items = assaultLoot(this.A.slot, this.L + this.tMods.ilvl, this.cls, this.A.primalNames, this.torment);
