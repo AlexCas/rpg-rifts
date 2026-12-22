@@ -8,7 +8,7 @@ import {
   effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
   ORBS, orbCount, addOrbs, spendOrb, unsealPrimal, PRIMAL_ITEM_CHANCE, PRIMAL_SECOND_CHANCE,
 } from './loot.js';
-import { initSprites, loadArt, loadItemArt, itemIcon, orbIcon, skillIcon, hordeIcon, spriteURL, sprName } from './sprites.js';
+import { initSprites, loadArt, loadItemArt, itemIcon, orbIcon, skillIcon, hordeIcon, spriteURL, sprName, artLost } from './sprites.js';
 import { Camp } from './camp.js';
 import { TALENTS, talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun, exportData, parseImport, applyImport } from './save.js';
@@ -1186,6 +1186,17 @@ window.__game = {
 initSprites();
 if (touchMode) buildTouch();
 requestAnimationFrame(frame);
+// El celular reinició la GPU: si también se borraron los sprites, se vuelven a crear sin cortar la partida.
+canvas.addEventListener('contextrestored', () => {
+  if (!artLost()) return;
+  initSprites();
+  loadArt(); loadItemArt();
+  if (camp) camp.vig = null;
+  if (rift) {
+    rift.vignette = rift.minimapBase = null;
+    rift.newlyExplored = [...rift.explored.keys()].filter((i) => rift.explored[i]);
+  }
+});
 // El campamento espera al arte generado para no mostrar un instante los sprites dibujados en código.
 // Si tarda demasiado (red lenta), se entra igual y el arte se aplica al llegar.
 // La pantalla de carga (index.html) muestra el avance: cada parte que llega suma a la barra.
