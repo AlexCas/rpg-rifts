@@ -128,6 +128,11 @@ def main():
         x = 60 + 383 * i
         tiles[f'orbe_{r}'] = extract(susurro, (x + 30, 205, x + 330, 545), dist=34, close=11)
 
+    # Guadañas del Necromancer: ya vienen pintadas a 32x32 con Codixel (tools/guadanas.mjs).
+    guadanas = Image.open(REF / 'guadanas.png').convert('RGBA')
+    for i, r in enumerate(RARITIES):
+        tiles[f'guadana_{r}'] = guadanas.crop((i * SIZE, 0, (i + 1) * SIZE, SIZE))
+
     names = list(tiles)
     cols = 10
     rows = (len(names) + cols - 1) // cols

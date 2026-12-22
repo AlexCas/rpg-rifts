@@ -1,7 +1,7 @@
 // Generador de arte con Codixel (https://github.com/mankidev/codixel, MIT, copia en tools/vendor/codixel).
 // Lee los sprites de src/sprites.js y produce assets/art.png + assets/art.json:
 //  - Contorno selectivo (luz arriba a la izquierda) y luz de bordes en personajes, criaturas y objetos.
-//  - Las cuatro clases pintadas en código desde sus hojas de referencia (tools/<clase>.mjs):
+//  - Las cinco clases pintadas en código desde sus hojas de referencia (tools/<clase>.mjs):
 //    reposo y caminar de 8 cuadros y ataque de 6, a doble resolución que los sprites viejos.
 //  - Efectos de habilidades hechos en código, cuadro por cuadro (fuego, hielo, acero, humo, polvo).
 // Uso: node tools/build-art.mjs [--preview]   (con --preview guarda también assets/preview.png)
@@ -16,6 +16,9 @@ import { arcanista } from './arcanista.mjs';
 import { centinela } from './centinela.mjs';
 import { gunner } from './gunner.mjs';
 import { monje } from './monje.mjs';
+import { necromancer } from './necromancer.mjs';
+import { efectosNecro, siluetas } from './efectos-necro.mjs';
+import { esqueleto } from './mobs/esqueleto.mjs';
 import { gnarlo, larva, tirador, cornupeta, heraldo } from './mobs/osario.mjs';
 import { obrera, chispa, escupidor, mantis, reina } from './mobs/colmena.mjs';
 import { ahogado, sanguijuela, sirena, cangrejo, leviatan } from './mobs/abismo.mjs';
@@ -443,6 +446,7 @@ const MOBS = {
   herrero: [herrero],
   encantadora: [encantadora],
   joyero: [joyero],
+  esqueleto: [esqueleto],
 };
 const MOB_LIT = [70, 54, 80];
 const mobEntries = {};
@@ -468,10 +472,10 @@ P.save(P.sheet(Object.entries(hordeEntries).flatMap(([k, fr]) => fr.map((f, i) =
 
 // ---------- Atlas ----------
 const entries = {}; // nombre -> lista de Buf del mismo tamaño
-for (const k of SPRITE_NAMES) entries[k] = ART[k].frames.map((f) => polish(fromRows(f, ART[k].pal), ['player', 'centinela', 'gunner', 'monje'].includes(k) ? {} : { lit: [70, 54, 80], rim: 0.22 }));
+for (const k of SPRITE_NAMES) entries[k] = ART[k].frames.map((f) => polish(fromRows(f, ART[k].pal), ['player', 'centinela', 'gunner', 'monje', 'necromancer'].includes(k) ? {} : { lit: [70, 54, 80], rim: 0.22 }));
 for (const [k, [base, pal]] of Object.entries(VARIANTS)) entries[k] = ART[base].frames.map((f) => polish(fromRows(f, { ...ART[base].pal, ...pal }), { lit: [70, 54, 80], rim: 0.22 }));
 // Clases: cada una con su propio pintor. Se dibujan a escala 2 en el juego (los sprites viejos van a 3).
-for (const [c, paint] of [['player', arcanista], ['centinela', centinela], ['gunner', gunner], ['monje', monje]]) {
+for (const [c, paint] of [['player', arcanista], ['centinela', centinela], ['gunner', gunner], ['monje', monje], ['necromancer', necromancer]]) {
   const anims = paint(P, hex), sheet = [];
   for (const [k, fr] of Object.entries(anims)) {
     entries[`${c}_${k}`] = fr.map((f) => polish(f, { rim: 0.22 }));
@@ -497,6 +501,10 @@ entries.fx_muzzle = burst(7, 4, ramp(['#7a3a10', '#ff9a30', '#ffe080', '#ffffff'
 entries.fx_holy = burst(40, 8, HOLY, { seed: 21, tongues: 0.6, hollow: 0.85 });
 entries.fx_spark = burst(8, 4, HOLY, { seed: 23, tongues: 0.9, hollow: 0.4 });
 entries.fx_impact = burst(8, 5, DUST, { seed: 14, tongues: 0.9, hollow: 0.7 });
+// Necromancer: pozo, mano esquelética, estallido de huesos, medialunas, sombras y vida robada.
+for (const [k, fr] of Object.entries(efectosNecro(P, hex, { ramp, fieldFrame, burst, crescent, polish }))) entries[`fx_${k}`] = fr;
+entries.fx_sombra = siluetas(P, hex, entries.necromancer_walk[2]);
+P.save(P.sheet(['pit', 'bonehand', 'boneburst', 'nreap', 'nspin', 'nwave', 'shade', 'sombra', 'lifemote'].flatMap((k) => entries[`fx_${k}`].map((f, i) => ({ buf: f, label: i ? '' : k, scale: 3 }))), { cols: 10, gap: 4 }), '/tmp/cx/prev-necrofx.png');
 // Antiguos
 // Azrakhar pintado con Codixel (hoja de referencia): reposo, vuelo, brazos en alto y embestida de perfil.
 // Nyxara, Morthis y Draventh (con su mandoble flotante) igual, cada uno desde su propia hoja de referencia.

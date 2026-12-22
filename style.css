@@ -439,3 +439,8 @@ button.up-card:hover, button.up-card:focus-visible { background: #33264a; box-sh
 #ld-tip.in { animation: ld-tip 4.5s ease forwards; }
 @keyframes ld-tip { 0% { opacity: 0; transform: translateY(4px); } 10%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #ld-rift, #ld-hero { animation-duration: 3s; } }
+
+/* Necromancer: esqueletos en pie sobre el icono de Alzar Esqueletos y Estallido apagado si no hay ninguno. */
+.skill[data-n]::after { content: attr(data-n); position: absolute; right: 2px; top: 0; font-family: var(--ui); font-weight: bold; font-size: 13px; color: #7dffc0; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.skill[data-n="0"]::after { color: #6a7a74; }
+.skill.idle .icon { opacity: 0.35; }

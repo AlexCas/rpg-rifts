@@ -144,6 +144,41 @@ export const TALENTS = {
       ],
     },
   ],
+  necromancer: [
+    {
+      id: 'guadana', name: 'Guadaña', color: '#5ff0b0', desc: 'Siega y Paso de Sombras',
+      nodes: [
+        { id: 'n1', name: 'Filo funesto', max: 3, desc: (r) => `Siega inflige ${pct(8)(r)} de daño.` },
+        { id: 'n2', name: 'Cosecha ágil', max: 3, desc: (r) => `${pct(5)(r)} de velocidad de ataque.` },
+        { id: 'n3', name: 'Marca de la muerte', max: 1, key: true, desc: () => 'Siega remata al instante a las criaturas con menos del 15% de vida (8% si son élites). No afecta a los jefes.' },
+        { id: 'n4', name: 'Pies de sombra', max: 3, desc: (r) => `Paso de Sombras se recarga ${(0.4 * r).toFixed(1)} s antes.` },
+        { id: 'n5', name: 'Filo sediento', max: 3, desc: (r) => `Cada Siega que acierta cura un ${(0.3 * r).toFixed(1)}% de tu vida máxima.` },
+        { id: 'n6', name: 'Emboscada', max: 1, key: true, desc: () => 'Tras usar Paso de Sombras, tu siguiente Siega (3 s) golpea a todo tu alrededor e inflige +150% de daño.' },
+      ],
+    },
+    {
+      id: 'osario', name: 'Osario', color: '#e8dcb4', desc: 'Garra del Osario',
+      nodes: [
+        { id: 'h1', name: 'Huesos afilados', max: 3, desc: (r) => `Garra del Osario inflige ${pct(12)(r)} de daño.` },
+        { id: 'h2', name: 'Fosa ancha', max: 3, desc: (r) => `Garra del Osario cubre un área ${pct(10)(r)} mayor.` },
+        { id: 'h3', name: 'Presa', max: 1, key: true, desc: () => 'La mano atrapa a las criaturas que golpea y las inmoviliza 1.2 s (a los jefes los ralentiza).' },
+        { id: 'h4', name: 'Tumba inquieta', max: 3, desc: (r) => `Garra del Osario se recarga ${(0.4 * r).toFixed(1)} s antes.` },
+        { id: 'h5', name: 'Podredumbre', max: 3, desc: (r) => `Las criaturas golpeadas por la mano reciben ${pct(5)(r)} de daño de todo durante 4 s.` },
+        { id: 'h6', name: 'Cementerio', max: 1, key: true, desc: () => 'Brotan dos manos más pequeñas a los lados, con el 60% del daño cada una.' },
+      ],
+    },
+    {
+      id: 'legion', name: 'Legión', color: '#8af07a', desc: 'Esqueletos y Estallido de Huesos',
+      nodes: [
+        { id: 'c1', name: 'Huesos recios', max: 3, desc: (r) => `Los esqueletos infligen ${pct(12)(r)} de daño.` },
+        { id: 'c2', name: 'Llamada veloz', max: 3, desc: (r) => `Alzar Esqueletos se recarga ${(0.4 * r).toFixed(1)} s antes.` },
+        { id: 'c3', name: 'Guardia de hueso', max: 1, key: true, desc: () => 'Recibes un 3% menos de daño por cada esqueleto en pie (hasta un 18%).' },
+        { id: 'c4', name: 'Médula volátil', max: 3, desc: (r) => `Estallido de Huesos inflige ${pct(12)(r)} de daño.` },
+        { id: 'c5', name: 'Festín', max: 3, desc: (r) => `Estallido de Huesos cura un ${r}% más de tu vida por cada esqueleto (en total, ${5 + r}%).` },
+        { id: 'c6', name: 'Sin descanso', max: 1, key: true, desc: () => 'Por cada dos esqueletos que haces estallar, uno vuelve a levantarse.' },
+      ],
+    },
+  ],
 };
 
 export const TALENT_CAP = 30;

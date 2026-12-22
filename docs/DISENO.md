@@ -101,6 +101,16 @@ Recurso: **Fervor**, hasta 5 cargas. Cada Puño que acierta da 1 (y cada criatur
 
 Talentos: Puños (velocidad de ataque, daño del combo, patada giratoria como cuarto golpe, Fervor extra, bono con Fervor lleno y Combo infinito: el combo no se reinicia y cada quinto golpe cae un rayo), Juicio (daño y alcance de la Palma, marcas que saltan al morir, marcas más fuertes, aturdir también a élites y Detonación: la Palma hace estallar las marcas) y Serenidad (Mantra más largo, esquiva, escudo de la Campana, bloqueo, reducción de daño e Iluminación: un golpe mortal te deja con 1 de vida e invulnerable 2 s, una vez por grieta).
 
+## Necromancer
+
+Quinta clase, cuerpo a cuerpo con esqueletos. Siega (clic izq., arco de guadaña), Garra del Osario (clic der., un pozo del que sale una mano que daña el área), Paso de Sombras (Espacio, teletransporte), Alzar Esqueletos (Q, 2 esqueletos durante 10 s, máximo 6) y Estallido de Huesos (E, explota a los esqueletos y cura un 5% de la vida máxima por cada uno). La decisión central es cuánto dejar pelear a los esqueletos antes de explotarlos.
+
+Talentos:
+
+- Guadaña: daño de Siega, velocidad de ataque, ◆ Marca de la muerte (remata a criaturas con menos del 15% de vida, 8% si son élites, sin efecto en jefes), recarga de Paso de Sombras, curación por Siega y ◆ Emboscada (tras el paso, la siguiente Siega gira en círculo con +150% de daño).
+- Osario: daño y área de la Garra, ◆ Presa (inmoviliza 1.2 s; a los jefes los ralentiza), recarga, Podredumbre (daño recibido) y ◆ Cementerio (dos manos más al 60%).
+- Legión: daño de los esqueletos, recarga de Alzar Esqueletos, ◆ Guardia de hueso (3% menos de daño por esqueleto, hasta 18%), daño del Estallido, más curación por esqueleto y ◆ Sin descanso (por cada dos que explotan, uno vuelve a levantarse).
+
 ## Atributos de rol
 
 Dos atributos de objeto valen mucho para una clase y poco para la otra, para que el encantamiento tenga decisiones de rol. En la ficha del objeto llevan la etiqueta de la clase a la que favorecen.
@@ -108,6 +118,7 @@ Dos atributos de objeto valen mucho para una clase y poco para la otra, para que
 - Daño de proyectiles (5–12%): saetas del Arcanista, balas y láser del Gunner, esquirlas y ondas de acero.
 - Robo de vida cuerpo a cuerpo (0.5–1.5%): Tajo, Torbellino y Embestida del Centinela, y los golpes del Monje.
 - Daño por carga de Fervor (3–8%): solo para el Monje Sagrado; se suma al 30% por carga que gastan Palma y Campana.
+- Daño de los esqueletos y de su estallido (8–18%): solo para el Necromancer.
 
 ## Curación
 

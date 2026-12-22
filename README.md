@@ -39,6 +39,22 @@ Al publicar cambios, sube `VERSION` en `sw.js` para que los jugadores reciban lo
 | R | Tónico |
 | Esc | Pausa / abandonar |
 
+La tabla muestra las habilidades del Arcanista; las demás clases (Centinela, Gunner, Monje Sagrado y Necromancer) usan las mismas teclas con las suyas, descritas en [docs/DISENO.md](docs/DISENO.md).
+
+### Necromancer
+
+Su código está en `src/necromancer.js`, con los números en `NC`.
+
+| Tecla | Habilidad |
+|---|---|
+| Clic izquierdo | **Siega**: tajo de guadaña en arco |
+| Clic derecho | **Garra del Osario**: abre un pozo y una mano esquelética daña el área |
+| Espacio | **Paso de Sombras**: teletransporte corto |
+| Q | **Alzar Esqueletos**: un pozo en el punto elegido levanta 2 esqueletos (duran 10 s, máximo 6; al pasarse, el más viejo se deshace) |
+| E | **Estallido de Huesos**: explota a todos los esqueletos, daña el área y cura un 5% de la vida máxima por cada uno; sin esqueletos no se gasta |
+
+Las criaturas no atacan a los esqueletos. Contra los antiguos la curación vale la mitad, como el robo de vida. En la Horda sin fin, Siega es el arma inicial y Garra del Osario el arma de clase, que desde el nivel 3 también levanta esqueletos.
+
 ### Celular
 
 En pantallas táctiles el juego cambia solo a un modo simplificado: joystick virtual en la mitad izquierda, ataque y apuntado automáticos contra la criatura visible más cercana, y cuatro botones grandes (Lluvia de Ascuas, Paso del Velo en la dirección del joystick, Anillo Gélido y Tónico). Para probar este modo en escritorio, abre `?touch=1`.
@@ -156,11 +172,12 @@ Todo el pixel art (personaje, criaturas, Heraldo, altares, iconos y texturas de 
 - Efectos de habilidades hechos en código, cuadro por cuadro: explosión de fuego, cometas, meteoro con cola, llamas, anillo de escarcha, torbellino de acero, onda de polvo, humo, curación y saetas.
 
 - Los tres bestiarios de las grietas (Osario, Colmena de Ceniza y Abismo Ahogado), con sus jefes, pintados en código desde sus hojas de referencia en `tools/mobs/osario.mjs`, `colmena.mjs` y `abismo.mjs`: reposo (4 cuadros), caminar (6) y ataque (4: los dos primeros al preparar el golpe, los dos últimos al soltarlo); los jefes tienen además un conjuro (4) para los ataques a distancia. Los élites (azul «marcado» y dorado «jefe») son la misma pintura recoloreada. El juego los dibuja a escala 2 (`MOB_SCALE`).
+- El Necromancer según su imagen de referencia (`tools/necromancer.mjs`), sus esqueletos (`tools/mobs/esqueleto.mjs`) y sus efectos (`tools/efectos-necro.mjs`): pozo, mano esquelética, estallido de huesos, tajos de guadaña y sombra del teletransporte.
 - El campamento según su hoja de referencia: el Herrero martillando en su yunque, la Encantadora con su remolino de runas y el Joyero examinando una gema (`tools/mobs/campamento.mjs`), y el decorado en `tools/mobs/decor.mjs`: la Grieta de Umbra con sus piedras rúnicas, el arco del Asalto, la forja, la pared de herramientas, el banco, la mesa rúnica, el cristal, la fogata, tiendas, pinos, estatuas, faroles, cajas, barriles y las baldosas de hierba, tierra y losa.
 
 La pantalla de carga también está pintada con Codixel en `tools/loading.mjs` (`node tools/loading.mjs`, después de `build-art.mjs`): una Grieta de Umbra abierta en el cielo, ruinas, pinos y el Arcanista en silueta. Genera `assets/loading-bg.png`, `loading-rift.png` (12 cuadros) y `loading-hero.png` (8 cuadros), que `index.html` anima solo con CSS para que se vea antes de que cargue el juego; la barra avanza a medida que llegan `art.png` e `items.png`, y abajo rotan consejos.
 
-Los iconos de armas, equipo y Susurros salen de las hojas de referencia en `tools/ref/` con `python3 tools/items.py` (necesita Pillow y numpy): quita el fondo, reduce cada pieza a 32x32, cuantiza la paleta y pone contorno; genera `assets/items.png` y `assets/items.json`. Cada rareza tiene su propio dibujo, y el arma depende de la clase (báculo, espada, rifle o nudillera). Se ven en el inventario y también en el suelo de la grieta.
+Los iconos de armas, equipo y Susurros salen de las hojas de referencia en `tools/ref/` con `python3 tools/items.py` (necesita Pillow y numpy): quita el fondo, reduce cada pieza a 32x32, cuantiza la paleta y pone contorno; genera `assets/items.png` y `assets/items.json`. Cada rareza tiene su propio dibujo, y el arma depende de la clase (báculo, espada, rifle, nudillera o guadaña). Las guadañas no vienen de una hoja de referencia: se pintan con `node tools/guadanas.mjs`, que genera `tools/ref/guadanas.png` y se ejecuta antes que `items.py`. Se ven en el inventario y también en el suelo de la grieta.
 
 Para regenerarlos: `node tools/build-art.mjs` (con `--preview` guarda hojas de vista previa en `/tmp/cx`). Si `assets/` no carga, el juego usa los sprites dibujados en código.
 

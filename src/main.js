@@ -479,6 +479,9 @@ function updateHud() {
     const left = p.cd[id] || 0, max = maxCd[id];
     el.querySelector('.cd').style.height = max && left > 0 ? Math.min(100, (left / max) * 100) + '%' : '0%';
     el.querySelector('.cdt').textContent = max && left > 0.05 ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '';
+    // Necromancer: cuántos esqueletos hay en pie; sin ellos, Estallido de Huesos se ve apagado.
+    if (id === 'raise') { if (el.dataset.n !== String(r.minions.length)) el.dataset.n = r.minions.length; }
+    if (id === 'detonate') el.classList.toggle('idle', !r.minions.length);
   }
   const buffs = [];
   for (const k of Object.keys(PYLONS)) if (p.buffs[k] > 0) buffs.push(`<div class="buff" style="border-color:${PYLONS[k].color}">Altar de ${PYLONS[k].name} ${Math.ceil(p.buffs[k])}s</div>`);
@@ -608,6 +611,7 @@ function renderHub() {
     ${statRow('Defensa contra proyectiles', `${st.projDef.toFixed(0)}%`)}
     ${statRow(`Enfriamiento de ${skillsOf()[2].name}`, `-${st.dashCd.toFixed(0)}%`)}
     ${profile.cls === 'monje' ? statRow('Daño por carga de Fervor', `+${FERVOR_PER_CHARGE + st.fervor}%`) : ''}
+    ${profile.cls === 'necromancer' ? statRow('Daño de los esqueletos', `+${st.legion}%`) : ''}
     ${st.dr ? statRow('Reducción de daño (talentos)', `${st.dr}%`) : ''}
     </div><div>
     <h3>Puntos de Ascensión ${pts ? `<span style="color:#ffd23a">(${pts} sin asignar)</span>` : ''}</h3>

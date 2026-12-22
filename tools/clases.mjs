@@ -1,4 +1,4 @@
-// Las cuatro clases jugables pintadas en código con Codixel a partir de sus hojas de referencia.
+// Las clases jugables pintadas en código con Codixel a partir de sus hojas de referencia.
 // Vista 3/4 mirando a la derecha (el juego las voltea). Cada clase tiene:
 //  idle (8 cuadros: respiración, ropa que ondea, brillos), walk (8 cuadros: ciclo de paso completo,
 //  con rebote que sale de la propia pierna, brazos en contrapeso y ropa que va detrás) y attack (6 cuadros).
