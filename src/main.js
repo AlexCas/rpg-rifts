@@ -2,12 +2,13 @@
 import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE, RIFT_DMG, ANCIENT_UNLOCK } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_AFFIXES, tormentMods, tormentUnlocked } from './assault.js';
+import { Horde, HORDE, PASSIVES, MAX_LV } from './horda.js';
 import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic,
   effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
   ORBS, orbCount, addOrbs, spendOrb, unsealPrimal, PRIMAL_ITEM_CHANCE, PRIMAL_SECOND_CHANCE,
 } from './loot.js';
-import { initSprites, loadArt, loadItemArt, itemIcon, orbIcon, skillIcon, spriteURL, sprName } from './sprites.js';
+import { initSprites, loadArt, loadItemArt, itemIcon, orbIcon, skillIcon, hordeIcon, spriteURL, sprName } from './sprites.js';
 import { Camp } from './camp.js';
 import { TALENTS, talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun, exportData, parseImport, applyImport } from './save.js';
@@ -51,6 +52,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (e.target.tagName === 'TEXTAREA' && k !== 'escape') return; // escribiendo en un campo de texto
   if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
+  if (rift && rift.choice) { choiceKey(k); return; }
   if (k === 'escape' && panel) { closePanel(); return; }
   if (k === 'escape' && rift && !rift.ended) { togglePause(); return; }
   if (!input.keys.has(k)) input.pressed.add(k);
@@ -83,7 +85,7 @@ resize();
 
 // ---------- Controles táctiles ----------
 // Ranuras con botón táctil: secundaria, movilidad, control y tónico (la básica es automática).
-const TOUCH_SLOTS = [1, 2, 3, 4, 5]; // ranuras con botón en celular (la 0 es automática)
+let TOUCH_SLOTS = [1, 2, 3, 4, 5]; // ranuras con botón en celular (la 0 es automática)
 const skillsOf = () => CLASSES[profile.cls].skills;
 function buildTouch() {
   $('touch-btns').innerHTML = TOUCH_SLOTS.map((i) => {
@@ -130,10 +132,10 @@ zone.addEventListener('touchmove', (e) => {
 const endT = (e) => { for (const t of e.changedTouches) if (t.identifier === stick.id) stickEnd(); };
 zone.addEventListener('touchend', endT);
 zone.addEventListener('touchcancel', endT);
-$('tpause').addEventListener('click', () => { if (rift && !rift.ended) togglePause(); });
+$('tpause').addEventListener('click', () => { if (rift && !rift.ended && !rift.choice) togglePause(); });
 
 // ---------- Grieta ----------
-function startRift(level, ancient = null, torment = 0) {
+function startRift(level, ancient = null, torment = 0, horde = false) {
   if (ancient && !ancientsOpen()) return;
   const stats = computeStats(profile);
   closePanel();
@@ -143,7 +145,13 @@ function startRift(level, ancient = null, torment = 0) {
   $('hud').classList.remove('hidden');
   $('messages').innerHTML = '';
   $('loot-feed').innerHTML = '';
-  buildSkillbar();
+  // En la Horda las armas atacan solas: solo queda el botón de movilidad.
+  TOUCH_SLOTS = horde ? [2] : [1, 2, 3, 4, 5];
+  document.body.classList.toggle('horde', horde);
+  $('horde-build').classList.toggle('hidden', !horde);
+  $('choice').classList.add('hidden');
+  shownChoice = null; shownBuild = '';
+  buildSkillbar(horde);
   $('touch').classList.toggle('hidden', !touchMode);
   stickEnd();
   if (touchMode) buildTouch();
@@ -156,16 +164,18 @@ function startRift(level, ancient = null, torment = 0) {
     onLoot: (it) => lootLine(it),
     onMessage: (t, c) => message(t, c),
   };
-  rift = ancient ? new Assault(opts) : new Rift(opts);
+  rift = horde ? new Horde({ ...opts, rewardLevel: level }) : ancient ? new Assault(opts) : new Rift(opts);
   paused = false;
-  $('btn-abandon').textContent = ancient ? 'Abandonar asalto' : 'Abandonar grieta';
+  $('btn-abandon').textContent = horde ? 'Terminar partida' : ancient ? 'Abandonar asalto' : 'Abandonar grieta';
   $('hud-progress').classList.toggle('segmented', !!ancient);
   $('hud-progress').style.setProperty('--seg', ancient ? `${100 / ANCIENTS[ancient].bars}%` : '');
-  if (ancient) message(`Asalto a los antiguos · Nivel ${level}${torment ? ` · Tormento ${torment}` : ''}`, '#a8b8ff');
+  if (horde) message('Horda sin fin: sobrevive', '#ff9a60');
+  else if (ancient) message(`Asalto a los antiguos · Nivel ${level}${torment ? ` · Tormento ${torment}` : ''}`, '#a8b8ff');
   else message(`Grieta · Profundidad ${level} · ${rift.bestiary.name}`, '#c9a0ff');
 }
 
 function endRift(r) {
+  if (r.horde) { endHorde(r); return; }
   if (r.assault) { endAssault(r); return; }
   profile.runs++;
   const gained = addXp(profile, r.xp);
@@ -264,6 +274,95 @@ function endAssault(r) {
     showHub();
   };
 }
+// Final de la Horda: siempre se cobra lo ganado y se guarda el récord de la clase.
+function endHorde(r) {
+  const gained = addXp(profile, r.xp);
+  profile.gold = (profile.gold || 0) + (r.gold || 0);
+  let lost = 0;
+  for (const it of r.loot) {
+    if (profile.inventory.length < INV_MAX) profile.inventory.push(it); else lost++;
+  }
+  addOrbs(profile, r.orbs || []);
+  const old = profile.horde || { time: 0, kills: 0, runs: 0 }, time = Math.floor(r.elapsed);
+  const record = time > old.time;
+  profile.horde = { time: Math.max(old.time, time), kills: Math.max(old.kills, r.kills), runs: old.runs + 1 };
+  saveProfile();
+  $('results-body').innerHTML = `
+    <h2>${r.died ? 'La horda te sepultó' : 'Partida terminada'}</h2>
+    <div class="big-time">${clock(time)}</div>
+    ${record ? '<div style="color:#ffd23a;font-size:18px">¡Nuevo récord!</div>' : `<div class="muted">Tu récord: ${clock(old.time)}</div>`}
+    <div class="horde-build">${buildIcons(r.horde.build)}</div>
+    <div class="results-row"><span>Nivel alcanzado</span><b>${r.horde.level}</b></div>
+    <div class="results-row"><span>Enemigos eliminados</span><b>${r.kills}</b></div>
+    <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
+    <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
+    <div class="results-row"><span>Objetos</span><b>${r.loot.length}</b></div>
+    ${orbsRow(r.orbs)}
+    ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
+    <div class="results-actions">
+      <button id="btn-next" class="primary">Otra partida</button>
+      <button id="btn-town">Volver al campamento</button>
+    </div>`;
+  $('results').classList.remove('hidden');
+  $('btn-next').onclick = () => { rift = null; startHorde(); };
+  $('btn-town').onclick = () => {
+    rift = null;
+    $('results').classList.add('hidden');
+    $('hud').classList.add('hidden');
+    $('touch').classList.add('hidden');
+    showHub();
+  };
+}
+const startHorde = () => startRift(Math.max(1, profile.maxLevel), null, 0, true);
+
+// ---------- Horda: mejoras ----------
+let shownChoice = null, choiceAt = 0, shownBuild = '';
+const upgradeIcon = (c) => {
+  if (c.kind === 'pasivo') return itemIcon(PASSIVES[c.id].slot, 'raro', profile.cls);
+  if (c.kind === 'arma') return c.id === 'basico' ? skillIcon(skillsOf()[0].id) : c.id === 'clase' ? skillIcon(skillsOf()[1].id) : hordeIcon(c.id);
+  return c.kind === 'vida' ? skillIcon('potion') : hordeIcon('cofre');
+};
+// Iconos de armas y pasivos con su nivel; las evolucionadas llevan estrella.
+const buildIcons = (list) => ['arma', 'pasivo'].map((k) => `<div class="hb-row">${list.filter((b) => b.kind === k).map((b) => `
+  <span class="hb ${k} ${b.evo ? 'evo' : b.ready ? 'ready' : b.max ? 'max' : ''}" title="${b.name}"><img class="icon-img" src="${upgradeIcon(b)}" alt="${b.name}"><i>${b.evo ? '★' : b.lv}</i></span>`).join('')}</div>`).join('');
+
+// Se llama en cada fotograma: abre o cierra la ventana según lo que pida la partida.
+function syncChoice() {
+  const c = rift && !rift.ended ? rift.choice : null;
+  if (c === shownChoice) return;
+  shownChoice = c; choiceAt = performance.now();
+  $('choice').classList.toggle('hidden', !c);
+  if (!c) return;
+  if (touchMode) stickEnd();
+  input.mouse.left = false;
+  const chest = c.type === 'cofre';
+  $('choice-body').innerHTML = `
+    <h2 id="choice-title">${chest ? '¡Cofre!' : `¡Nivel ${rift.lv - rift.pending}!`}</h2>
+    <div class="up-list">${c.cards.map((u, i) => {
+      const d = rift.describe(u), evo = u.lv > MAX_LV;
+      return `<${chest ? 'div' : 'button'} class="up-card ${u.kind} ${evo ? 'evo' : ''}" ${chest ? '' : `data-up="${i}"`}>
+        <img class="icon-img" src="${upgradeIcon(u)}" alt="">
+        <span class="up-main"><b>${d.name}</b> <em class="${u.lv === 1 ? 'new' : ''}">${d.tag}</em><span class="up-text">${d.text}</span>${d.pair && !chest ? `<span class="up-pair">${d.pair}</span>` : ''}</span>
+        ${chest || touchMode ? '' : `<kbd>${i + 1}</kbd>`}</${chest ? 'div' : 'button'}>`;
+    }).join('')}</div>
+    <div class="results-actions">${chest ? '<button class="primary" data-up="0">Seguir</button>'
+      : `<button id="up-reroll" ${rift.rerolls ? '' : 'disabled'}>Cambiar cartas (${rift.rerolls})</button>`}</div>
+    <div class="horde-build">${buildIcons(rift.build())}</div>`;
+  for (const b of document.querySelectorAll('[data-up]')) b.onclick = () => pickUpgrade(+b.dataset.up);
+  const rr = $('up-reroll');
+  if (rr) rr.onclick = () => { rift.reroll(); };
+}
+// Un instante sin responder evita elegir sin querer al estar moviéndose.
+function pickUpgrade(i) {
+  if (!rift || !rift.choice || performance.now() - choiceAt < 350) return;
+  rift.choose(i);
+  syncChoice();
+}
+function choiceKey(k) {
+  if (k >= '1' && k <= '3') pickUpgrade(k - 1);
+  else if (rift.choice.type === 'cofre' && (k === 'enter' || k === ' ')) pickUpgrade(0);
+}
+
 // El Asalto a los antiguos se abre al desbloquear la profundidad ANCIENT_UNLOCK de la grieta.
 const ancientsOpen = () => (profile.maxLevel || 1) >= ANCIENT_UNLOCK;
 
@@ -286,8 +385,8 @@ $('btn-abandon').onclick = () => {
 };
 
 // ---------- HUD ----------
-function buildSkillbar() {
-  $('skillbar').innerHTML = skillsOf().map((s) => `
+function buildSkillbar(horde = false) {
+  $('skillbar').innerHTML = skillsOf().filter((s, i) => !horde || i === 2).map((s) => `
     <div class="skill" data-skill="${s.id}">
       <img class="icon icon-img" src="${skillIcon(s.id)}" alt="">
       <div class="cd"></div><div class="cdt"></div><div class="key">${s.key}</div>
@@ -323,7 +422,20 @@ function updateHud() {
   const r = rift, p = r.player;
   const t = $('hud-timer');
   const bb = $('boss-bar');
-  if (r.assaultId) {
+  if (r.horde) {
+    $('hud-level').textContent = `Horda sin fin · ${r.kills} eliminados`;
+    t.textContent = `${Math.floor(r.elapsed / 60)}:${String(Math.floor(r.elapsed) % 60).padStart(2, '0')}`;
+    t.classList.remove('low');
+    $('hud-progress-fill').style.width = Math.min(100, r.exp / HORDE.need(r.lv) * 100) + '%';
+    $('hud-progress-text').textContent = `Nivel ${r.lv}`;
+    bb.classList.toggle('hidden', !r.guardian);
+    if (r.guardian) {
+      $('boss-fill').style.width = Math.max(0, r.guardian.hp) / r.guardian.maxHp * 100 + '%';
+      $('boss-name').textContent = r.guardian.name;
+    }
+    const html = buildIcons(r.build());
+    if (html !== shownBuild) { shownBuild = html; $('horde-build').innerHTML = html; }
+  } else if (r.assaultId) {
     // Asalto: sin reloj; la barra de progreso muestra la vida total del antiguo en 10 barras.
     const g = r.boss;
     $('hud-level').textContent = `Asalto a los antiguos · Nivel ${r.L}${r.torment ? ` · Tormento ${r.torment}` : ''}`;
@@ -385,7 +497,7 @@ function showHub() {
 
 const PANEL_TITLES = {
   equipo: 'Inventario y equipo', stats: 'Personaje', clase: 'Clase', opciones: 'Opciones',
-  herrero: 'Herrero', encantador: 'Encantadora', grieta: 'Grieta del Velo', asalto: 'Asalto a los antiguos',
+  herrero: 'Herrero', encantador: 'Encantadora', grieta: 'Grieta del Velo', asalto: 'Asalto a los antiguos', horda: 'Horda sin fin',
 };
 function openPanel(mode) {
   panel = mode;
@@ -423,7 +535,7 @@ function updateCampUI() {
   if (hint !== lastHint) { $('camp-hint').innerHTML = hint; lastHint = hint; }
   const act = $('camp-act');
   act.classList.toggle('hidden', !(touchMode && n));
-  if (n) act.textContent = n.id === 'asalto' && !ancientsOpen() ? 'Ver portal' : n.id === 'grieta' || n.id === 'asalto' ? 'Entrar' : `Hablar: ${n.name}`;
+  if (n) act.textContent = n.id === 'asalto' && !ancientsOpen() ? 'Ver portal' : n.id === 'grieta' || n.id === 'asalto' || n.id === 'horda' ? 'Entrar' : `Hablar: ${n.name}`;
 }
 
 const freeTalents = () => talentPoints(profile) - spentPoints(profile);
@@ -587,6 +699,7 @@ function renderHub() {
   $('gr-up').onclick = () => { selectedLevel = Math.min(profile.maxLevel, L + 1); renderHub(); };
   $('btn-start').onclick = () => startRift(selectedLevel);
   if (panel === 'asalto') renderAssault();
+  if (panel === 'horda') renderHorde();
   if (panel === 'opciones') renderOptions();
 
   // Derecha: equipo e inventario
@@ -699,7 +812,7 @@ function renderHub() {
     saveProfile(); renderHub();
   };
   // Mostrar sólo la sección del panel abierto.
-  const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center', asalto: 'hub-center', opciones: 'hub-options' }[panel] || 'hub-right';
+  const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center', asalto: 'hub-center', horda: 'hub-center', opciones: 'hub-options' }[panel] || 'hub-right';
   for (const id of ['hub-left', 'hub-class', 'hub-center', 'hub-right', 'hub-options']) $(id).classList.toggle('hidden', id !== show);
   document.querySelector('#hub .modal').dataset.panel = panel || '';
   $('panel-title').textContent = panel === 'clase' && firstRun ? 'Elige tu clase' : PANEL_TITLES[panel] || '';
@@ -796,6 +909,23 @@ async function exportCopy() {
     ta.remove();
   }
   toast(ok ? 'Código copiado. Pégalo en Opciones, en el otro dispositivo.' : 'No se pudo copiar. Usa «Guardar archivo».');
+}
+
+// Umbral de la Horda: qué es el modo y el récord de la clase.
+function renderHorde() {
+  const h = profile.horde, dash = skillsOf()[2];
+  $('hub-center').innerHTML = `
+    <div class="gr-info center">Al otro lado del umbral la horda no termina nunca. Entras <b>desde cero</b>: tu equipo y tus talentos no cuentan, solo las mejoras que elijas en esa partida.</div>
+    <div class="horde-record">${h ? `<span>Tu récord</span><b>${clock(h.time)}</b><span class="muted">${h.kills} eliminados · ${h.runs} partida${h.runs > 1 ? 's' : ''}</span>` : `<span>${CLASSES[profile.cls].name}</span><b>Sin récord</b>`}</div>
+    <div class="center"><button id="btn-horde" class="primary">Cruzar el umbral</button></div>
+    <div class="keys">
+      Tus armas atacan solas. ${touchMode ? `Muévete con el <b>joystick</b> y esquiva con <b>${dash.name}</b>.` : `<kbd>W A S D</kbd> moverse · <kbd>${dash.key}</kbd> ${dash.name} · <kbd>Esc</kbd> pausa`}<br>
+      Recoge <b style="color:#90d0ff">gemas</b> para subir de nivel y elegir mejoras: hasta 5 armas y 5 pasivos.<br>
+      Cada minuto llega un élite con un <b style="color:#ffd040">cofre</b>, y cada cinco, un Heraldo.<br>
+      Un arma de nivel 5 <b style="color:#ffd040">evoluciona</b> al abrir un cofre si tienes el pasivo que pide.<br>
+      El oro, la experiencia y el botín son para tu personaje, al nivel de tu profundidad (${profile.maxLevel}).
+    </div>`;
+  $('btn-horde').onclick = startHorde;
 }
 
 // Portal del Asalto a los antiguos: elegir antiguo. Cada uno suelta una ranura; los que faltan, "Próximamente".
@@ -1010,6 +1140,7 @@ function frame(now) {
       input.world.y = input.mouse.y / zoom + rift.cam.y;
     }
     if (!paused && !rift.ended) rift.update(dt);
+    syncChoice();
     const k = dpr * zoom;
     rift.render(ctx, canvas.width / k, canvas.height / k, minimap, k);
     updateHud();
@@ -1048,7 +1179,7 @@ function drawTitleBackdrop(t) {
 
 // Acceso de depuración desde la consola.
 window.__game = {
-  get rift() { return rift; }, get profile() { return profile; }, get camp() { return camp; }, startRift, renderHub, openPanel, closePanel,
+  get rift() { return rift; }, get profile() { return profile; }, get camp() { return camp; }, startRift, renderHub, openPanel, closePanel, startHorde,
   startAssault: (id = 'demonio', level = assaultLevel(), torment = 0) => startRift(level, id, torment),
 };
 

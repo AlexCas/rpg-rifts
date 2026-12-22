@@ -88,6 +88,7 @@
     <div id="hud-timer">5:00</div>
     <div id="hud-progress"><div id="hud-progress-fill"></div><span id="hud-progress-text">0%</span></div>
   </div>
+  <div id="horde-build" class="hidden"></div>
   <div id="boss-bar" class="hidden"><div id="boss-fill"></div><span id="boss-name"></span></div>
   <canvas id="minimap" width="180" height="180"></canvas>
   <div id="buffs"></div>
@@ -115,6 +116,11 @@
     <button id="btn-resume">Continuar</button>
     <button id="btn-abandon" class="danger">Abandonar grieta</button>
   </div>
+</div>
+
+<!-- Horda sin fin: elegir mejora al subir de nivel o abrir un cofre -->
+<div id="choice" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="choice-title">
+  <div class="panel" id="choice-body"></div>
 </div>
 
 <!-- Resultados -->

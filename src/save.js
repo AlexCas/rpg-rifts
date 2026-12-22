@@ -131,7 +131,7 @@ function validCharacter(ch, cls) {
   return ch.cls === cls && num(ch.level, 1) && num(ch.maxLevel, 1) && num(ch.xp) && num(ch.unspent) && num(ch.gold) && num(ch.runs)
     && ch.paragon && Object.keys(PARAGON).every((k) => num(ch.paragon[k]))
     && ch.best && [ch.paragon, ch.best, ch.talents, ch.orbs, ch.ancients, ch.tormentBest].every(nums)
-    && (ch.torment === undefined || num(ch.torment))
+    && (ch.torment === undefined || num(ch.torment)) && nums(ch.horde)
     && ch.inventory.every(validItem)
     && Object.entries(ch.equipped).every(([slot, it]) => !it || (validItem(it) && it.slot === slot));
 }

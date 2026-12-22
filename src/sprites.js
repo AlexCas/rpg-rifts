@@ -431,7 +431,7 @@ export async function loadArt(base = 'assets/') {
       new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = base + 'art.png'; }),
     ]);
     const cut = (m) => m.f.map(([x, y]) => variant({ width: m.w, height: m.h }, (c) => c.drawImage(img, x, y, m.w, m.h, 0, 0, m.w, m.h)));
-    SPR.anim = {}; SPR.fx = {}; SPR.banim = {}; SPR.manim = {}; SPR.cp = {};
+    SPR.anim = {}; SPR.fx = {}; SPR.banim = {}; SPR.manim = {}; SPR.cp = {}; SPR.hd = {};
     for (const [name, m] of Object.entries(meta)) {
       if (name.startsWith('fx_')) { SPR.fx[name.slice(3)] = setFromFrames(cut(m)); continue; }
       // Criaturas y NPC pintados con Codixel: ma_<sprite>_<animación> (el sprite puede llevar _marcado o _jefe).
@@ -439,6 +439,8 @@ export async function loadArt(base = 'assets/') {
       if (ma) { ((SPR.manim[ma[1]] = SPR.manim[ma[1]] || {}))[ma[2]] = setFromFrames(cut(m)); continue; }
       // Decorado y baldosas del campamento.
       if (name.startsWith('cp_')) { SPR.cp[name.slice(3)] = setFromFrames(cut(m)); continue; }
+      // Objetos e iconos de la Horda sin fin.
+      if (name.startsWith('hd_')) { SPR.hd[name.slice(3)] = setFromFrames(cut(m)); continue; }
       // Animaciones de jefes: ba_<sprite>_<animación> (por ejemplo ba_demonio_fly).
       const ba = name.match(/^ba_([a-z]+)_([a-z]+)$/);
       if (ba) { ((SPR.banim[ba[1]] = SPR.banim[ba[1]] || {}))[ba[2]] = setFromFrames(cut(m)); continue; }
@@ -461,6 +463,13 @@ export function drawFx(ctx, name, frame, x, y, scale) {
   const w = set.w * scale, h = set.h * scale;
   ctx.drawImage(f, Math.round(x - w / 2), Math.round(y - h / 2), Math.round(w), Math.round(h));
   return true;
+}
+
+// Icono de un arma de la Horda como data URL (cadena vacía si no cargó el arte).
+export function hordeIcon(name) {
+  const set = SPR.hd && SPR.hd[name];
+  if (!set) return '';
+  return set.url || (set.url = set.frames[0].toDataURL());
 }
 
 // Primer fotograma de un sprite como data URL (vista previa de clase).

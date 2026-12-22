@@ -21,6 +21,7 @@ import { obrera, chispa, escupidor, mantis, reina } from './mobs/colmena.mjs';
 import { ahogado, sanguijuela, sirena, cangrejo, leviatan } from './mobs/abismo.mjs';
 import { herrero, encantadora } from './mobs/campamento.mjs';
 import { decor } from './mobs/decor.mjs';
+import { horda } from './mobs/horda.mjs';
 import { recolor, ELITE } from './mobs/comun.mjs';
 
 const require = createRequire(import.meta.url);
@@ -456,6 +457,10 @@ for (const [spr, [paint, ramps]] of Object.entries(MOBS)) {
 // Decorado del campamento: cp_<nombre>. Las baldosas (t_) no llevan contorno.
 const campEntries = {};
 for (const [k, fr] of Object.entries(decor(P, hex))) campEntries[`cp_${k}`] = k.startsWith('t_') ? fr : fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.16 }));
+// Objetos e iconos de la Horda sin fin: hd_<nombre>.
+const hordeEntries = {};
+for (const [k, fr] of Object.entries(horda(P, hex))) hordeEntries[`hd_${k}`] = fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.16 }));
+P.save(P.sheet(Object.entries(hordeEntries).flatMap(([k, fr]) => fr.map((f, i) => ({ buf: f, label: i ? '' : k.slice(3), scale: 5 }))), { cols: 6, gap: 6 }), '/tmp/cx/prev-horda.png');
 
 // ---------- Atlas ----------
 const entries = {}; // nombre -> lista de Buf del mismo tamaño
@@ -532,7 +537,7 @@ for (const [k, c] of Object.entries(FAM)) {
   if (k !== 'violet') entries['fx_puff_' + k] = puff(11, 7, c.slice(0, 5), k.length + 2);
 }
 
-Object.assign(entries, mobEntries, campEntries);
+Object.assign(entries, mobEntries, campEntries, hordeEntries);
 
 // Empaquetado simple por filas.
 const MAXW = 2048;

@@ -66,14 +66,14 @@ export function decor(P, hex) {
   });
 
   // ---- Arco del Asalto: ruina de piedra con un velo azul que gira ----
-  out.arco = many(8, 56, 72, (g, i, ph) => {
+  // cols: colores del velo de oscuro a claro; m1 y m2: motas. El Umbral de la Horda es el mismo arco en carmesí.
+  const arch = (cols, m1, m2) => many(8, 56, 72, (g, i, ph) => {
     const cx = 28, base = 70;
     // Velo.
     for (let y = -24; y <= 24; y++) for (let x = -13; x <= 13; x++) {
       const nx = x / 13, ny = y / 24, d = Math.hypot(nx, ny);
       if (d > 1) continue;
       const a = Math.atan2(ny, nx), v = (Math.sin(a * 3 - d * 6 + ph * 2) * 0.5 + 0.5) * 0.7 + d * 0.3 + (P.fbm(x * 0.25, y * 0.15 + i, 2, 9) - 0.5) * 0.3;
-      const cols = [D.b0, D.b1, D.b2, D.v2, D.b3];
       g.px(cx + x, base - 30 + y, cols[P.ditherIndex(P.clamp(v), cols.length, x, y, 0.4)]);
     }
     // Arco de dovelas.
@@ -82,7 +82,7 @@ export function decor(P, hex) {
       g.blob(x, y, 4, k % 2 ? D.st3 : D.st2); g.px(x - 1, y - 2, D.st4);
     }
     g.poly([[cx - 3, base - 62], [cx + 3, base - 62], [cx + 2.5, base - 55], [cx - 2.5, base - 55]], D.st3); // clave
-    g.px(cx, base - 59, D.b3);
+    g.px(cx, base - 59, m2);
     for (const s of [-1, 1]) {
       g.rect(cx + s * 18 - 4, base - 36, cx + s * 18 + 4, base - 2, D.st2);
       for (let y = base - 34; y < base - 2; y += 5) g.line([cx + s * 18 - 4, y], [cx + s * 18 + 4, y], D.st1);
@@ -92,8 +92,10 @@ export function decor(P, hex) {
     }
     // Piedras caídas a un lado.
     g.blob(cx + 25, base - 3, 3, D.st2); g.blob(cx + 22, base - 1.5, 2, D.st3);
-    for (let k = 0; k < 4; k++) { const u = ((ph / TAU) + k / 4) % 1; g.px(cx - 8 + k * 5 + Math.sin(u * 6) * 2, base - 10 - u * 40, u < 0.5 ? D.b4 : D.b3); }
+    for (let k = 0; k < 4; k++) { const u = ((ph / TAU) + k / 4) % 1; g.px(cx - 8 + k * 5 + Math.sin(u * 6) * 2, base - 10 - u * 40, u < 0.5 ? m1 : m2); }
   });
+  out.arco = arch([D.b0, D.b1, D.b2, D.v2, D.b3], D.b4, D.b3);
+  out.umbral = arch(['#1a0408', '#5a0a14', '#b01a24', D.f1, D.f2], D.f4, D.f3);
 
   // ---- Forja: horno de ladrillo con chimenea y fuego ----
   out.forja = many(6, 36, 52, (g, i, ph) => {
