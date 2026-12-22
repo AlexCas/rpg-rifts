@@ -2,6 +2,8 @@
 // Cada sprite es una lista de filas; cada letra es un color de su paleta y '.' es transparente.
 // Se construyen una vez en canvas pequeños (1 píxel = 1 píxel de arte) y se dibujan escalados sin suavizado.
 
+import { GEMS } from './gemas.js';
+
 export const K = '#0d0910'; // contorno común
 export const CLASS_SCALE = 2; // escala de las clases con arte de Codixel (el resto de sprites va a 3)
 export const MOB_SCALE = 2; // escala de las criaturas, NPC y decorado pintados con Codixel
@@ -489,6 +491,14 @@ export function hordeIcon(name) {
   return set.url || (set.url = toURL(set.frames[0]));
 }
 
+// Icono de una gema engarzable según su calidad (1 a 3).
+export function gemIcon(g) {
+  const set = SPR.hd && SPR.hd[`gema_${g.id}`];
+  if (!set) return '';
+  const f = set.frames[g.q - 1];
+  return f.url || (f.url = toURL(f));
+}
+
 // Primer fotograma de un sprite como data URL (vista previa de clase).
 // Las clases y los antiguos con arte de Codixel usan su primer cuadro de reposo, recortado al personaje.
 export function spriteURL(name) {
@@ -518,6 +528,7 @@ export async function loadItemArt(base = 'assets/') {
     ]);
     const n = meta.size;
     SPR.items = {};
+    for (const k in socketTiles) delete socketTiles[k];
     for (const [name, [x, y]] of Object.entries(meta.tiles)) {
       SPR.items[name] = variant({ width: n, height: n }, (c) => c.drawImage(img, x, y, n, n, 0, 0, n, n));
     }
@@ -532,6 +543,23 @@ const itemArt = (slot, cls) => (slot === 'arma' ? ({ centinela: 'espada', gunner
 export function itemTile(slot, rarity, cls) {
   return (SPR.items && SPR.items[`${itemArt(slot, cls)}_${rarity}`]) || null;
 }
+// Lienzo del icono de un objeto concreto: si tiene engarce, lleva una montura dorada en la esquina, vacía o con su gema.
+export function itemTileOf(it) {
+  const tile = itemTile(it.slot, it.rarity, it.cls);
+  if (!tile || !it.socket) return tile;
+  const key = `${itemArt(it.slot, it.cls)}_${it.rarity}_${it.gem ? it.gem.id : 'vacio'}`;
+  return socketTiles[key] || (socketTiles[key] = variant(tile, (c) => {
+    c.drawImage(tile, 0, 0);
+    const col = { k: K, o: '#ffd860', d: '#a86a18', v: '#1a1420', g: it.gem ? GEMS[it.gem.id].color : '#1a1420', w: it.gem ? '#ffffff' : '#3a3046' };
+    SOCKET.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== '.') { c.fillStyle = col[ch]; c.fillRect(21 + x, 21 + y, 1, 1); } }));
+  }));
+}
+export function itemIconOf(it) {
+  const t = it.socket && itemTileOf(it);
+  return t ? t.url || (t.url = toURL(t)) : itemIcon(it.slot, it.rarity, it.cls);
+}
+const socketTiles = {};
+const SOCKET = ['...kkkkk...', '..kooookk..', '.koogggook.', 'kooggggggdk', 'kogwwggggdk', 'kogwggggvdk', 'koggggggvdk', 'kodgggggvdk', '.koddvvddk.', '..kkdddkk..', '....kkk....'];
 export function orbTile(q) {
   return (SPR.items && SPR.items[`orbe_${q}`]) || null;
 }

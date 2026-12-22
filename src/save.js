@@ -2,6 +2,7 @@
 // profundidad desbloqueada, mejores tiempos, equipo e inventario. Nada se comparte.
 import { starterGear, validItem, PARAGON } from './loot.js';
 import { CLASSES } from './config.js';
+import { parseGemKey } from './gemas.js';
 
 const KEY = 'rpg-rifts-profile-v1';
 let root = null;
@@ -26,6 +27,8 @@ export function newCharacter(cls) {
     gold: 0,
     talents: {}, // id de talento -> rango
     orbs: {}, // Susurros: calidad -> cantidad (montones, no ocupan el inventario)
+    rough: 0, // gemas en bruto: moneda de la Horda sin fin
+    gems: {}, // gemas sin engarzar: '<gema>_<calidad>' -> cantidad
   };
 }
 
@@ -61,6 +64,7 @@ function migrate(p) {
   if (p && p.version === 2 && p.chars) {
     for (const ch of Object.values(p.chars)) {
       ch.gold = ch.gold || 0; ch.talents = ch.talents || {}; ch.orbs = ch.orbs || {};
+      ch.rough = ch.rough || 0; ch.gems = ch.gems || {};
       fixItems([...ch.inventory, ...Object.values(ch.equipped)], p.balance);
     }
     p.balance = 4;
@@ -130,8 +134,10 @@ function validCharacter(ch, cls) {
   const nums = (o) => o === undefined || (o && typeof o === 'object' && !Array.isArray(o) && Object.values(o).every((v) => num(v)));
   return ch.cls === cls && num(ch.level, 1) && num(ch.maxLevel, 1) && num(ch.xp) && num(ch.unspent) && num(ch.gold) && num(ch.runs)
     && ch.paragon && Object.keys(PARAGON).every((k) => num(ch.paragon[k]))
-    && ch.best && [ch.paragon, ch.best, ch.talents, ch.orbs, ch.ancients, ch.tormentBest].every(nums)
+    && ch.best && [ch.paragon, ch.best, ch.talents, ch.orbs, ch.ancients, ch.tormentBest, ch.gems].every(nums)
     && (ch.torment === undefined || num(ch.torment)) && nums(ch.horde)
+    && num(ch.rough) && Object.keys(ch.gems).every(parseGemKey)
+    && (ch.gemShop === undefined || (num(ch.gemShop.p) && Array.isArray(ch.gemShop.sold) && ch.gemShop.sold.every((i) => num(i))))
     && ch.inventory.every(validItem)
     && Object.entries(ch.equipped).every(([slot, it]) => !it || (validItem(it) && it.slot === slot));
 }

@@ -1,6 +1,7 @@
 // Generación de objetos, afijos, poderes legendarios y cálculo de estadísticas.
 import { scale, CLASSES } from './config.js';
 import { tr } from './talents.js';
+import { rollSocket, activeGems, validGem } from './gemas.js';
 
 export const SLOTS = {
   arma: 'Arma', casco: 'Casco', pecho: 'Pechera', guantes: 'Guantes',
@@ -121,6 +122,8 @@ export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
   }
   // Los primigenios traen una línea más, sellada: solo un Susurro primigenio la abre.
   if (rarity === 'primigenio') item.sealed = true;
+  // Desde los excepcionales (dorados), algunos traen un engarce para una gema.
+  if (rollSocket(rarity)) item.socket = true;
   const W = slot === 'arma' && WEAPONS[cls];
   if (isMythic(rarity)) {
     item.power = pick(Object.keys(POWERS));
@@ -231,7 +234,7 @@ export function upgradeCost(it) {
   return Math.round(40 * Math.pow(n, 1.7) * RARITY_COST[it.rarity] * scale.item(it.ilvl));
 }
 export function salvageValue(it) {
-  return Math.round(8 * RARITY_COST[it.rarity] * RARITY_COST[it.rarity] * scale.item(it.ilvl) * (1 + 0.3 * (it.up || 0)));
+  return Math.round(8 * RARITY_COST[it.rarity] * RARITY_COST[it.rarity] * scale.item(it.ilvl) * (1 + 0.3 * (it.up || 0)) * (it.socket ? 1.5 : 1));
 }
 export function upgradeItem(it) {
   if ((it.up || 0) >= MAX_UPGRADE) return false;
@@ -286,6 +289,7 @@ export function validItem(it) {
   if (!Object.hasOwn(SLOTS, it.slot) || !Object.hasOwn(RARITY, it.rarity) || !opt(it.up) || !opt(it.baseArmor)) return false;
   if (it.slot === 'arma' && !((it.cls === undefined || Object.hasOwn(CLASSES, it.cls)) && num(it.min) && num(it.max))) return false;
   if (it.power && !Object.hasOwn(POWERS, it.power)) return false;
+  if (it.gem !== undefined && !(it.socket && validGem(it.gem))) return false;
   return Array.isArray(it.affixes) && it.affixes.every((a) => a && num(a.v) && AFFIXES.some((x) => x.id === a.id));
 }
 
@@ -314,6 +318,7 @@ export function computeStats(profile, equipped = profile.equipped) {
   };
   const T = profile.talents || {};
   st.talents = T;
+  st.gems = activeGems(equipped);
   const C = CLASSES[profile.cls || 'arcanista'];
   for (const slot of Object.keys(SLOTS)) {
     const it = equipped[slot];

@@ -1,4 +1,4 @@
-// Objetos de la Horda sin fin pintados con Codixel: gemas de experiencia, cofre, imán y los iconos de sus armas.
+// Objetos de la Horda sin fin pintados con Codixel: gemas en bruto, orbes de experiencia, cofre, imán y los iconos de sus armas.
 // La guadaña se usa además como proyectil: el juego la hace girar sobre su centro.
 import { brush, TAU } from './comun.mjs';
 
@@ -17,8 +17,14 @@ export function horda(P, hex) {
   const icon = (fn) => [one(20, 20, fn)];
   const out = {};
 
-  // Gema tallada en rombo: azul, verde, roja y dorada (de menos a más experiencia).
-  out.gema = [[C.b1, C.b2, C.b3], [C.g1, C.g2, C.g3], [C.r1, C.r2, C.r3], [C.y1, C.y2, C.y3]].map(([d, m, l]) => one(9, 11, (g) => {
+  // Orbe de experiencia: esfera de luz, de menos a más valor (verde, turquesa, violeta y dorado).
+  out.orbe = [['#0a5a3a', '#30c080', '#b0ffd0'], ['#0a4a6a', '#30b0d8', '#b8f4ff'], [C.v1, '#8a4ae8', '#e0c0ff'], [C.y1, C.y2, C.y3]].map(([d, m, l], i) => one(9, 11, (g) => {
+    const r = i > 1 ? 3.6 : 3;
+    g.blob(4.5, 5.5, r, d); g.blob(4.2, 5.2, r - 0.8, m); g.blob(3.6, 4.4, 1.1, l); g.px(3, 4, C.m4);
+  }));
+
+  // Gema en bruto, la moneda de la Horda.
+  out.gema = [[C.b1, C.b2, C.b3]].map(([d, m, l]) => one(9, 11, (g) => {
     g.poly([[4, 1], [7, 5], [4, 9], [1, 5]], m);
     g.poly([[4, 5], [7, 5], [4, 9]], d);
     g.line([4, 1], [2, 4], l); g.px(3, 4, l); g.px(4, 3, C.m4);

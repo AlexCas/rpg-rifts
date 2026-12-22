@@ -99,13 +99,35 @@ Tercer portal del campamento (arco carmesí, arriba a la derecha): un modo rogue
 
 - **Desde cero**: el equipo, los talentos y la Ascensión no cuentan. Todas las partidas empiezan con la clase a rango 1 y su ataque básico.
 - **Las armas atacan solas**: el jugador se mueve y usa la habilidad de movilidad de su clase (Espacio o el botón).
-- **Gemas y niveles**: cada criatura suelta una gema. Al subir de nivel la partida se detiene y se elige una de 3 cartas (teclas 1, 2 y 3); hay 3 cambios de cartas por partida. Caben 5 armas y 5 pasivos, con 5 niveles cada uno.
+- **Orbes y niveles**: 4 de cada 10 criaturas sueltan un orbe de experiencia, que vale por las que no lo sueltan (`XP_RATE`). Al subir de nivel la partida se detiene y se elige una de 3 cartas (teclas 1, 2 y 3); hay 3 cambios de cartas por partida. Caben 5 armas y 5 pasivos, con 5 niveles cada uno.
 - **Armas**: el ataque básico, la habilidad secundaria de la clase y siete comunes (Runas orbitantes, Halo de Umbra, Tormenta, Esquirlas de hielo, Brasas, Guadaña errante y Almas en pena).
 - **Evoluciones**: un arma de nivel 5 evoluciona al abrir un cofre si se tiene su pasivo. La carta de cada arma dice cuál es.
 - **Oleadas**: las criaturas cambian cada minuto y crecen en número, vida y daño. Cada minuto llega un élite con un cofre; a mitad de minuto, un cerco; y cada cinco, el Heraldo del bestiario, tras el que se pasa al siguiente. Desde el minuto 10 la vida crece más rápido, y desde el 12 también el daño.
-- **Premio**: experiencia, oro, objetos y Susurros para el personaje, al nivel de su profundidad máxima. El récord (tiempo y eliminados) se guarda por clase en `profile.horde`.
+- **Premio**: experiencia, objetos y Susurros para el personaje, al nivel de su profundidad máxima, y **gemas en bruto** en lugar de oro (`ROUGH`): la moneda del Joyero. El récord (tiempo y eliminados) se guarda por clase en `profile.horde`.
 
 El equilibrio está en `HORDE` y las oleadas en `WAVES`. Para probar desde la consola: `__game.startHorde()`.
+
+## Joyero, gemas y engarces
+
+El **Joyero** está al norte del campamento. Su código está en `src/gemas.js` y los efectos en combate, en `src/rift.js` (`gemCast`, `gemHit`, `updateGemFx`).
+
+- **Gemas en bruto** (`profile.rough`): moneda que solo se gana en la Horda sin fin. Cada clase tiene las suyas.
+- **Tienda**: 5 gemas distintas que cambian cada 30 minutos de reloj, también con el juego cerrado; recargar no las cambia. Calidades menor (40), mayor (100) y radiante (220).
+- **Engarces**: desde los objetos excepcionales (dorados), algunos caen con un engarce: 12% de los excepcionales, 18% de los míticos y 25% de los primigenios (`SOCKET_CHANCE`). El icono lleva una montura dorada en la esquina, vacía o con el color de su gema.
+- **Engarzar** es gratis; sacar una gema cuesta 10 gemas en bruto y no se rompe. Al vender un objeto, su gema vuelve a la bolsa. Las gemas iguales no se acumulan: cuenta la mejor.
+
+| Gema | Habilidad | Efecto nuevo |
+|---|---|---|
+| Rubí ígneo | Ataque básico | Los golpes pueden estallar en llamas |
+| Topacio de tormenta | Ataque básico | Cada quinto uso, un rayo que salta entre criaturas |
+| Zafiro gélido | Secundaria | Esquirlas de hielo que ralentizan |
+| Esmeralda venenosa | Movilidad | Nubes de veneno por el camino |
+| Citrino solar | Movilidad | Más daño durante 3 s |
+| Amatista del vacío | Control | Vórtice que arrastra y daña |
+| Ópalo espectral | Potenciador | Espectros que giran alrededor |
+| Diamante del alba | Tónico | Escudo y empujón |
+
+Los efectos valen en las grietas y contra los antiguos; en la Horda no, porque allí el equipo no cuenta.
 
 ## Susurros y encantadora
 
@@ -134,7 +156,7 @@ Todo el pixel art (personaje, criaturas, Heraldo, altares, iconos y texturas de 
 - Efectos de habilidades hechos en código, cuadro por cuadro: explosión de fuego, cometas, meteoro con cola, llamas, anillo de escarcha, torbellino de acero, onda de polvo, humo, curación y saetas.
 
 - Los tres bestiarios de las grietas (Osario, Colmena de Ceniza y Abismo Ahogado), con sus jefes, pintados en código desde sus hojas de referencia en `tools/mobs/osario.mjs`, `colmena.mjs` y `abismo.mjs`: reposo (4 cuadros), caminar (6) y ataque (4: los dos primeros al preparar el golpe, los dos últimos al soltarlo); los jefes tienen además un conjuro (4) para los ataques a distancia. Los élites (azul «marcado» y dorado «jefe») son la misma pintura recoloreada. El juego los dibuja a escala 2 (`MOB_SCALE`).
-- El campamento según su hoja de referencia: el Herrero martillando en su yunque y la Encantadora con su remolino de runas (`tools/mobs/campamento.mjs`), y el decorado en `tools/mobs/decor.mjs`: la Grieta de Umbra con sus piedras rúnicas, el arco del Asalto, la forja, la pared de herramientas, el banco, la mesa rúnica, el cristal, la fogata, tiendas, pinos, estatuas, faroles, cajas, barriles y las baldosas de hierba, tierra y losa.
+- El campamento según su hoja de referencia: el Herrero martillando en su yunque, la Encantadora con su remolino de runas y el Joyero examinando una gema (`tools/mobs/campamento.mjs`), y el decorado en `tools/mobs/decor.mjs`: la Grieta de Umbra con sus piedras rúnicas, el arco del Asalto, la forja, la pared de herramientas, el banco, la mesa rúnica, el cristal, la fogata, tiendas, pinos, estatuas, faroles, cajas, barriles y las baldosas de hierba, tierra y losa.
 
 La pantalla de carga también está pintada con Codixel en `tools/loading.mjs` (`node tools/loading.mjs`, después de `build-art.mjs`): una Grieta de Umbra abierta en el cielo, ruinas, pinos y el Arcanista en silueta. Genera `assets/loading-bg.png`, `loading-rift.png` (12 cuadros) y `loading-hero.png` (8 cuadros), que `index.html` anima solo con CSS para que se vea antes de que cargue el juego; la barra avanza a medida que llegan `art.png` e `items.png`, y abajo rotan consejos.
 

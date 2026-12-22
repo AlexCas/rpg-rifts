@@ -1,11 +1,11 @@
 // Horda sin fin: modo roguelike de oleadas infinitas. Se empieza desde cero (ni el equipo ni los talentos
 // cuentan), las armas atacan solas y el jugador solo se mueve y usa su habilidad de movilidad.
-// Matar suelta gemas; al subir de nivel se elige una mejora; los cofres de élites y Heraldos suben armas y,
+// Matar suelta orbes de experiencia y, a veces, gemas en bruto (la moneda del Joyero: aquí no hay oro); al subir de nivel se elige una mejora; los cofres de élites y Heraldos suben armas y,
 // si un arma está al máximo y se tiene su pasivo, la evolucionan. No hay final: se juega hasta caer.
 // Es una Rift con otro mapa, otra población y otro reloj. main.js dibuja la elección (this.choice).
 import { TILE, MAP_W, MAP_H, CLASSES, BESTIARIES, ELITE_AFFIXES, scale } from './config.js';
 import { Rift } from './rift.js';
-import { computeStats, goldScale, rollItem, rollOrbWeighted } from './loot.js';
+import { computeStats, rollItem, rollOrbWeighted } from './loot.js';
 import { SPR, drawFx } from './sprites.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -21,7 +21,7 @@ export const MAX_PASSIVES = 5;
 export const MAX_LV = 5; // el nivel 6 es la evolución, que solo sale de un cofre
 const EVO = MAX_LV + 1;
 const MOB_CAP = 170; // criaturas vivas a la vez
-const GEM_CAP = 260; // gemas en el suelo; las que sobran se suman a otra
+const XP_CAP = 260; // orbes en el suelo; los que sobran se suman a otro
 const REROLLS = 3;
 
 // ---------- Equilibrio ----------
@@ -37,8 +37,12 @@ export const HORDE = {
   role: { archer: 0.6, brute: 0.75 }, // en una horda, flechas y pisotones llegan de todas partes: pegan menos
   bossHp: 26, // vida del Heraldo respecto a un cuerpo a cuerpo del mismo minuto
 };
-// Experiencia de gema por criatura.
-const GEM = { swarm: 1, grunt: 2, archer: 3, brute: 6 };
+// Experiencia por criatura. Solo una parte suelta orbe (XP_RATE), y ese orbe vale lo de todas: el suelo queda
+// más limpio y se sube de nivel al mismo ritmo.
+const XP_RATE = 0.4;
+const XP = { swarm: 1, grunt: 2, archer: 3, brute: 6 };
+// Gemas en bruto: probabilidad de una criatura normal y cuántas sueltan élites, Heraldos y la carta de gemas.
+export const ROUGH = { chance: 0.025, elite: 5, herald: 15, card: 4 };
 // Qué criaturas salen cada minuto (pesos). Pasada la lista, se repite desde el minuto 5.
 const WAVES = [
   { swarm: 6, grunt: 4 }, { grunt: 8, swarm: 3 }, { grunt: 6, archer: 1.5, swarm: 4 }, { swarm: 12, brute: 0.6 }, { grunt: 7, archer: 1.5, brute: 1 },
@@ -135,10 +139,11 @@ export class Horde extends Rift {
     const wrapped = { keys: input.keys, stick: input.stick, pressed: new Set(), mouse: { left: false, right: false }, world: input.world, auto: true };
     super({
       ...opts, level: 1, stats: { ...baseStats(opts.cls), powers: new Set(), talents: {} }, input: wrapped,
-      onEnd: (r) => onEnd({ ...r, level: rewardLevel, horde: { level: this.lv, build: this.build() } }),
+      onEnd: (r) => onEnd({ ...r, level: rewardLevel, rough: this.rough, horde: { level: this.lv, build: this.build() } }),
     });
     this.rawInput = input;
     this.horde = true;
+    this.rough = 0; // gemas en bruto recogidas
     this.rewardL = rewardLevel;
     this.C = { ...CLASSES[this.cls] };
     this.base = baseStats(this.cls);
@@ -148,7 +153,7 @@ export class Horde extends Rift {
     this.lv = 1; this.exp = 0; this.pending = 0;
     this.choice = null; // { type: 'nivel'|'cofre', cards } mientras espera al jugador
     this.rerolls = REROLLS;
-    this.gems = []; this.finds = []; // finds: cofres e imanes
+    this.xpOrbs = []; this.finds = []; // finds: cofres e imanes
     this.blades = []; this.skulls = []; this.queue = [];
     this.wt = {}; this.wAng = 0; this.spawnAcc = 0;
     this.minute = 0; this.halfDone = -1; this.bosses = 0;
@@ -206,7 +211,7 @@ export class Horde extends Rift {
     this.hitCd = Math.max(0, (this.hitCd || 0) - dt);
     this.updateWaves(dt);
     this.updateArms(dt);
-    this.updateGems(dt);
+    this.updateXp(dt);
     this.monsters = this.monsters.filter((m) => m.hp > 0);
     if (this.pending > 0 && !this.player.dead) { this.pending--; this.choice = { type: 'nivel', cards: this.rollCards() }; }
   }
@@ -306,13 +311,13 @@ export class Horde extends Rift {
     }
     if (this.weapons.aura === EVO && dist2(m.x, m.y, p.x, p.y) < (this.auraR() + m.r) ** 2) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.004);
     // Experiencia para el personaje: por minuto rinde parecido a una grieta de su profundidad.
-    this.xp += (m.guardian ? 60 : m.elite ? 15 : 0.18 * GEM[m.type]) * scale.xp(this.rewardL);
+    this.xp += (m.guardian ? 60 : m.elite ? 15 : 0.18 * XP[m.type]) * scale.xp(this.rewardL);
     if (m.guardian) {
       if (this.guardian === m) this.guardian = this.monsters.find((o) => o.guardian && o !== m && o.hp > 0) || null;
       this.finds.push({ kind: 'cofre', big: true, x: m.x, y: m.y });
-      for (let i = 0; i < 12; i++) this.dropGem(m.x + rand(-70, 70), m.y + rand(-70, 70), 10);
+      for (let i = 0; i < 12; i++) this.dropXp(m.x + rand(-70, 70), m.y + rand(-70, 70), 10);
       for (let i = 0; i < 3; i++) this.dropItem(m.x + rand(-60, 60), m.y + rand(-60, 60), 0.03);
-      for (let i = 0; i < 4; i++) this.dropGold(m.x + rand(-50, 50), m.y + rand(-50, 50), 6);
+      for (let i = 0; i < 5; i++) this.dropRough(m.x + rand(-50, 50), m.y + rand(-50, 50), ROUGH.herald / 5);
       this.dropOrb(m.x + 30, m.y + 30, rollOrbWeighted());
       this.drops.push({ kind: 'globe', x: m.x - 30, y: m.y + 20, bob: 0 });
       this.shake = 12;
@@ -320,17 +325,16 @@ export class Horde extends Rift {
     }
     if (m.elite) {
       if (m.chest) this.finds.push({ kind: 'cofre', x: m.x, y: m.y });
-      this.dropGem(m.x + 14, m.y + 10, 20);
-      this.dropGold(m.x - 14, m.y + 10, 6);
+      this.dropXp(m.x + 14, m.y + 10, 20);
+      this.dropRough(m.x - 14, m.y + 10, ROUGH.elite);
       if (Math.random() < 0.35) this.dropItem(m.x, m.y + 24, 0);
       return;
     }
-    // Las criaturas que invoca un Heraldo también dejan gema.
-    this.dropGem(m.x, m.y, GEM[m.type]);
+    if (Math.random() < XP_RATE) this.dropXp(m.x, m.y, XP[m.type] / XP_RATE);
     const r = Math.random();
     if (r < 0.015) this.drops.push({ kind: 'globe', x: m.x, y: m.y, bob: Math.random() * 6 });
-    else if (r < 0.05) this.dropGold(m.x, m.y, 1);
-    else if (r < 0.0515) this.finds.push({ kind: 'iman', x: m.x, y: m.y });
+    else if (r < 0.015 + ROUGH.chance) this.dropRough(m.x, m.y, 1);
+    else if (r < 0.0165 + ROUGH.chance) this.finds.push({ kind: 'iman', x: m.x, y: m.y });
   }
   playerDies() {
     const say = this.onMessage;
@@ -339,24 +343,24 @@ export class Horde extends Rift {
     this.onMessage = say;
     say('La horda te ha sepultado…', '#ff4040');
   }
-  // Mismas caídas que en la grieta, pero al nivel del personaje.
-  dropGold(x, y, mult) {
+  dropRough(x, y, n) {
     if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
-    this.drops.push({ kind: 'gold', amount: Math.max(1, Math.round(rand(2, 6) * mult * goldScale(this.rewardL))), x, y, bob: Math.random() * 6 });
+    this.drops.push({ kind: 'rough', amount: n, x, y, bob: Math.random() * 6 });
   }
+  // Mismos objetos que en la grieta, pero al nivel del personaje.
   dropItem(x, y, bonus) {
     if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
     this.drops.push({ kind: 'item', item: rollItem(this.rewardL, bonus, this.cls), x, y, bob: Math.random() * 6 });
   }
 
-  // ---------- Gemas y niveles ----------
-  dropGem(x, y, v) {
-    if (this.gems.length >= GEM_CAP) { this.gems[(Math.random() * this.gems.length) | 0].v += v; return; }
-    this.gems.push({ x, y, v, pull: 0 });
+  // ---------- Orbes de experiencia y niveles ----------
+  dropXp(x, y, v) {
+    if (this.xpOrbs.length >= XP_CAP) { this.xpOrbs[(Math.random() * this.xpOrbs.length) | 0].v += v; return; }
+    this.xpOrbs.push({ x, y, v, pull: 0 });
   }
-  updateGems(dt) {
+  updateXp(dt) {
     const p = this.player, reach = 85 * (1 + 0.35 * (this.passives.codicia || 0));
-    for (const g of this.gems) {
+    for (const g of this.xpOrbs) {
       const d = Math.hypot(p.x - g.x, p.y - g.y);
       if (!g.pull && d < reach) g.pull = 160;
       if (!g.pull) continue;
@@ -364,11 +368,11 @@ export class Horde extends Rift {
       const step = g.pull * dt;
       if (d < step + 14) { g.taken = true; this.gainExp(g.v); } else { g.x += (p.x - g.x) / d * step; g.y += (p.y - g.y) / d * step; }
     }
-    this.gems = this.gems.filter((g) => !g.taken);
+    this.xpOrbs = this.xpOrbs.filter((g) => !g.taken);
     for (const f of this.finds) {
       if (this.choice || dist2(p.x, p.y, f.x, f.y) > 42 * 42) continue;
       f.taken = true;
-      if (f.kind === 'iman') { for (const g of this.gems) g.pull = g.pull || 160; this.onMessage('Todas las gemas vienen a ti', '#ff9aa0'); } else this.openChest(f.big);
+      if (f.kind === 'iman') { for (const g of this.xpOrbs) g.pull = g.pull || 160; this.onMessage('Todos los orbes vienen a ti', '#ff9aa0'); } else this.openChest(f.big);
     }
     this.finds = this.finds.filter((f) => !f.taken);
   }
@@ -399,9 +403,9 @@ export class Horde extends Rift {
       while (i < pool.length - 1 && (r -= pool[i].w) >= 0) i++;
       cards.push(pool.splice(i, 1)[0]);
     }
-    // Con todo al máximo quedan vida y oro.
+    // Con todo al máximo quedan vida y gemas.
     if (cards.length < 3) cards.push({ kind: 'vida' });
-    if (cards.length < 3) cards.push({ kind: 'oro' });
+    if (cards.length < 3) cards.push({ kind: 'gemas' });
     return cards;
   }
   reroll() {
@@ -420,7 +424,7 @@ export class Horde extends Rift {
   apply(c) {
     const p = this.player;
     if (c.kind === 'vida') p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.3);
-    else if (c.kind === 'oro') this.gold += c.amount = Math.round(20 * goldScale(this.rewardL));
+    else if (c.kind === 'gemas') this.rough += ROUGH.card;
     else { (c.kind === 'arma' ? this.weapons : this.passives)[c.id] = c.lv; this.recalc(); }
   }
   // Cofre: evoluciona un arma lista; si no, sube al azar algo que ya se tiene (hasta 3 veces con suerte).
@@ -429,9 +433,9 @@ export class Horde extends Rift {
     for (let k = 0; k < n; k++) {
       const evo = Object.keys(this.weapons).find((id) => this.canEvolve(id));
       const own = this.pool().filter((c) => c.lv > 1);
-      const c = evo ? { kind: 'arma', id: evo, lv: EVO } : own.length ? pick(own) : { kind: 'oro' };
+      const c = evo ? { kind: 'arma', id: evo, lv: EVO } : own.length ? pick(own) : { kind: 'gemas' };
       this.apply(c); got.push(c);
-      if (c.kind === 'oro') break;
+      if (c.kind === 'gemas') break;
     }
     this.choice = { type: 'cofre', cards: got };
   }
@@ -439,7 +443,7 @@ export class Horde extends Rift {
   // Textos de una carta para la interfaz.
   describe(c) {
     if (c.kind === 'vida') return { name: 'Esencia de vida', tag: 'Curación', text: 'Recupera el 30% de la vida.' };
-    if (c.kind === 'oro') return { name: 'Bolsa de oro', tag: 'Oro', text: c.amount ? `+${c.amount} de oro.` : 'Oro para tu personaje.' };
+    if (c.kind === 'gemas') return { name: 'Bolsa de gemas', tag: 'Gemas', text: `+${ROUGH.card} gemas en bruto para el Joyero.` };
     const D = c.kind === 'arma' ? this.W[c.id] : PASSIVES[c.id];
     const tag = c.lv === 1 ? 'Nuevo' : c.lv === EVO ? 'Evolución' : `Nivel ${c.lv}`;
     if (c.kind === 'pasivo') {
@@ -674,11 +678,11 @@ export class Horde extends Rift {
       ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
-    for (const g of this.gems) {
+    for (const g of this.xpOrbs) {
       if (Math.abs(g.x - this.camX) > this.view.w / 2 + 20 || Math.abs(g.y - this.camY) > this.view.h / 2 + 20) continue;
-      const k = g.v >= 20 ? 3 : g.v >= 6 ? 2 : g.v >= 3 ? 1 : 0;
-      if (H.gema) this.drawSprite(ctx, H.gema, k, g.x, g.y + 8 + Math.round(Math.sin(now * 4 + g.x)) * 2, 2, false);
-      else { ctx.fillStyle = ['#3a7ae0', '#20b070', '#c81a34', '#ffd040'][k]; ctx.fillRect(Math.round(g.x) - 4, Math.round(g.y) - 4, 8, 8); }
+      const k = g.v >= 20 ? 3 : g.v >= 10 ? 2 : g.v >= 5 ? 1 : 0;
+      if (H.orbe) this.drawSprite(ctx, H.orbe, k, g.x, g.y + 8 + Math.round(Math.sin(now * 4 + g.x)) * 2, 2, false);
+      else { ctx.fillStyle = ['#50e0a0', '#40c0e0', '#b060ff', '#ffd040'][k]; ctx.fillRect(Math.round(g.x) - 4, Math.round(g.y) - 4, 8, 8); }
     }
     for (const f of this.finds) {
       ctx.save();

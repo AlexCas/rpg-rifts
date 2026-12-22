@@ -19,9 +19,10 @@ import { monje } from './monje.mjs';
 import { gnarlo, larva, tirador, cornupeta, heraldo } from './mobs/osario.mjs';
 import { obrera, chispa, escupidor, mantis, reina } from './mobs/colmena.mjs';
 import { ahogado, sanguijuela, sirena, cangrejo, leviatan } from './mobs/abismo.mjs';
-import { herrero, encantadora } from './mobs/campamento.mjs';
+import { herrero, encantadora, joyero } from './mobs/campamento.mjs';
 import { decor } from './mobs/decor.mjs';
 import { horda } from './mobs/horda.mjs';
+import { gemas } from './mobs/gemas.mjs';
 import { recolor, ELITE } from './mobs/comun.mjs';
 
 const require = createRequire(import.meta.url);
@@ -441,6 +442,7 @@ const MOBS = {
   leviatan: [leviatan],
   herrero: [herrero],
   encantadora: [encantadora],
+  joyero: [joyero],
 };
 const MOB_LIT = [70, 54, 80];
 const mobEntries = {};
@@ -460,6 +462,8 @@ for (const [k, fr] of Object.entries(decor(P, hex))) campEntries[`cp_${k}`] = k.
 // Objetos e iconos de la Horda sin fin: hd_<nombre>.
 const hordeEntries = {};
 for (const [k, fr] of Object.entries(horda(P, hex))) hordeEntries[`hd_${k}`] = fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.16 }));
+// Gemas engarzables del Joyero: hd_gema_<nombre>, con un cuadro por calidad.
+for (const [k, fr] of Object.entries(gemas(P, hex))) hordeEntries[`hd_gema_${k}`] = fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.1 }));
 P.save(P.sheet(Object.entries(hordeEntries).flatMap(([k, fr]) => fr.map((f, i) => ({ buf: f, label: i ? '' : k.slice(3), scale: 5 }))), { cols: 6, gap: 6 }), '/tmp/cx/prev-horda.png');
 
 // ---------- Atlas ----------

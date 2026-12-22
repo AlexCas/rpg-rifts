@@ -8,7 +8,10 @@ import {
   effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
   ORBS, orbCount, addOrbs, spendOrb, unsealPrimal, PRIMAL_ITEM_CHANCE, PRIMAL_SECOND_CHANCE,
 } from './loot.js';
-import { initSprites, loadArt, loadItemArt, itemIcon, orbIcon, skillIcon, hordeIcon, spriteURL, sprName, artLost } from './sprites.js';
+import {
+  GEMS, EXTRACT_COST, gemName, gemText, ownedGems, addGem, socketGem, extractGem, shopStock, shopPeriod, shopLeft, buyGem,
+} from './gemas.js';
+import { initSprites, loadArt, loadItemArt, itemIcon, itemIconOf, gemIcon, orbIcon, skillIcon, hordeIcon, spriteURL, sprName, artLost } from './sprites.js';
 import { Camp } from './camp.js';
 import { TALENTS, talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun, exportData, parseImport, applyImport } from './save.js';
@@ -24,9 +27,10 @@ let rift = null;
 let paused = false;
 let selectedLevel = Math.max(1, profile.maxLevel);
 let selected = null; // { from: 'inv'|'eq', key }
-let tab = 'equipo'; // equipo | herrero | encantador
+let tab = 'equipo'; // equipo | herrero | encantador | joyero
 let camp = null;
 let smithTab = 'mejorar'; // mejorar | transferir | tienda
+let jewelTab = 'comprar'; // comprar | engarzar
 let xferTo = null; // destino de la transferencia: { from: 'inv'|'eq', key }
 const sellSel = new Set(); // ids marcados para vender
 let panel = null; // panel abierto del campamento
@@ -277,7 +281,7 @@ function endAssault(r) {
 // Final de la Horda: siempre se cobra lo ganado y se guarda el récord de la clase.
 function endHorde(r) {
   const gained = addXp(profile, r.xp);
-  profile.gold = (profile.gold || 0) + (r.gold || 0);
+  profile.rough = (profile.rough || 0) + r.rough;
   let lost = 0;
   for (const it of r.loot) {
     if (profile.inventory.length < INV_MAX) profile.inventory.push(it); else lost++;
@@ -295,7 +299,7 @@ function endHorde(r) {
     <div class="results-row"><span>Nivel alcanzado</span><b>${r.horde.level}</b></div>
     <div class="results-row"><span>Enemigos eliminados</span><b>${r.kills}</b></div>
     <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
-    <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
+    <div class="results-row"><span>Gemas en bruto</span><b class="rough">+${r.rough}${roughIcon()}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}</b></div>
     ${orbsRow(r.orbs)}
     ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
@@ -320,7 +324,7 @@ let shownChoice = null, choiceAt = 0, shownBuild = '';
 const upgradeIcon = (c) => {
   if (c.kind === 'pasivo') return itemIcon(PASSIVES[c.id].slot, 'raro', profile.cls);
   if (c.kind === 'arma') return c.id === 'basico' ? skillIcon(skillsOf()[0].id) : c.id === 'clase' ? skillIcon(skillsOf()[1].id) : hordeIcon(c.id);
-  return c.kind === 'vida' ? skillIcon('potion') : hordeIcon('cofre');
+  return c.kind === 'vida' ? skillIcon('potion') : hordeIcon('gema');
 };
 // Iconos de armas y pasivos con su nivel; las evolucionadas llevan estrella.
 const buildIcons = (list) => ['arma', 'pasivo'].map((k) => `<div class="hb-row">${list.filter((b) => b.kind === k).map((b) => `
@@ -423,7 +427,7 @@ function updateHud() {
   const t = $('hud-timer');
   const bb = $('boss-bar');
   if (r.horde) {
-    $('hud-level').textContent = `Horda sin fin · ${r.kills} eliminados`;
+    $('hud-level').textContent = `Horda sin fin · ${r.kills} eliminados · ${r.rough} gemas`;
     t.textContent = `${Math.floor(r.elapsed / 60)}:${String(Math.floor(r.elapsed) % 60).padStart(2, '0')}`;
     t.classList.remove('low');
     $('hud-progress-fill').style.width = Math.min(100, r.exp / HORDE.need(r.lv) * 100) + '%';
@@ -480,6 +484,7 @@ function updateHud() {
   for (const k of Object.keys(PYLONS)) if (p.buffs[k] > 0) buffs.push(`<div class="buff" style="border-color:${PYLONS[k].color}">Altar de ${PYLONS[k].name} ${Math.ceil(p.buffs[k])}s</div>`);
   if (p.fear > 0) buffs.push(`<div class="buff" style="border-color:#7dff8a">Miedo ${Math.ceil(p.fear)}s</div>`);
   if (p.colorBuff) buffs.push(`<div class="buff" style="border-color:${p.colorBuff === 'azul' ? '#4a9aff' : '#ff3a3a'}">Marca ${p.colorBuff === 'azul' ? 'azul' : 'roja'}</div>`);
+  if (p.sunT > 0) buffs.push(`<div class="buff" style="border-color:${GEMS.citrino.color}">${GEMS.citrino.name} ${Math.ceil(p.sunT)}s</div>`);
   if (p.buffs.fury > 0) buffs.push(`<div class="buff" style="border-color:#ff5050">${r.C.skills[4].name} ${Math.ceil(p.buffs.fury)}s</div>`);
   $('buffs').innerHTML = buffs.join('');
   const pendingXp = profile.xp + r.xp;
@@ -497,11 +502,12 @@ function showHub() {
 
 const PANEL_TITLES = {
   equipo: 'Inventario y equipo', stats: 'Personaje', clase: 'Clase', opciones: 'Opciones',
-  herrero: 'Herrero', encantador: 'Encantadora', grieta: 'Grieta del Velo', asalto: 'Asalto a los antiguos', horda: 'Horda sin fin',
+  herrero: 'Herrero', encantador: 'Encantadora', joyero: 'Joyero', grieta: 'Grieta del Velo', asalto: 'Asalto a los antiguos', horda: 'Horda sin fin',
 };
 function openPanel(mode) {
   panel = mode;
-  if (mode === 'equipo' || mode === 'herrero' || mode === 'encantador') tab = mode;
+  if (mode === 'equipo' || mode === 'herrero' || mode === 'encantador' || mode === 'joyero') tab = mode;
+  if (mode === 'joyero') jewelTab = 'comprar';
   if (mode === 'herrero') smithTab = 'mejorar';
   selected = null;
   importState = {};
@@ -509,7 +515,7 @@ function openPanel(mode) {
   input.keys.clear(); input.stick.x = input.stick.y = 0;
   $('hub').classList.remove('hidden');
   renderHub();
-  $('hub').scrollTop = 0;
+  $('hub').scrollTop = document.querySelector('#hub .modal').scrollTop = 0;
 }
 function closePanel() {
   // La primera vez, cerrar el selector deja la clase marcada y guarda la partida.
@@ -525,9 +531,10 @@ $('hub').addEventListener('click', (e) => { if (e.target === $('hub')) closePane
 for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => openPanel(b.dataset.open);
 $('camp-act').addEventListener('click', () => { if (camp && camp.near) openPanel(camp.near.id); });
 
-let lastHint = '';
+let lastHint = '', lastPurse = '';
 function updateCampUI() {
-  $('camp-gold').textContent = `${fmt(profile.gold || 0)} oro`;
+  const purse = `${fmt(profile.gold || 0)} oro <span class="rough" title="Gemas en bruto">${fmt(profile.rough || 0)}${roughIcon()}</span>`;
+  if (purse !== lastPurse) { $('camp-gold').innerHTML = purse; lastPurse = purse; }
   $('btn-stats').classList.toggle('badge', profile.unspent > 0 || freeTalents() > 0);
   const n = camp && camp.near;
   const nHint = n && n.id === 'asalto' && !ancientsOpen() ? `Sellado hasta la profundidad ${ANCIENT_UNLOCK}` : n && n.hint;
@@ -538,6 +545,8 @@ function updateCampUI() {
   if (n) act.textContent = n.id === 'asalto' && !ancientsOpen() ? 'Ver portal' : n.id === 'grieta' || n.id === 'asalto' || n.id === 'horda' ? 'Entrar' : `Hablar: ${n.name}`;
 }
 
+// Icono de la gema en bruto, la moneda del Joyero.
+const roughIcon = () => (hordeIcon('gema') ? ` <img class="icon-img rough-img" src="${hordeIcon('gema')}" alt="gemas en bruto">` : ' gemas');
 const freeTalents = () => talentPoints(profile) - spentPoints(profile);
 
 function renderTalents() {
@@ -703,13 +712,15 @@ function renderHub() {
   if (panel === 'opciones') renderOptions();
 
   // Derecha: equipo e inventario
+  const gemming = tab === 'joyero' && jewelTab === 'engarzar';
   const eqCells = Object.entries(SLOTS).map(([slot, label]) => {
     const it = profile.equipped[slot];
     const sel = selected && selected.from === 'eq' && selected.key === slot;
+    const dim = gemming && !(it && it.socket) ? 'dim' : '';
     const dst = xferTo && xferTo.from === 'eq' && xferTo.key === slot;
-    if (!it) return `<div class="slot ${sel ? 'selected' : ''}" data-eq="${slot}">${label}</div>`;
+    if (!it) return `<div class="slot ${sel ? 'selected' : ''} ${dim}" data-eq="${slot}">${label}</div>`;
     const c = RARITY[it.rarity].color;
-    return `<div class="slot filled ${sel ? 'selected' : ''} ${dst ? 'marked' : ''}" data-eq="${slot}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(slot, it.rarity, it.cls)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}${dst ? '<span class="check">→</span>' : ''}<span class="lbl">${label}</span></div>`;
+    return `<div class="slot filled ${sel ? 'selected' : ''} ${dst ? 'marked' : ''} ${dim}" data-eq="${slot}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIconOf(it)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}${dst ? '<span class="check">→</span>' : ''}<span class="lbl">${label}</span></div>`;
   }).join('');
   const invCells = [];
   for (let i = 0; i < INV_MAX; i++) {
@@ -719,7 +730,7 @@ function renderHub() {
     const shop = tab === 'herrero' && smithTab === 'tienda';
     const sel = shop ? sellSel.has(it.id) : selected && selected.from === 'inv' && selected.key === it.id;
     const dst = xferTo && xferTo.from === 'inv' && xferTo.key === it.id;
-    invCells.push(`<div class="slot filled ${sel ? (shop ? 'marked' : 'selected') : ''} ${dst ? 'marked' : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIcon(it.slot, it.rarity, it.cls)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}${shop && sel ? '<span class="check">✓</span>' : ''}${dst ? '<span class="check">→</span>' : ''}</div>`);
+    invCells.push(`<div class="slot filled ${sel ? (shop ? 'marked' : 'selected') : ''} ${dst ? 'marked' : ''} ${gemming && !it.socket ? 'dim' : ''}" data-inv="${it.id}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIconOf(it)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}${shop && sel ? '<span class="check">✓</span>' : ''}${dst ? '<span class="check">→</span>' : ''}</div>`);
   }
   const shop = tab === 'herrero' && smithTab === 'tienda';
   const sellItems = profile.inventory.filter((i) => sellSel.has(i.id));
@@ -727,10 +738,13 @@ function renderHub() {
   $('hub-right').innerHTML = `
     <div class="tabs">
       ${tab === 'herrero' ? [['mejorar', 'Mejorar'], ['transferir', 'Transferir'], ['tienda', 'Tienda']].map(([k, n]) => `<button class="tab ${smithTab === k ? 'on' : ''}" data-stab="${k}">${n}</button>`).join('') : ''}
-      <span class="gold">${fmt(profile.gold || 0)} oro</span></div>
+      ${tab === 'joyero' ? [['comprar', 'Comprar'], ['engarzar', 'Engarzar']].map(([k, n]) => `<button class="tab ${jewelTab === k ? 'on' : ''}" data-jtab="${k}">${n}</button>`).join('') : ''}
+      ${tab === 'joyero' ? `<span class="gold rough">${fmt(profile.rough || 0)}${roughIcon()}</span>` : `<span class="gold">${fmt(profile.gold || 0)} oro</span>`}</div>
+    ${tab === 'joyero' && jewelTab === 'comprar' ? jewelShop() : `
     ${tab === 'herrero' && smithTab === 'transferir' ? '<div class="muted tab-help">Pasa las mejoras de un objeto a otro del mismo tipo. El origen queda en +0. Se pierde 1 nivel por cada 2 niveles de objeto que el destino esté por encima, y 1 más por cada 5 mejoras transferidas.</div>' : ''}
     ${tab === 'herrero' && smithTab === 'mejorar' ? '<div class="muted tab-help">El herrero mejora un objeto hasta +10: cada nivel da +10% al daño del arma y a la armadura, y +5% a sus atributos.</div>' : ''}
     ${shop ? '<div class="muted tab-help">Marca los objetos del inventario que quieras vender y el herrero te los compra. El precio depende de la rareza, el nivel y las mejoras.</div>' : ''}
+    ${gemming ? `<div class="muted tab-help">Toca un objeto con engarce para ponerle una gema. Engarzar es gratis; sacar una gema cuesta ${EXTRACT_COST} gemas en bruto y no se rompe. Los engarces aparecen en equipo dorado o mejor.</div>` : ''}
     ${tab === 'encantador' ? '<div class="muted tab-help">La encantadora cambia un atributo del objeto por otro al azar que no tenga. Cada cambio gasta un Susurro de la misma calidad que el objeto. Los Susurros caen en las grietas; los primigenios, solo de los antiguos, y abren la línea sellada de los objetos primigenios.</div>' : ''}
     <div class="inv-layout"><div class="inv-main">
     ${shop ? '' : `<h3>Equipado</h3>
@@ -740,13 +754,22 @@ function renderHub() {
       <button id="sell-pick">Marcar todo menos míticos</button>
       <button id="sell-clear" ${sellSel.size ? '' : 'disabled'}>Desmarcar</button></div>` : ''}
     <div class="inv-grid">${invCells.join('')}</div>
-    ${shop ? '' : `<h3>Susurros</h3>${orbStrip()}`}
+    ${shop || gemming ? '' : `<h3>Susurros</h3>${orbStrip()}`}
+    ${gemming || (tab === 'equipo' && ownedGems(profile).length) ? `<h3>Gemas sin engarzar</h3>${gemStrip()}` : ''}
     </div><div class="inv-side">
     ${shop ? `<div class="sell-box">
       <div>${sellItems.length ? `${sellItems.length} objeto${sellItems.length > 1 ? 's' : ''} marcado${sellItems.length > 1 ? 's' : ''}${sellItems.some((i) => isMythic(i.rarity)) ? ' <span style="color:#e05cff">(incluye míticos)</span>' : ''}` : 'Toca objetos para marcarlos.'}</div>
       <button id="btn-sell" class="smith" ${sellItems.length ? '' : 'disabled'}>Vender · ${fmt(sellTotal)} oro</button></div>`
     : `<div id="item-detail">${renderSelected(st)}</div>`}
-    </div></div>`;
+    </div></div>`}`;
+  for (const el of document.querySelectorAll('[data-jtab]')) el.onclick = () => { jewelTab = el.dataset.jtab; selected = null; renderHub(); };
+  for (const el of document.querySelectorAll('[data-buy]')) {
+    el.onclick = () => { if (buyGem(profile, +el.dataset.buy, +el.dataset.period)) saveProfile(); renderHub(); };
+  }
+  for (const el of document.querySelectorAll('[data-gem]')) {
+    el.onclick = () => { const g = ownedGems(profile)[+el.dataset.gem], it = selectedItem(); if (g && it && socketGem(profile, it, g)) saveProfile(); renderHub(); };
+  }
+  const bex = $('btn-extract'); if (bex) bex.onclick = () => { const it = selectedItem(); if (it && extractGem(profile, it)) saveProfile(); renderHub(); };
   for (const el of document.querySelectorAll('[data-stab]')) el.onclick = () => { smithTab = el.dataset.stab; selected = null; xferTo = null; sellSel.clear(); renderHub(); };
   // Transferir: el primer toque elige el origen; luego, un objeto del mismo tipo es el destino.
   const pickXfer = (ref) => {
@@ -763,6 +786,7 @@ function renderHub() {
     const out = profile.inventory.filter((i) => sellSel.has(i.id));
     const gain = out.reduce((t, i) => t + salvageValue(i), 0);
     profile.gold += gain;
+    for (const i of out) if (i.gem) addGem(profile, i.gem); // la gema no se vende con el objeto
     profile.inventory = profile.inventory.filter((i) => !sellSel.has(i.id));
     sellSel.clear(); saveProfile(); renderHub();
     if (gain) flashGold(gain);
@@ -838,7 +862,7 @@ function renderOptions() {
       <button id="imp-apply" class="${firstRun ? '' : 'danger'}">${firstRun ? 'Cargar partida' : 'Reemplazar mi progreso'}</button>
       <button id="imp-cancel">Cancelar</button></div>` : `
     ${firstRun ? '' : `<h3>Exportar progreso</h3>
-    <div class="gr-info">Guarda una copia de todas tus clases (nivel, equipo, inventario, oro, talentos y récords) para llevarla a otro dispositivo o navegador.</div>
+    <div class="gr-info">Guarda una copia de todas tus clases (nivel, equipo, inventario, oro, gemas, talentos y récords) para llevarla a otro dispositivo o navegador.</div>
     <div class="opt-actions"><button id="exp-file">Guardar archivo</button><button id="exp-copy">Copiar código</button></div>`}
     <h3>Importar progreso</h3>
     <div class="gr-info">Elige el archivo exportado o pega el código. Antes de cambiar nada verás qué contiene.</div>
@@ -920,10 +944,11 @@ function renderHorde() {
     <div class="center"><button id="btn-horde" class="primary">Cruzar el umbral</button></div>
     <div class="keys">
       Tus armas atacan solas. ${touchMode ? `Muévete con el <b>joystick</b> y esquiva con <b>${dash.name}</b>.` : `<kbd>W A S D</kbd> moverse · <kbd>${dash.key}</kbd> ${dash.name} · <kbd>Esc</kbd> pausa`}<br>
-      Recoge <b style="color:#90d0ff">gemas</b> para subir de nivel y elegir mejoras: hasta 5 armas y 5 pasivos.<br>
+      Recoge <b style="color:#7dffb0">orbes</b> para subir de nivel y elegir mejoras: hasta 5 armas y 5 pasivos.<br>
       Cada minuto llega un élite con un <b style="color:#ffd040">cofre</b>, y cada cinco, un Heraldo.<br>
       Un arma de nivel 5 <b style="color:#ffd040">evoluciona</b> al abrir un cofre si tienes el pasivo que pide.<br>
-      El oro, la experiencia y el botín son para tu personaje, al nivel de tu profundidad (${profile.maxLevel}).
+      Aquí no hay oro: ganas <b style="color:#90d0ff">gemas en bruto</b>${roughIcon()} para comprar gemas al Joyero, al norte del campamento.<br>
+      La experiencia y el botín son para tu personaje, al nivel de tu profundidad (${profile.maxLevel}).
     </div>`;
   $('btn-horde').onclick = startHorde;
 }
@@ -1025,6 +1050,43 @@ function orbsRow(list) {
   for (const q of list) n[q] = (n[q] || 0) + 1;
   return `<div class="results-row"><span>Susurros</span><b class="orb-list">${Object.keys(ORBS).filter((q) => n[q]).map((q) => `<span title="${ORBS[q].name}"><img class="icon-img small" src="${orbIcon(q)}" alt="">×${n[q]}</span>`).join(' ')}</b></div>`;
 }
+// ---------- Joyero ----------
+const gemImg = (g, cls = '') => `<img class="icon-img ${cls}" src="${gemIcon(g)}" alt="">`;
+// Existencias de esta media hora: 5 gemas distintas que cambian solas.
+function jewelShop() {
+  const now = Date.now(), have = profile.rough || 0;
+  return `<div class="muted tab-help">Cada gema da un efecto nuevo a una habilidad cuando la engarzas en tu equipo. Se pagan con gemas en bruto, que se ganan en la Horda sin fin.</div>
+    <div class="gem-timer">Nuevas gemas en <b id="gem-left">${clock(shopLeft(now) / 1000)}</b></div>
+    <div class="gem-list">${shopStock(profile, now).map((g, i) => `
+      <div class="gem-card ${g.sold ? 'sold' : ''}" style="--gc:${GEMS[g.id].color}">${gemImg(g)}
+        <div><b>${gemName(g)}</b><span>${gemText(g, skillsOf())}</span></div>
+        <button class="smith" data-buy="${i}" data-period="${shopPeriod(now)}" ${g.sold || have < g.price ? 'disabled' : ''}>${g.sold ? 'Vendida' : `${g.price}${roughIcon()}`}</button></div>`).join('')}</div>
+    ${ownedGems(profile).length ? `<h3>Gemas sin engarzar</h3>${gemStrip()}` : ''}`;
+}
+function gemStrip() {
+  const list = ownedGems(profile);
+  return list.length ? `<div class="orb-strip">${list.map((g) => `<div class="orb-stack" title="${gemName(g)}. ${gemText(g, skillsOf())}" style="border-color:${GEMS[g.id].color}">${gemImg(g)}<span class="cnt">${g.n}</span></div>`).join('')}</div>`
+    : '<div class="muted">No tienes gemas sin engarzar.</div>';
+}
+// Lo que el Joyero puede hacer con el objeto elegido.
+function gemBox(it) {
+  if (!it.socket) return '<div class="muted" style="margin-top:8px">Este objeto no tiene engarce.</div>';
+  if (it.gem) return `<div class="upgrade-box"><button id="btn-extract" class="smith" ${(profile.rough || 0) < EXTRACT_COST ? 'disabled' : ''}>Sacar la gema · ${EXTRACT_COST}${roughIcon()}</button></div>`;
+  const list = ownedGems(profile);
+  if (!list.length) return '<div class="muted" style="margin-top:8px">No tienes gemas. Compra una en la otra pestaña.</div>';
+  const worn = Object.values(profile.equipped).filter((x) => x && x.gem).map((x) => x.gem.id);
+  return `<div class="gem-list">${list.map((g, i) => `<div class="gem-card" style="--gc:${GEMS[g.id].color}">${gemImg(g)}
+    <div><b>${gemName(g)}${g.n > 1 ? ` ×${g.n}` : ''}</b><span>${gemText(g, skillsOf())}</span>${worn.includes(g.id) ? '<span class="warn">Ya llevas una igual: solo cuenta la mejor.</span>' : ''}</div>
+    <button class="smith" data-gem="${i}">Engarzar</button></div>`).join('')}</div>`;
+}
+// Cuenta atrás de la tienda; al llegar a cero se muestran las gemas nuevas.
+let shownPeriod = shopPeriod();
+setInterval(() => {
+  const p = shopPeriod(), el = $('gem-left');
+  if (panel === 'joyero' && jewelTab === 'comprar') { if (p !== shownPeriod) renderHub(); else if (el) el.textContent = clock(shopLeft() / 1000); }
+  shownPeriod = p;
+}, 1000);
+
 // Montones de Susurros del personaje (no ocupan casillas del inventario).
 function orbStrip() {
   return `<div class="orb-strip">${Object.entries(ORBS).map(([q, o]) => `<div class="orb-stack ${orbCount(profile, q) ? '' : 'empty'}" title="${o.name}" style="border-color:${o.color}"><img class="icon-img" src="${orbIcon(q)}" alt=""><span class="cnt">${orbCount(profile, q)}</span></div>`).join('')}</div>`;
@@ -1053,18 +1115,19 @@ function itemCard(it, extra = '', opts = {}) {
   if (it.slot === 'arma') main = `<div class="main">${effMin(it)}–${effMax(it)} daño</div>`;
   else if (it.baseArmor) main = `<div class="main">${effArmor(it)} armadura</div>`;
   return `<div class="item-card">
-    <div class="name" style="color:${R.color}"><img class="icon-img small" src="${itemIcon(it.slot, it.rarity, it.cls)}" alt=""> ${it.name}${it.up ? ` <span class="up">+${it.up}</span>` : ''}</div>
+    <div class="name" style="color:${R.color}"><img class="icon-img small" src="${itemIconOf(it)}" alt=""> ${it.name}${it.up ? ` <span class="up">+${it.up}</span>` : ''}</div>
     <div class="sub">${R.name} · ${SLOTS[it.slot]} · Nivel de objeto ${it.ilvl}</div>
     ${main}
     ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}${(() => { const r = affixRole(a); return r ? ` <span class="role ${roleFits(r, profile.cls) ? 'mine' : ''}">${roleName(r)}</span>` : ''; })()}</span>${opts.ench ? `<button data-ench="${i}" ${opts.orbs < 1 ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
     ${it.sealed ? `<div class="aff sealed ${opts.ench ? 'ench-row' : ''}"><span>Línea sellada · se abre con un ${ORBS.primigenio.name}</span>${opts.ench ? `<button id="btn-unseal" ${orbCount(profile, 'primigenio') < 1 ? 'disabled' : ''}>Abrir</button>` : ''}</div>` : ''}
+    ${it.gem ? `<div class="socket" style="color:${GEMS[it.gem.id].color}">${gemImg(it.gem, 'small')} <b>${gemName(it.gem)}</b><br>${gemText(it.gem, skillsOf())}</div>` : it.socket ? '<div class="socket">◇ Engarce vacío</div>' : ''}
     ${it.power ? `<div class="power">${powerText(it.power, profile.cls)}</div>` : ''}
     ${extra}
   </div>`;
 }
 
 function renderSelected(st) {
-  if (!selected) return `<div class="muted" style="margin-top:10px">${tab === 'equipo' ? 'Toca un objeto para ver detalles y compararlo.' : tab === 'herrero' ? (smithTab === 'transferir' ? 'Toca el objeto mejorado que quieres usar como origen.' : 'Toca un objeto para mejorarlo.') : 'Toca un objeto para encantarlo.'}</div>`;
+  if (!selected) return `<div class="muted" style="margin-top:10px">${tab === 'equipo' ? 'Toca un objeto para ver detalles y compararlo.' : tab === 'herrero' ? (smithTab === 'transferir' ? 'Toca el objeto mejorado que quieres usar como origen.' : 'Toca un objeto para mejorarlo.') : tab === 'joyero' ? 'Toca un objeto con engarce.' : 'Toca un objeto para encantarlo.'}</div>`;
   const sel = selectedItem();
   if (!sel) return '';
   if (tab === 'herrero' && smithTab === 'transferir') {
@@ -1092,6 +1155,7 @@ function renderSelected(st) {
       : `<div class="upgrade-box"><div>Mejorar a <b class="up">+${up + 1}</b>: ${preview}</div>
          <button id="btn-upgrade" class="smith" ${profile.gold < cost ? 'disabled' : ''}>Mejorar · ${fmt(cost)} oro</button></div>`);
   }
+  if (tab === 'joyero') return itemCard(sel, gemBox(sel));
   if (tab === 'encantador') {
     const O = ORBS[sel.rarity], have = orbCount(profile, sel.rarity);
     const none = !sel.affixes.length ? '<div class="muted" style="margin-top:8px">Este objeto no tiene atributos que cambiar.</div>' : '';

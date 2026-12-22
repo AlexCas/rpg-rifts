@@ -248,6 +248,42 @@ export function decor(P, hex) {
     g.line([cx - 4, 14], [cx - 6, 34], D.st4);
     g.px(cx + 5, 30, D.g4); g.px(cx - 7, 44, D.g3);
   })];
+  // ---- Puesto del Joyero: toldo a rayas sobre dos postes, con faroles de gema que se mecen ----
+  out.toldo = many(6, 84, 62, (g, i, ph) => {
+    for (const x of [8, 73]) { g.rect(x, 14, x + 3, 61, D.w3); g.line([x, 14], [x, 61], D.w5); g.rect(x - 2, 58, x + 5, 61, D.st3); }
+    g.rect(11, 20, 73, 24, D.w1); // viga del fondo
+    // Tela: franjas violetas y crema que terminan en ondas.
+    for (let k = 0; k < 10; k++) {
+      const x0 = 10 + k * 6.4, x1 = x0 + 6.4, b0 = 2 + k * 8, b1 = b0 + 8, c = k % 2;
+      g.poly([[x0, 3], [x1, 3], [b1, 18], [b0, 18]], c ? D.c3 : '#5a2a7a');
+      g.blob((b0 + b1) / 2, 18, 3.9, c ? D.c2 : '#43205e', 0.8);
+      g.line([x0 + 1, 4], [b0 + 1, 17], c ? D.c4 : '#7a44a0');
+    }
+    g.rect(9, 1, 75, 3, D.w3); g.line([9, 1], [75, 1], D.w5);
+    // Gemas colgadas.
+    for (const [x, c, l, d] of [[20, '#d02a34', '#ff9a90', 0], [34, '#2a70e0', '#a8d8ff', 2], [50, '#20a858', '#a0ffc0', 4], [64, '#e0a020', '#fff0a0', 1]]) {
+      const s = Math.sin(ph + d) * 1.2, y = 29 + (d % 2) * 3;
+      g.line([x, 21], [x + s, y - 4], D.m2);
+      g.poly([[x + s, y - 4], [x + s + 3, y], [x + s, y + 4], [x + s - 3, y]], c); g.line([x + s - 1, y - 2], [x + s - 2, y], l);
+    }
+  });
+  // ---- Mostrador del Joyero: terciopelo con gemas expuestas, balanza y cofrecito ----
+  out.mostrador = many(6, 60, 30, (g, i, ph) => {
+    g.rect(3, 12, 57, 29, D.w2); g.line([3, 12], [57, 12], D.w4);
+    for (let x = 9; x < 57; x += 9) g.line([x, 14], [x, 28], D.w1);
+    g.rect(1, 8, 59, 12, D.w3); g.line([1, 8], [59, 8], D.w5);
+    g.poly([[12, 7], [48, 7], [51, 11], [9, 11]], '#4a1a5a'); g.poly([[24, 11], [36, 11], [36, 20], [30, 24], [24, 20]], '#4a1a5a'); // paño
+    g.line([12, 7], [48, 7], '#7a3a90'); g.line([24, 20], [30, 24], '#d0a030'); g.line([30, 24], [36, 20], '#d0a030');
+    g.poly([[30, 13], [33, 16], [30, 20], [27, 16]], '#40c8e0'); g.px(29, 15, D.b4);
+    [['#d02a34', '#ff9a90'], ['#2a70e0', '#a8d8ff'], ['#20a858', '#a0ffc0'], ['#a040e0', '#e8b8ff'], ['#e0a020', '#fff0a0']].forEach(([c, l], k) => {
+      const x = 16 + k * 7;
+      g.poly([[x - 2.5, 7], [x - 1, 5], [x + 1.5, 5], [x + 3, 7], [x, 10]], c); g.px(x - 1, 6, l);
+      if (Math.floor((ph / TAU) * 6 + 0.5) % 6 === k) { g.px(x, 3, D.v5); g.line([x - 1, 4], [x + 1, 4], D.v5); g.px(x, 5, D.v5); }
+    });
+    // Balanza a la derecha y cofrecito a la izquierda.
+    g.line([54, 8], [54, 1], '#c89020'); g.line([50, 2], [58, 2], '#e8b840'); g.line([49, 5], [52, 5], '#c89020'); g.line([56, 5], [59, 5], '#c89020');
+    g.rect(2, 3, 9, 8, D.w4); g.line([2, 3], [9, 3], D.w5); g.px(5, 5, '#ffd040'); g.px(6, 5, '#ffd040');
+  });
   out.pergamino = [one(10, 12, (g) => {
     g.rect(2, 2, 8, 10, D.pa1); g.line([2, 2], [8, 2], D.pa2);
     g.line([1, 1.5], [9, 1.5], D.pa0, 2); g.line([1, 10.5], [9, 10.5], D.pa0, 2);
