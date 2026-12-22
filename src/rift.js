@@ -7,6 +7,7 @@ import { generateMap } from './map.js';
 import { rollItem, armorReduction, RARITY, isMythic, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
 import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTileOf, orbTile, ctx2d, makeCanvas } from './sprites.js';
 import { gemValue } from './gemas.js';
+import { necromancer } from './necromancer.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -45,6 +46,7 @@ export class Rift {
     this.drops = [];
     this.pylons = [];
     this.effects = [];
+    this.minions = []; // esqueletos del Necromancer
     this.shake = 0;
     this.guardian = null;
     this.endTimer = -1;
@@ -317,6 +319,7 @@ export class Rift {
     if (this.flowT <= 0) { this.computeFlow(); this.flowT = 0.35; }
     this.updatePlayer(dt);
     this.updateGemFx(dt);
+    this.updateMinions(dt);
     this.updateMonsters(dt);
     this.updateProjectiles(dt);
     this.updateHazards(dt);
@@ -342,7 +345,7 @@ export class Rift {
     if (i === 0) return 0;
     if (i === 5) return sk.cd;
     const cdr = 1 - st.cdr / 100;
-    const talCd = { nova: 0.7 * this.tal('e4'), dash: 0.3 * this.tal('v2'), shout: 0.8 * this.tal('b4'), laser: 0.3 * this.tal('l2') }[sk.id] || 0;
+    const talCd = { nova: 0.7 * this.tal('e4'), dash: 0.3 * this.tal('v2'), shout: 0.8 * this.tal('b4'), laser: 0.3 * this.tal('l2'), shadowstep: 0.4 * this.tal('n4'), grasp: 0.4 * this.tal('h4'), raise: 0.4 * this.tal('c2') }[sk.id] || 0;
     const eternal = i !== 4 && p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
     // Enfriamiento del dash (ranura 2): atributo propio, se suma a la reducción general.
     const dash = i === 2 ? 1 - (st.dashCd || 0) / 100 : 1;
@@ -454,7 +457,7 @@ export class Rift {
     // Qué ranuras se activan este fotograma.
     let basic = inp.mouse.left || inp.pressed.has('click0');
     if (inp.auto && target) {
-      const reach = this.cls === 'monje' ? this.fistRange() : this.slashRange();
+      const reach = this.cls === 'monje' ? this.fistRange() : this.cls === 'necromancer' ? this.reapRange() : this.slashRange();
       basic = !this.C.melee || dist2(target.x, target.y, p.x, p.y) < (reach + target.r + 10) ** 2;
     }
     const want = [
@@ -475,6 +478,8 @@ export class Rift {
     this.C.skills.forEach((sk, i) => {
       if (!want[i] || p.cd[sk.id] > 0 || p.leap || p.charge) return;
       if (p.rooted > 0 && (i === 2 || sk.id === 'bell')) return;
+      // Estallido de Huesos sin esqueletos: no se gasta.
+      if (sk.id === 'detonate' && !this.minions.length) { this.text(p.x, p.y - 34, 'Sin esqueletos', '#a0ffd0', 13); return; }
       p.cd[sk.id] = i === 0 ? 1 / (st.attacksPerSec * aspdMult) : this.skillCd(i);
       const from = { x: p.x, y: p.y };
       this.useSkill(sk.id, ctx);
@@ -743,6 +748,12 @@ export class Rift {
         this.onMessage('¡Mantra!', '#ffe080');
         this.effects.push({ kind: 'ring', x: p.x, y: p.y, r: 60, t: 0.45, max: 0.45, color: '#ffe080' });
         break;
+      // ----- Necromancer (necromancer.js) -----
+      case 'reap': this.necroReap(); break;
+      case 'grasp': this.necroGrasp(aim); break;
+      case 'shadowstep': this.necroStep(mx, my); break;
+      case 'raise': this.necroRaise(aim); break;
+      case 'detonate': this.necroDetonate(); break;
       // ----- Centinela -----
       case 'slash': {
         p.swingT = 0.22; p.atkAnim = 0.24;
@@ -844,7 +855,7 @@ export class Rift {
     if (i === 3 && (v = this.gem('amatista'))) {
       // Donde cae la habilidad: a distancia si se apunta, bajo el salto de la Campana o alrededor del jugador.
       let x = p.x, y = p.y;
-      if (p.leap) { x = p.leap.tx; y = p.leap.ty; } else if (id === 'barrage') {
+      if (p.leap) { x = p.leap.tx; y = p.leap.ty; } else if (id === 'raise') { x = p.castPos.x; y = p.castPos.y; } else if (id === 'barrage') {
         const d = Math.min(450, Math.hypot(aim.x - p.x, aim.y - p.y));
         x += Math.cos(p.facing) * d; y += Math.sin(p.facing) * d;
       }
@@ -958,7 +969,7 @@ export class Rift {
     m.burnDps = m.burnT > 0 ? Math.max(m.burnDps, dps) : dps;
     m.burnT = Math.max(m.burnT || 0, t);
   }
-  playerBlast(x, y, r, coef, color, area, freeze = 0, fx = null) {
+  playerBlast(x, y, r, coef, color, area, freeze = 0, fx = null, fxOpts = {}) {
     for (const m of this.monsters) {
       if (dist2(m.x, m.y, x, y) < (r + m.r) ** 2) {
         this.damageMonster(m, this.rollDamage(coef, m, area), { kb: 180, from: { x, y } });
@@ -966,7 +977,7 @@ export class Rift {
         if (freeze && m.guardian) m.slow = Math.max(m.slow, freeze);
       }
     }
-    if (fx && SPR.fx && SPR.fx[fx]) this.fx(fx, x, y, r, 0.5);
+    if (fx && SPR.fx && SPR.fx[fx]) this.fx(fx, x, y, r, 0.5, fxOpts);
     else this.effects.push({ kind: 'ring', x, y, r, t: 0.35, max: 0.35, color });
   }
   // Efecto animado de Codixel que cubre un radio r durante 'life' segundos.
@@ -991,6 +1002,7 @@ export class Rift {
     if (st.powers.has('escarcha') && m.frozen > 0) d *= 1.4;
     if (p.buffs.fury > 0) d *= this.cls === 'centinela' ? 1.3 : this.cls === 'arcanista' ? 1.5 : 1;
     if (m.vuln > 0) d *= 1.15;
+    if (m.rotT > 0) d *= 1 + 0.05 * this.tal('h5');
     if (m.mark > 0) d *= 1.15 + 0.05 * this.tal('j4');
     if (this.tal('p5') && p.fervor >= FERVOR_MAX) d *= 1 + 0.05 * this.tal('p5');
     if (p.sunT > 0) d *= 1 + this.gem('citrino') / 100;
@@ -1156,6 +1168,8 @@ export class Rift {
       this.text(p.x + rand(-6, 6), p.y - 40, 'Bloqueado', '#ffe8a0', 12);
     }
     d *= 1 - (this.st.dr || 0) / 100;
+    // Guardia de hueso (c3): cada esqueleto en pie amortigua los golpes.
+    if (this.tal('c3')) d *= 1 - 0.03 * this.minions.length;
     if (kind === 'proj') d *= 1 - (this.st.projDef || 0) / 100;
     else if (kind === 'dot') d *= 1 - (this.st.res || 0) / 100;
     // Espinas (b3)
@@ -1217,6 +1231,7 @@ export class Rift {
       m.strikeT = Math.max(0, (m.strikeT || 0) - dt);
       m.slow = Math.max(0, m.slow - dt);
       if (m.vuln > 0) m.vuln -= dt;
+      if (m.rotT > 0) m.rotT -= dt;
       if (m.mark > 0) m.mark -= dt;
       if (m.burnT > 0) {
         m.burnT -= dt;
@@ -1560,6 +1575,7 @@ export class Rift {
       if (h.t > 0) {
         h.t -= dt;
         if (h.t <= 0) {
+          if (h.pit) { if (h.kind === 'grasp') this.graspErupt(h); else this.summonBones(h.x, h.y); continue; }
           if (h.owner === 'player') {
             for (const m of this.monsters) {
               if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.damageMonster(m, this.rollDamage(h.coef, m, h.area), { kb: 200, from: h });
@@ -1822,7 +1838,8 @@ export class Rift {
     // Peligros en el suelo
     for (const h of this.hazards) {
       ctx.save();
-      if (h.t > 0) {
+      if (h.pit) this.renderPit(ctx, h, now);
+      else if (h.t > 0) {
         const k = 1 - h.t / h.max;
         ctx.strokeStyle = h.color; ctx.lineWidth = 3; ctx.globalAlpha = 0.85;
         ctx.setLineDash([6, 6]);
@@ -1980,6 +1997,8 @@ export class Rift {
     }
     // Decorado con volumen (Horda): se ordena con las criaturas para poder pasar por detrás.
     for (const o of this.props || []) if (o.x > camX - 80 && o.x < camX + W + 80 && o.y > camY - 20 && o.y < camY + H + 120) ents.push(o);
+    for (const s of this.minions) ents.push(s);
+    for (const h of this.hazards) if (h.kind === 'grasp' && h.t <= 0) ents.push(h);
     ents.push(p);
     ents.sort((a, b) => a.y - b.y);
 
@@ -1997,6 +2016,8 @@ export class Rift {
     for (const e of ents) {
       if (e === p) { this.renderPlayer(ctx, now); continue; }
       if (e.prop) { this.renderProp(ctx, e); continue; }
+      if (e.minion) { this.renderMinion(ctx, e, now); continue; }
+      if (e.kind === 'grasp') { this.renderHand(ctx, e); continue; }
       const m = e;
       ctx.save();
       // Telegrafía de golpes
@@ -2120,6 +2141,7 @@ export class Rift {
         drawFx(ctx, orbName, Math.floor(now * 16) % os.frames.length, pr.x, pr.y, sc);
         continue;
       }
+      if (pr.spectral) { this.renderSpectral(ctx, pr, now); continue; }
       if (pr.holy) {
         // Onda de luz del Monje: media luna dorada con núcleo blanco.
         const a = Math.atan2(pr.vy, pr.vx);
@@ -2142,14 +2164,14 @@ export class Rift {
     // Efectos
     for (const e of this.effects) {
       ctx.save();
-      if (e.kind === 'ring') {
+      if (this.renderNecroFx(ctx, e, now)) { /* dibujado */ } else if (e.kind === 'ring') {
         const k = 1 - e.t / e.max;
         ctx.globalAlpha = 1 - k; ctx.strokeStyle = e.color; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.6 + 0.4 * k), 0, Math.PI * 2); ctx.stroke();
       } else if (e.kind === 'fx') {
         const set = SPR.fx[e.name], n = set.frames.length;
         const k = 1 - e.t / e.max;
-        const fr = e.loop ? Math.floor(k * n * e.loop) % n : Math.min(n - 1, Math.floor(k * n));
+        const fr = e.loop ? Math.floor(k * n * e.loop) % n : Math.min(n - 1, Math.floor((e.rev ? 1 - k : k) * n));
         if (e.follow) { e.x = p.x; e.y = p.y - (e.name === 'heal' ? 14 : 6); }
         if (e.name === 'whirl' || e.name === 'ice' || e.name === 'heal' || e.add) ctx.globalCompositeOperation = 'lighter';
         if (e.name === 'dust') ctx.globalAlpha = 0.55;
@@ -2296,6 +2318,7 @@ export class Rift {
       ctx.restore();
       return;
     }
+    if (p.vanish > 0) return; // bajo las sombras (Paso de Sombras)
     ctx.save();
     if (p.shield > 0) {
       ctx.strokeStyle = '#9fe8ff'; ctx.lineWidth = 2; ctx.globalAlpha = 0.5 + 0.3 * Math.min(1, p.shield / (p.maxHp * 0.25));
@@ -2315,7 +2338,7 @@ export class Rift {
         ctx.fillStyle = k % 2 ? '#ffe080' : '#ffb040'; ctx.fillRect(Math.round(bx) - 2, Math.round(by) - 2, 4, 4);
       }
     }
-    if (p.buffs.ira > 0 || (p.buffs.fury > 0 && this.cls !== 'monje')) {
+    if (p.buffs.ira > 0 || (p.buffs.fury > 0 && this.cls !== 'monje' && this.cls !== 'necromancer')) {
       ctx.fillStyle = this.cls !== 'arcanista' && p.buffs.fury > 0 ? 'rgba(255,170,60,0.28)' : 'rgba(255,40,40,0.25)';
       const pr = 22 + Math.sin(now * 8) * 3;
       ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, pr, pr * 0.4, 0, 0, Math.PI * 2); ctx.fill();
@@ -2399,6 +2422,9 @@ export class Rift {
     ctx.beginPath(); ctx.arc(this.player.x * k, this.player.y * k, 3, 0, Math.PI * 2); ctx.fill();
   }
 }
+
+// Las habilidades del Necromancer y sus esqueletos (src/necromancer.js) se mezclan en la clase.
+Object.assign(Rift.prototype, necromancer);
 
 export function fmt(n) {
   if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';

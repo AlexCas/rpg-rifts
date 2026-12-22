@@ -45,6 +45,15 @@ export const ART = {
       ['.....kkkkk......', '....kSSSSSk.....', '....kSSSSsk.....', '....ksesesk.....', '....ksssssk.....', '...kgkkkkkgk....', '..kOOgOOOgOOk...', '.kOOOOgOgOOkkkk.', '.kwkOOOgOOOkwwwk', '.kwkOrrrrrOkkkk.', '..kkOOOOOOOk....', '...kOOdOOOOk....', '...kOOdOOOOk....', '..kdOk...kOdk...', '..kbbk....kbbk..', '..kkk......kkk..'],
     ],
   },
+  // Necromancer: capucha violeta con ojos verdes, costillas de hueso y guadaña.
+  necromancer: {
+    pal: { k: K, p: '#221b32', P: '#4b3f68', q: '#6b5c8c', e: '#7dffc0', g: '#1f7a64', b: '#a89c7c', B: '#d8ceac', w: '#76563a', h: '#46c08c', m: '#35606a', M: '#46c08c', d: '#483238' },
+    frames: [
+      ['......kkkk..kkkk', '.....kpPPPk.kmmMk', '....kpPPqPkkwkkmM', '....kPkkkkPkwk.km', '....kPkekekkwk..k', '....kpkkkkpkwk...', '...kpgPPPPgkwk...', '..kpPkbBbBkhhk...', '..kpPkBbBbPkwk...', '.khkPkbBbBkkwk...', '.kgkpwbwwbwkwk...', '..k.kpPgPppkwk...', '....kpPgPppkwk...', '...kpp.kg.ppkk...', '...kdk....kdk....', '...kkk....kkk....'],
+      ['......kkkk..kkkk', '.....kpPPPk.kmmMk', '....kpPPqPkkwkkmM', '....kPkkkkPkwk.km', '....kPkekekkwk..k', '....kpkkkkpkwk...', '...kpgPPPPgkwk...', '..kpPkbBbBkhhk...', '..kpPkBbBbPkwk...', '.khkPkbBbBkkwk...', '.kgkpwbwwbwkwk...', '..k.kpPgPppkwk...', '....kpPgPppkwk...', '....kpPgPpk.k....', '....kdk.kdk......', '....kkk.kkk......'],
+      ['......kkkk..kkkk', '.....kpPPPk.kmmMk', '....kpPPqPkkwkkmM', '....kPkkkkPkwk.km', '....kPkekekkwk..k', '....kpkkkkpkwk...', '...kpgPPPPgkwk...', '..kpPkbBbBkhhk...', '..kpPkBbBbPkwk...', '.khkPkbBbBkkwk...', '.kgkpwbwwbwkwk...', '..k.kpPgPppkwk...', '....kpPgPppkwk...', '..kpp..kg..ppk...', '..kdk......kdk...', '..kkk......kkk...'],
+    ],
+  },
   // Gnarlo: necrófago encorvado de piel ocre.
   grunt: {
     pal: { k: K, o: '#8a5a32', O: '#b07a44', d: '#4e3020', r: '#ff3a2a', w: '#e8dcc0', c: '#d8d0b8' },
@@ -292,6 +301,7 @@ export const ART = {
 
 // Iconos de objetos (12x12). 't' y 'T' toman el color de la rareza.
 const ICONS = {
+  guadana: ['...kkkkkkk..', '.kkMMMMMMwk.', 'kMMmkkkkkwk.', 'kMkk...kwwk.', 'kk.....kwk..', '......kwwk..', '......kwk...', '.....kttk...', '.....kwk....', '....kwwk....', '....kwk.....', '....kk......'],
   nudillera: ['............', '............', '...kkkkkkk..', '..kMkMkMkMk.', '..kmkmkmkmk.', '..kmmmmmmmk.', '...kttttTk..', '...kttttk...', '....ktttk...', '....kttk....', '.....kk.....', '............'],
   rifle: ['............', '............', '............', '.......kkkkk', 'kkkkkkkMMMMk', 'kwwwwkmmmmkk', 'kwwkkmtkkk..', 'kwk..ktk....', 'kk...kk.....', '............', '............', '............'],
   espada: ['..........kk', '.........kmk', '........kmMk', '.......kmMk.', '......kmMk..', '.....kmMk...', '.k..kmMk....', '.kkkmMk.....', '..kttk......', '.kwkkk......', 'kwk..k......', 'kk..........'],
@@ -325,6 +335,11 @@ const SKILL_ICONS = {
   windstep: { pal: { k: K, a: '#6a8ab0', b: '#c8e4ff', c: '#ffffff' }, rows: ['............', '.kkkkkkk....', 'kcccccccck..', '.kkkkkkkbbk.', '.........bk.', '.kkkkkk..bk.', 'kbbbbbbk.bk.', '.kkkkkbbbk..', '.....kkkk...', '.kkkkkkkk...', 'kaaaaaaaak..', '.kkkkkkkk...'] },
   bell: { pal: { k: K, a: '#a06a10', b: '#ffc040', c: '#fff4c0' }, rows: ['.....kk.....', '....kbbk....', '...kbccbk...', '..kbbcbbbk..', '..kbbcbbbk..', '..kbbbbbbk..', '.kbbbbbbbbk.', 'kaaaaaaaaaak', '.kkkkkkkkkk.', '.....kk.....', '....kcck....', '.....kk.....'] },
   mantra: { pal: { k: K, a: '#a06a10', b: '#ffc040', c: '#fff4c0' }, rows: ['....kkkk....', '..kkbbbbkk..', '.kbbkkkkbbk.', '.kbk.cc.kbk.', 'kbk.cbbc.kbk', 'kbk.cbbc.kbk', 'kbk..cc..kbk', '.kbk....kbk.', '.kbbkkkkbbk.', '..kkbbbbkk..', '....kkkk....', '............'] },
+  reap: { pal: { k: K, a: '#1f7a64', b: '#46c08c', c: '#e0fff0', w: '#76563a' }, rows: ['...kkkkkk...', '.kkbbbbbbkk.', 'kbbccccbbwk.', 'kbcckkkkkwk.', 'kck...kwwk..', 'kk....kwk...', '.....kwwk...', '.....kwk....', '....kwwk....', '....kwk.....', '....kk......', '............'] },
+  grasp: { pal: { k: K, a: '#1f7a64', b: '#46c08c', c: '#f2ebce', d: '#a89c7c' }, rows: ['..k.k.k.....', '.kckckckk...', '.kckckckck..', '.kdkdkdkck..', 'kkkccccckk..', 'kckccccck...', '.kdcccck....', '..kkdcdk....', '.kkkdkdkkk..', 'kabbdkdbbak.', '.kaabbbaak..', '..kkkkkkk...'] },
+  shadowstep: { pal: { k: K, a: '#241a3c', b: '#5a4684', c: '#7dffc0' }, rows: ['....kkkk....', '...kbbbbk...', '..kbaaaabk..', '..kbacacbk..', '..kbaaaabk..', '.kbbaaaabk..', '.kbaaaaabbk.', 'kbaaaaaaabk.', 'kabakabaaak.', '.kkbk.kbkakk', '...k...k.kbk', '..........k.'] },
+  raise: { pal: { k: K, a: '#1f7a64', b: '#46c08c', c: '#f2ebce', d: '#a89c7c' }, rows: ['...kkkkk....', '..kcccccck..', '.kcccccccck.', '.kckkcckkck.', '.kckbcckbck.', '.kcccckcccdk', '..kccccccdk.', '..kkckckckk.', '...kdkdkdk..', '.kkkkkkkkkk.', 'kabbbbbbbbak', '.kkkkkkkkkk.'] },
+  detonate: { pal: { k: K, a: '#1f7a64', b: '#46e09c', c: '#f2ebce', d: '#e0fff0' }, rows: ['k....kk....k', 'kck..bb..kck', '.kck.bb.kck.', '..kkbddbkk..', '...bddddb...', '.bbddddddbb.', '.bbddddddbb.', '...bddddb...', '..kkbddbkk..', '.kck.bb.kck.', 'kck..bb..kck', 'k....kk....k'] },
   potion: { pal: { k: K, a: '#900818', b: '#ff3050', c: '#ffc0c8', g: '#a8a0b0', w: '#6b4a2a' }, rows: ['....kkkk....', '....kwwk....', '....kggk....', '...kg..gk...', '..kgbbbbgk..', '.kgbbcbbbgk.', '.kgbcbbbbgk.', '.kgbbbbbagk.', '.kgabbbaagk.', '..kgaaaagk..', '...kkkkkk...'] },
 };
 export function skillIcon(id) {
@@ -400,7 +415,7 @@ export const sprName = (cls) => (cls === 'arcanista' || !cls ? 'player' : cls);
 const iconCache = {};
 
 // Sprites base y variantes de color (élites y altares). El generador de arte (tools/build-art.mjs) usa la misma lista.
-export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'sucubo', 'necro', 'caballero', 'mandoble', 'jaula', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
+export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'necromancer', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'sucubo', 'necro', 'caballero', 'mandoble', 'jaula', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
 export const VARIANTS = {
   grunt_marcado: ['grunt', { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' }],
   archer_marcado: ['archer', { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' }],
@@ -463,7 +478,7 @@ export async function loadArt(base = 'assets/') {
       // Animaciones de jefes: ba_<sprite>_<animación> (por ejemplo ba_demonio_fly).
       const ba = name.match(/^ba_([a-z]+)_([a-z]+)$/);
       if (ba) { ((SPR.banim[ba[1]] = SPR.banim[ba[1]] || {}))[ba[2]] = setFromFrames(cut(m)); continue; }
-      const mm = name.match(/^(player|centinela|gunner|monje)_(idle|walk|attack)$/);
+      const mm = name.match(/^(player|centinela|gunner|monje|necromancer)_(idle|walk|attack)$/);
       if (mm) { (SPR.anim[mm[1]] = SPR.anim[mm[1]] || {})[mm[2]] = setFromFrames(cut(m)); continue; }
       if (SPR[name]) SPR[name] = setFromFrames(cut(m));
     }
@@ -538,7 +553,7 @@ export async function loadItemArt(base = 'assets/') {
   }
 }
 const RARITY_TINT = { comun: '#cfcfcf', magico: '#6a8cff', raro: '#f2e04a', mitico: '#e05cff', primigenio: '#ff4d5e' };
-const itemArt = (slot, cls) => (slot === 'arma' ? ({ centinela: 'espada', gunner: 'rifle', monje: 'nudillera' }[cls] || slot) : slot);
+const itemArt = (slot, cls) => (slot === 'arma' ? ({ centinela: 'espada', gunner: 'rifle', monje: 'nudillera', necromancer: 'guadana' }[cls] || slot) : slot);
 // Lienzo del icono de un objeto (o null si el arte no cargó).
 export function itemTile(slot, rarity, cls) {
   return (SPR.items && SPR.items[`${itemArt(slot, cls)}_${rarity}`]) || null;

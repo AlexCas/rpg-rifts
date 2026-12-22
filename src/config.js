@@ -156,6 +156,19 @@ export const CLASSES = {
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
     ],
   },
+  necromancer: {
+    name: 'Necromancer', role: 'Cuerpo a cuerpo', melee: true,
+    desc: 'Siega de cerca con la guadaña mientras los muertos pelean a su lado. Alza hasta 6 esqueletos y los hace estallar para dañar alrededor y recuperar vida.',
+    lifeMult: 1.3, armorMult: 1.25, baseAps: 1.9, basicCoef: 1.35, autoRange: 360,
+    skills: [
+      { id: 'reap', key: 'Clic izq.', name: 'Siega', cd: 0 },
+      { id: 'grasp', key: 'Clic der.', name: 'Garra del Osario', cd: 4 },
+      { id: 'shadowstep', key: 'Espacio', name: 'Paso de Sombras', cd: 3.5 },
+      { id: 'raise', key: 'Q', name: 'Alzar Esqueletos', cd: 4.5 },
+      { id: 'detonate', key: 'E', name: 'Estallido de Huesos', cd: 9 },
+      { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+    ],
+  },
 };
 
 // Fervor del Monje: cargas que da cada golpe de Puño Radiante y que gastan Palma y Campana.

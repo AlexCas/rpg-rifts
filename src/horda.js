@@ -105,6 +105,7 @@ const BASIC_LV = {
   centinela: { three: 'Un arco mucho más amplio y largo.', five: 'Cada Tajo lanza una onda de acero.', evo: ['Tajo del Coloso', 'Mucho más daño y velocidad, y mayor alcance.'] },
   gunner: { three: 'Dispara 3 balas en abanico.', five: 'Las balas atraviesan a las criaturas.', evo: ['Plomo infinito', 'Mucho más daño y velocidad de disparo.'] },
   monje: { three: 'Un arco mucho más amplio.', five: 'Cada golpe suelta una onda de luz.', evo: ['Puño del Alba', 'Mucho más daño y velocidad, y cada quinto golpe cae un rayo.'] },
+  necromancer: { three: 'Un arco mucho más amplio y largo.', five: 'Cada Siega lanza una medialuna espectral.', evo: ['Siega del Fin', 'Mucho más daño y velocidad, y remata a las criaturas malheridas.'] },
 };
 const SIG = {
   arcanista: { three: 'Deja el suelo ardiendo.', five: 'Suelta además 3 cometas.', evo: ['Cielo en llamas', 'Cae dos veces y cubre un área enorme.'], reach: 460, cd: 4,
@@ -115,6 +116,8 @@ const SIG = {
     tal: (l) => ({ l1: 2 * (l - 1), l3: l >= 3 ? 1 : 0, l5: l >= 5 ? 3 : 0, l4: l >= EVO ? 3 : 0 }) },
   monje: { three: 'Más alcance y las marcas saltan al morir.', five: 'Hace estallar las marcas.', evo: ['Juicio final', 'Golpea en las cuatro direcciones.'], reach: 140, cd: 2.8,
     tal: (l) => ({ j1: 2 * (l - 1), j2: l >= 3 ? 3 : 0, j3: l >= 3 ? 1 : 0, j6: l >= 5 ? 1 : 0 }) },
+  necromancer: { three: 'Cada mano deja un esqueleto que pelea a tu lado.', five: 'Brotan dos manos más a los lados.', evo: ['Necrópolis', 'La mano brota dos veces, cubre más y atrapa a las criaturas.'], reach: 380, cd: 3.2,
+    tal: (l) => ({ h1: 2 * (l - 1), hordeBones: l >= 3 ? 1 : 0, h6: l >= 5 ? 1 : 0, h2: l >= EVO ? 3 : 0, h3: l >= EVO ? 1 : 0 }) },
 };
 
 // Todas las armas que puede llevar una clase: { id: definición }.
@@ -471,9 +474,9 @@ export class Horde extends Rift {
     if (b >= 3) st.powers.add('torrente');
     if (b >= 5) st.powers.add('eco');
     st.talents = { ...(s ? SIG[this.cls].tal(s) : {}) };
-    if (evo) Object.assign(st.talents, { arcanista: { a2: 4 }, centinela: { s5: Math.max(4, st.talents.s5 || 0) }, monje: { p6: 1 } }[this.cls]);
+    if (evo) Object.assign(st.talents, { arcanista: { a2: 4 }, centinela: { s5: Math.max(4, st.talents.s5 || 0) }, monje: { p6: 1 }, necromancer: { n3: 1 } }[this.cls]);
     // Expansión también agranda la habilidad de clase.
-    const reach = { arcanista: 'a4', centinela: 's5', gunner: 'l4', monje: 'j2' }[this.cls];
+    const reach = { arcanista: 'a4', centinela: 's5', gunner: 'l4', monje: 'j2', necromancer: 'h2' }[this.cls];
     st.talents[reach] = (st.talents[reach] || 0) + P('expansion');
     const max = Math.round(B.maxHp * (1 + 0.15 * P('vigor'))), p = this.player;
     p.hp += Math.max(0, max - p.maxHp); p.maxHp = st.maxHp = max;
