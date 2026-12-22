@@ -1,5 +1,5 @@
 // NPC del campamento pintados con Codixel desde su hoja de referencia: el Herrero (martillando sobre
-// el yunque) y la Encantadora (encapuchada, con runas turquesa entre las manos). Miran a la derecha.
+// el yunque), la Encantadora (encapuchada, con runas turquesa entre las manos) y el Joyero (con su lupa). Miran a la derecha.
 import { brush, shader, cyc, lerp, ik } from './comun.mjs';
 
 const HR = {
@@ -152,5 +152,53 @@ export function encantadora(P, hex) {
     return shade(g.b);
   }
   const idle = cyc(8, (s, c, i, ph) => draw({ t: ph, breath: s > 0.3 ? -1 : 0, glow: 0.6 + 0.6 * Math.max(0, s), lift: Math.max(0, s), runes: Array.from({ length: 4 }, (_, k) => { const u = (i / 8 + k / 4) % 1; return [6 + k * 8 + Math.sin(u * 6 + k) * 2, G - 6 - u * 30, u < 0.3 ? EN.g3 : u < 0.7 ? EN.g1 : EN.g0]; }) }));
+  return { idle };
+}
+
+const JO = {
+  v0: '#16101a', v1: '#28202c', v2: '#3c3040', v3: '#524456', v4: '#6c5c6e',
+  c0: '#7a6a50', c1: '#b0a080', c2: '#dcd0b0',
+  s0: '#6a3a28', s1: '#b07858', s2: '#dca480', s3: '#f4c8a0',
+  b0: '#6a6a78', b1: '#a8a8b8', b2: '#dcdce8', b3: '#ffffff',
+  o0: '#6a4410', o1: '#8a6428', o2: '#b89048', gl: '#90b8c0',
+  r0: '#5a1420', r1: '#a02c3c', r2: '#d88a88',
+};
+// Anciano bajo y ancho, de barba blanca, chaleco ciruela apagado y lupa en un ojo: alza una gema a la luz y la examina.
+export function joyero(P, hex) {
+  const W = 44, H = 42, G = H - 2;
+  const shade = shader(P, hex, [['v0', 'v1', 'v2', 'v3', 'v4'], ['c0', 'c1', 'c2'], ['s0', 's1', 's2', 's3'], ['b0', 'b1', 'b2', 'b3'], ['o0', 'o1', 'o2']].map((r) => r.map((k) => JO[k])));
+  function draw({ breath: br = 0, lift = 0, spark = 0, turn = 0 }) {
+    const g = brush(P, hex, W, H), cx = 19, ny = G - 21 + br, hx = cx + 1, hy = G - 26 + br;
+    // Cuerpo: camisa crema, chaleco violeta con botones y faldón.
+    g.poly([[cx - 8, ny + 2], [cx + 8, ny + 2], [cx + 10, G], [cx - 10, G]], JO.v2);
+    g.poly([[cx - 2, ny + 1], [cx + 4, ny + 1], [cx + 3, G], [cx - 1, G]], JO.c1);
+    g.line([cx - 2, ny + 3], [cx - 1, G], JO.o1); g.line([cx + 4, ny + 3], [cx + 3, G], JO.o1);
+    g.line([cx - 9, G - 7], [cx + 9, G - 7], JO.v0, 2); g.rect(cx, G - 8, cx + 3, G - 5, JO.o2);
+    // Brazo lejano apoyado, con pinzas.
+    g.limb([cx - 6, ny + 4], [cx - 11, ny + 9], [cx - 8, ny + 14], 4, JO.v3, JO.v4);
+    g.blob(cx - 8, ny + 14, 1.8, JO.s2); g.line([cx - 7, ny + 14], [cx - 3, ny + 16], JO.b1);
+    // Cabeza grande, orejas, calva con pelo a los lados.
+    g.blob(hx - 6, hy + 1, 1.8, JO.s1); g.blob(hx + 6, hy + 1, 1.6, JO.s1);
+    g.blob(hx, hy, 5.8, JO.s2); g.blob(hx - 1, hy - 3, 3, JO.s3, 0.6);
+    g.blob(hx - 5.5, hy - 1.5, 2, JO.b1); g.blob(hx + 5.5, hy - 1.5, 1.8, JO.b1);
+    // Barba y bigote.
+    g.poly([[hx - 5.5, hy + 2], [hx + 5.5, hy + 2], [hx + 5, hy + 7], [hx + 1, hy + 12], [hx - 4, hy + 8]], JO.b2);
+    g.line([hx - 2, hy + 6], [hx - 1, hy + 9], JO.b1); g.line([hx + 2, hy + 5], [hx + 1.5, hy + 9], JO.b1);
+    g.line([hx - 3, hy + 3], [hx + 4, hy + 3], JO.b3); g.blob(hx + 1.5, hy + 1.5, 1.5, JO.s1); // nariz
+    g.px(hx - 2, hy - 0.5, JO.v0); g.line([hx - 3.5, hy - 2], [hx - 1, hy - 2], JO.b2); // ojo y ceja
+    // Lupa de joyero en el ojo derecho, con su cinta.
+    g.line([hx - 5, hy - 3.5], [hx + 5, hy - 2.5], JO.o0);
+    g.blob(hx + 3.5, hy - 1, 2.3, JO.o1); g.blob(hx + 3.7, hy - 1, 1.3, JO.gl); g.px(hx + 3, hy - 1.6, JO.b3);
+    // Brazo cercano: alza la gema a la altura del ojo.
+    const hand = [cx + 14, ny + 2 - lift];
+    g.limb([cx + 7, ny + 4], [cx + 12, ny + 9 - lift * 0.4], hand, 4, JO.v3, JO.v4);
+    g.blob(hand[0], hand[1], 2, JO.s2);
+    const gx = hand[0] + 1, gy = hand[1] - 5, w = 3.4 - turn * 1.4;
+    g.poly([[gx - w, gy], [gx - w * 0.5, gy - 3], [gx + w * 0.5, gy - 3], [gx + w, gy], [gx, gy + 4]], JO.r1);
+    g.poly([[gx, gy], [gx + w, gy], [gx, gy + 4]], JO.r0); g.px(gx - w * 0.4, gy - 2, JO.r2); g.px(gx - w * 0.6, gy - 1, JO.r2);
+    if (spark) { const n = spark; g.line([gx - n, gy - 3], [gx + n, gy - 3], JO.b3); g.line([gx, gy - 3 - n], [gx, gy - 3 + n], JO.b3); }
+    return shade(g.b);
+  }
+  const idle = cyc(8, (s, c, i) => draw({ breath: s > 0.3 ? -1 : 0, lift: Math.max(0, s) * 2, turn: 0.5 - 0.5 * Math.cos((i / 8) * Math.PI * 4), spark: [0, 1, 2, 1, 0, 0, 0, 0][i] }));
   return { idle };
 }

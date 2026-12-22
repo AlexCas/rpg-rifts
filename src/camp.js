@@ -1,32 +1,35 @@
-// El campamento: un mapa pequeño donde el jugador camina hasta el herrero, la encantadora y la grieta.
+// El campamento: un mapa pequeño donde el jugador camina hasta el herrero, la encantadora, el joyero y la grieta.
 import { SPR, drawSpr, sprName, CLASS_SCALE, ctx2d, makeCanvas } from './sprites.js';
 
 const T = 40;
-const W = 24, H = 16; // baldosas
+const N = 5; // filas del claro del norte (el Joyero); todo lo demás queda N baldosas más abajo
+const W = 24, H = 16 + N; // baldosas
 export const CAMP_W = W * T, CAMP_H = H * T;
 
 // Disposición según la hoja de referencia del campamento: el taller del Herrero a la izquierda, la Grieta
 // de Umbra en el centro, el arco del Asalto entre dos estatuas al norte, la Encantadora sobre su plaza de
-// piedra a la derecha, tiendas arriba a la derecha y la fogata abajo.
-const GX = 12 * T, GY = 7.4 * T; // centro del estrado de la Grieta
-const PX = 8.4 * T, PY = 4.3 * T; // base del arco del Asalto
-const HX = 5 * T, HY = 9.5 * T; // Herrero (con su yunque)
-const EX = 17.7 * T, EY = 9.6 * T; // Encantadora
-const FX = 13 * T, FY = 12.6 * T; // fogata
+// piedra a la derecha, tiendas arriba a la derecha y la fogata abajo. Al norte de los arcos, el puesto del Joyero.
+const GX = 12 * T, GY = (7.4 + N) * T; // centro del estrado de la Grieta
+const PX = 8.4 * T, PY = (4.3 + N) * T; // base del arco del Asalto
+const HX = 5 * T, HY = (9.5 + N) * T; // Herrero (con su yunque)
+const EX = 17.7 * T, EY = (9.6 + N) * T; // Encantadora
+const FX = 13 * T, FY = (12.6 + N) * T; // fogata
 
-const UX = 15.8 * T, UY = 4.3 * T; // Umbral de la Horda
+const UX = 15.8 * T, UY = (4.3 + N) * T; // Umbral de la Horda
+const JX = 12 * T, JY = 4.3 * T; // Joyero, detrás de su mostrador
 
 // Lugares con los que se puede interactuar.
 const SPOTS = [
   { id: 'herrero', name: 'Herrero', hint: 'Mejorar equipo', x: HX + 10, y: HY, r: 85 },
   { id: 'encantador', name: 'Encantadora', hint: 'Cambiar atributos', x: EX + 20, y: EY, r: 85 },
+  { id: 'joyero', name: 'Joyero', hint: 'Comprar y engarzar gemas', x: JX, y: JY + 44, r: 85 },
   { id: 'grieta', name: 'Grieta del Velo', hint: 'Elegir profundidad', x: GX, y: GY, r: 95 },
   { id: 'asalto', name: 'Asalto a los antiguos', hint: 'Elegir antiguo', x: PX, y: PY + 10, r: 85 },
   { id: 'horda', name: 'Horda sin fin', hint: 'Sobrevivir a oleadas infinitas', x: UX, y: UY + 10, r: 75 },
 ];
 
 // Decorado: [sprite, x, y (base), radio de colisión, voltear]. Los sprites de Codixel van a escala 2.
-const PROPS = [
+const PROPS = [...[
   ['pared', 4.2 * T, 7.1 * T, 0], ['forja', 7 * T, 7.4 * T, 30], ['banco', 7.6 * T, 10.6 * T, 26],
   ['barril', 2.4 * T, 9.4 * T, 12], ['caja', 2.6 * T, 10.7 * T, 14], ['caja', 3.3 * T, 11.2 * T, 14], ['farol', 2.3 * T, 7.6 * T, 6],
   ['estatua', 10.6 * T, 4.4 * T, 18], ['estatua', 13.4 * T, 4.4 * T, 18],
@@ -37,15 +40,23 @@ const PROPS = [
   ['tronco', 11.2 * T, 12.4 * T, 20], ['tronco', 14.4 * T, 13.4 * T, 20], ['olla', 14.9 * T, 12.2 * T, 10], ['barril', 15.8 * T, 12.6 * T, 12],
   ['farol', 9.8 * T, 12.6 * T, 6], ['caja', 6.6 * T, 13.4 * T, 14], ['caja', 7.1 * T, 14.1 * T, 14],
   ['roca', 15.5 * T, 14.4 * T, 10], ['roca', 3.4 * T, 13.4 * T, 10], ['arbusto', 19.5 * T, 13.6 * T, 0], ['arbusto', 4.6 * T, 4.8 * T, 0],
+].map(([k, x, y, r]) => [k, x, y + N * T, r]),
+  // Claro del Joyero
+  ['toldo', JX, JY - 6, 0], ['mostrador', JX, JY + 26, 0], ['farol', 8.7 * T, 5.6 * T, 6], ['farol', 14.9 * T, 5.6 * T, 6],
+  ['caja', 9.2 * T, 3.9 * T, 14], ['barril', 14.9 * T, 4 * T, 12], ['tienda', 4.6 * T, 4.9 * T, 40], ['tienda', 19.6 * T, 4.4 * T, 40],
+  ['tronco', 6.6 * T, 6.4 * T, 20], ['roca', 17.2 * T, 6.6 * T, 10], ['roca', 2.6 * T, 6.6 * T, 10], ['arbusto', 7.2 * T, 3.4 * T, 0], ['arbusto', 17.1 * T, 3.5 * T, 0], ['arbusto', 21.6 * T, 7 * T, 0],
 ];
 // Si no carga el arte de Codixel, se usan los sprites viejos.
-const OLD = { pared: null, forja: 'forge', banco: 'table', barril: 'crate', caja: 'crate', farol: 'torch', estatua: 'rock', tienda: 'tent', mesa: 'table', cristal: 'candle', tronco: 'logs', olla: 'anvil', roca: 'rock', arbusto: null, pino: 'tree' };
+const OLD = { pared: null, forja: 'forge', banco: 'table', barril: 'crate', caja: 'crate', farol: 'torch', estatua: 'rock', tienda: 'tent', mesa: 'table', cristal: 'candle', tronco: 'logs', olla: 'anvil', roca: 'rock', arbusto: null, pino: 'tree', toldo: null, mostrador: 'table' };
 const TREES = [];
 for (let x = 0; x < W; x += 1.3) { TREES.push([x * T + 20, 1.3 * T, (x * 7) % 2]); TREES.push([x * T + 10, H * T + 0.2 * T, (x * 3) % 2]); }
 for (let y = 2.4; y < H - 1; y += 1.4) { TREES.push([0.5 * T, y * T, (y * 5) % 2]); TREES.push([W * T - 0.5 * T, y * T, (y * 3) % 2]); }
 
 // Suelo: tierra en los caminos y claros, losas en el taller y en la plaza de la Encantadora, hierba en el resto.
 function groundAt(tx, ty) {
+  if (tx >= 9 && tx <= 14 && ty >= 3 && ty <= 5) return 'losa'; // puesto del Joyero
+  if (tx >= 11 && tx <= 12 && ty >= 6 && ty < N + 3) return 'tierra'; // camino al norte
+  ty -= N;
   if (tx >= 2 && tx <= 8 && ty >= 7 && ty <= 11) return 'losa'; // taller
   if (tx >= 16 && tx <= 21 && ty >= 8 && ty <= 11) return 'losa'; // plaza de la Encantadora
   const dg = (tx + 0.5 - 12) ** 2 / 9 + (ty + 0.5 - 7.4) ** 2 / 5;
@@ -61,16 +72,18 @@ function groundAt(tx, ty) {
 export class Camp {
   constructor(cls) {
     this.cls = cls;
-    this.p = { x: 11.5 * T, y: 14 * T, r: 12, facing: -Math.PI / 2, animT: 0, moving: false };
+    this.p = { x: 11.5 * T, y: (14 + N) * T, r: 12, facing: -Math.PI / 2, animT: 0, moving: false };
     this.camX = this.p.x; this.camY = this.p.y;
     this.near = null;
     this.t = 0;
     this.shade = new Uint8Array(W * H).map((_, i) => (i * 2654435761) >>> 24);
     this.solids = PROPS.filter((p) => p[3]).map((p) => ({ x: p[1], y: p[2] - p[3] * 0.4, r: p[3] }));
-    for (let x = 1.6; x <= 6.8; x += 0.8) this.solids.push({ x: x * T, y: 6.9 * T, r: 14 }); // pared del taller
+    for (let x = 1.6; x <= 6.8; x += 0.8) this.solids.push({ x: x * T, y: (6.9 + N) * T, r: 14 }); // pared del taller
     this.solids.push({ x: GX, y: GY - 10, r: 34 }); // vórtice de la grieta
     this.solids.push({ x: PX - 36, y: PY - 6, r: 14 }, { x: PX + 36, y: PY - 6, r: 14 }); // pilares del arco
     this.solids.push({ x: UX - 36, y: UY - 6, r: 14 }, { x: UX + 36, y: UY - 6, r: 14 }); // pilares del Umbral
+    for (const dx of [-44, -22, 0, 22, 44]) this.solids.push({ x: JX + dx, y: JY + 14, r: 16 }); // mostrador
+    for (const dx of [-66, 66]) this.solids.push({ x: JX + dx, y: JY - 10, r: 10 }); // postes del toldo
     this.solids.push({ x: HX - 14, y: HY - 6, r: 14 }, { x: HX + 34, y: HY - 6, r: 16 }, { x: EX, y: EY - 6, r: 14 }); // NPC y yunque
   }
 
@@ -161,10 +174,14 @@ export class Camp {
       if (M && M.encantadora) drawSpr(ctx, M.encantadora.idle, fr(M.encantadora.idle, 6), EX, EY + 4, 2, false);
       else drawSpr(ctx, SPR.encantadora, Math.floor(t * 2 + 0.5) % 2, EX, EY, 3, true);
     } });
+    draw.push({ y: JY, f: () => {
+      if (M && M.joyero) drawSpr(ctx, M.joyero.idle, fr(M.joyero.idle, 5), JX, JY + 6, 2, false);
+      else drawSpr(ctx, SPR.herrero, Math.floor(t * 2) % 2, JX, JY, 3, false);
+    } });
     // Pergaminos que flotan alrededor de la mesa.
     if (C) for (let i = 0; i < 4; i++) {
-      const a = t * 0.6 + i * (Math.PI / 2), x = 19.6 * T + Math.cos(a) * 46, y = 8.4 * T + Math.sin(a) * 16 + Math.sin(t * 2 + i) * 5;
-      draw.push({ y: 9.9 * T + Math.sin(a) * 4, f: () => drawSpr(ctx, C.pergamino, 0, x, y, 2, i % 2 === 1, 1, 1, Math.sin(t * 1.5 + i) * 0.15) });
+      const a = t * 0.6 + i * (Math.PI / 2), x = 19.6 * T + Math.cos(a) * 46, y = (8.4 + N) * T + Math.sin(a) * 16 + Math.sin(t * 2 + i) * 5;
+      draw.push({ y: (9.9 + N) * T + Math.sin(a) * 4, f: () => drawSpr(ctx, C.pergamino, 0, x, y, 2, i % 2 === 1, 1, 1, Math.sin(t * 1.5 + i) * 0.15) });
     }
     draw.push({ y: GY + 20, f: () => this.renderRift(ctx, GX, GY) });
     draw.push({ y: PY, f: () => this.renderPortal(ctx) });
@@ -173,17 +190,17 @@ export class Camp {
     draw.push({ y: p.y, f: () => this.renderPlayer(ctx) });
     draw.sort((a, b) => a.y - b.y);
     for (const d of draw) d.f();
-    if (!C) { this.flame(ctx, FX, FY - 14, 1); this.flame(ctx, 7 * T, 7.4 * T - 18, 0.55); }
+    if (!C) { this.flame(ctx, FX, FY - 14, 1); this.flame(ctx, 7 * T, (7.4 + N) * T - 18, 0.55); }
 
     // Luces cálidas de la fogata, la forja y los faroles.
     ctx.globalCompositeOperation = 'lighter';
     const G = SPR.glow;
     const light = (x, y, s, a) => { ctx.globalAlpha = a; ctx.drawImage(G, x - G.width * s / 2, y - G.height * s / 2, G.width * s, G.height * s); };
     light(FX, FY - 20, 2.6, 0.75 + Math.sin(t * 11) * 0.08);
-    light(7 * T, 7.4 * T - 26, 1.5, 0.7 + Math.sin(t * 13) * 0.1);
+    light(7 * T, (7.4 + N) * T - 26, 1.5, 0.7 + Math.sin(t * 13) * 0.1);
     light(HX + 34, HY - 18, 0.8, 0.45 + Math.sin(t * 9) * 0.1);
     for (const [k, x, y] of PROPS) if (k === 'farol') light(x + 14, y - 58, 0.7, 0.55 + Math.sin(t * 7 + x) * 0.06);
-    light(4.2 * T + 2, 7.1 * T - 46, 0.5, 0.5);
+    light(4.2 * T + 2, (7.1 + N) * T - 46, 0.5, 0.5);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     // Brillo violeta de la grieta, turquesa de la mesa y azul del arco (tintes con 'lighter' sobre un círculo)
     ctx.globalCompositeOperation = 'lighter';
@@ -193,9 +210,10 @@ export class Camp {
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     };
     tint(GX, GY - 40, 160 + Math.sin(t * 2) * 10, 'rgba(120,60,210,0.38)');
-    tint(19.6 * T, 9.9 * T - 30, 80, 'rgba(70,220,200,0.32)');
-    tint(21.3 * T, 9.3 * T - 62, 40, 'rgba(80,240,230,0.35)');
+    tint(19.6 * T, (9.9 + N) * T - 30, 80, 'rgba(70,220,200,0.32)');
+    tint(21.3 * T, (9.3 + N) * T - 62, 40, 'rgba(80,240,230,0.35)');
     tint(EX + 10, EY - 34, 40, 'rgba(70,230,210,0.3)');
+    tint(JX, JY - 20, 120, 'rgba(255,160,70,0.14)');
     tint(PX, PY - 64, 110 + Math.sin(t * 2.4) * 8, 'rgba(70,110,255,0.32)');
     tint(UX, UY - 64, 110 + Math.sin(t * 2.9) * 8, 'rgba(255,70,40,0.3)');
     ctx.globalCompositeOperation = 'source-over';
@@ -208,7 +226,7 @@ export class Camp {
       ctx.font = '15px "Pixelify Sans", system-ui';
       ctx.textRendering = 'optimizeSpeed'; // sin ligaduras: «fi» se lee como una A
       ctx.textAlign = 'center';
-      const y = s.id === 'grieta' ? gy - 80 : s.id === 'asalto' || s.id === 'horda' ? s.y - 160 : s.y - 100 - Math.abs(Math.sin(t * 4)) * 4;
+      const y = s.id === 'grieta' ? gy - 80 : s.id === 'asalto' || s.id === 'horda' || s.id === 'joyero' ? s.y - 160 : s.y - 100 - Math.abs(Math.sin(t * 4)) * 4;
       const w = ctx.measureText(label).width + 18;
       ctx.fillStyle = 'rgba(10,6,14,0.85)'; ctx.fillRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);
       ctx.strokeStyle = '#e0b050'; ctx.lineWidth = 2; ctx.strokeRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);

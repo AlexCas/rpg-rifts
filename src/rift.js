@@ -5,7 +5,8 @@ import {
 } from './config.js';
 import { generateMap } from './map.js';
 import { rollItem, armorReduction, RARITY, isMythic, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
-import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTile, orbTile, ctx2d, makeCanvas } from './sprites.js';
+import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTileOf, orbTile, ctx2d, makeCanvas } from './sprites.js';
+import { gemValue } from './gemas.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -315,6 +316,7 @@ export class Rift {
     this.flowT -= dt;
     if (this.flowT <= 0) { this.computeFlow(); this.flowT = 0.35; }
     this.updatePlayer(dt);
+    this.updateGemFx(dt);
     this.updateMonsters(dt);
     this.updateProjectiles(dt);
     this.updateHazards(dt);
@@ -474,7 +476,9 @@ export class Rift {
       if (!want[i] || p.cd[sk.id] > 0 || p.leap || p.charge) return;
       if (p.rooted > 0 && (i === 2 || sk.id === 'bell')) return;
       p.cd[sk.id] = i === 0 ? 1 / (st.attacksPerSec * aspdMult) : this.skillCd(i);
+      const from = { x: p.x, y: p.y };
       this.useSkill(sk.id, ctx);
+      this.gemCast(i, sk.id, aim, from);
     });
     // Láser en preparación: se dispara al terminar el tiempo de lanzamiento.
     if (p.laserCast) {
@@ -554,6 +558,7 @@ export class Rift {
     }
     const hits = this.inCone(range, arc);
     for (const m of hits) this.damageMonster(m, this.rollDamage(coef, m, spin, 'melee'), { kb: step >= 2 ? 170 : 70, from: p });
+    for (const m of hits) this.gemHit(m);
     if (hits.length) {
       this.gainFervor(1 + (Math.random() < 0.15 * this.tal('p4') ? 1 : 0));
       this.shake = Math.max(this.shake, step >= 2 ? 3 : 1);
@@ -752,6 +757,7 @@ export class Rift {
           da = Math.atan2(Math.sin(da), Math.cos(da));
           if (Math.abs(da) > arc / 2 && d > m.r + p.r) continue;
           this.damageMonster(m, this.rollDamage(this.C.basicCoef * (1 + 0.08 * this.tal('s1')), m, false, 'melee'), { kb: 140, from: p });
+          this.gemHit(m);
           hit++;
         }
         if (hit) {
@@ -810,6 +816,96 @@ export class Rift {
         this.text(p.x, p.y - 30, `+${Math.round(p.maxHp * 0.6)}`, '#50ff70', 18);
         if (!this.fx('heal', p.x, p.y - 14, 34, 0.9, { follow: true, loop: 3 })) this.effects.push({ kind: 'ring', x: p.x, y: p.y, r: 40, t: 0.4, max: 0.4, color: '#50ff70' });
         break;
+    }
+  }
+
+  // ---------- Gemas engarzadas (gemas.js) ----------
+  // Valor de una gema del equipo, o 0 si no se lleva.
+  gem(id) { const q = this.st.gems && this.st.gems[id]; return q ? gemValue(id, q) : 0; }
+  // Efectos al usar la habilidad de la ranura i. from: dónde estaba el jugador antes de usarla.
+  gemCast(i, id, aim, from) {
+    const p = this.player;
+    let v;
+    if (i === 0 && (v = this.gem('topacio'))) {
+      p.stormN = (p.stormN || 0) + 1;
+      if (p.stormN >= 5 && this.gemChain(v)) p.stormN = 0;
+    }
+    if (i === 1 && (v = this.gem('zafiro'))) {
+      for (let k = 0, a0 = Math.random() * 6.3; k < v; k++) {
+        const b = a0 + (k / v) * Math.PI * 2;
+        this.projectiles.push({ x: p.x, y: p.y - 8, vx: Math.cos(b) * 460, vy: Math.sin(b) * 460, r: 7, coef: 0.9, life: 0.7, owner: 'player', pierce: false, hit: new Set(), color: '#c8f4ff', kind: 'proj', frost: true });
+      }
+    }
+    if (i === 2 && this.gem('esmeralda')) { p.trailT = 0.4; p.trail = from; this.venomCloud(from.x, from.y); }
+    if (i === 2 && this.gem('citrino')) {
+      p.sunT = 3;
+      this.effects.push({ kind: 'ring', x: p.x, y: p.y, r: 46, t: 0.35, max: 0.35, color: '#ff9a40' });
+    }
+    if (i === 3 && (v = this.gem('amatista'))) {
+      // Donde cae la habilidad: a distancia si se apunta, bajo el salto de la Campana o alrededor del jugador.
+      let x = p.x, y = p.y;
+      if (p.leap) { x = p.leap.tx; y = p.leap.ty; } else if (id === 'barrage') {
+        const d = Math.min(450, Math.hypot(aim.x - p.x, aim.y - p.y));
+        x += Math.cos(p.facing) * d; y += Math.sin(p.facing) * d;
+      }
+      this.hazards.push({ owner: 'player', vortex: true, x, y, r: 190, t: 0, max: v, life: v, tick: 0.3, color: '#b060ff' });
+    }
+    if (i === 5 && (v = this.gem('diamante'))) {
+      p.shield = Math.max(p.shield, p.maxHp * v / 100); p.shieldT = 6;
+      this.playerBlast(p.x, p.y, 140, 1, '#e8f4ff', true, 0, 'dust');
+      this.text(p.x, p.y - 48, 'Escudo', '#e8f4ff', 14);
+    }
+  }
+  // Rubí: un golpe del ataque básico puede estallar en llamas.
+  gemHit(m) {
+    const v = this.gem('rubi'), p = this.player;
+    if (!v || (p.rubyT || 0) > this.elapsed || Math.random() * 100 >= v) return;
+    p.rubyT = this.elapsed + 0.25;
+    this.playerBlast(m.x, m.y, 80, 1.5, '#ff6a3a', true, 0, 'comet');
+  }
+  // Topacio: rayo que salta de criatura en criatura. Devuelve false si no hay a quién.
+  gemChain(n) {
+    const hit = new Set();
+    let from = this.player, m = this.nearestTarget(420);
+    if (!m) return false;
+    while (m && hit.size < n) {
+      hit.add(m);
+      this.effects.push({ kind: 'zap', x: from.x, y: from.y - 10, x2: m.x, y2: m.y - 10, t: 0.22, color: '#ffe070' });
+      const at = { x: m.x, y: m.y };
+      this.damageMonster(m, this.rollDamage(1.8, m, false), { kb: 40, from });
+      from = at; m = null;
+      let bd = 240 * 240;
+      for (const o of this.monsters) {
+        const d = dist2(o.x, o.y, at.x, at.y);
+        if (o.hp > 0 && !hit.has(o) && d < bd && this.targetable(o)) { bd = d; m = o; }
+      }
+    }
+    return true;
+  }
+  venomCloud(x, y) {
+    this.hazards.push({ owner: 'player', venom: true, x, y, r: 46, t: 0, max: 3, life: 3, coef: this.gem('esmeralda') / 100, color: '#30d070' });
+  }
+  // Espectros del Ópalo: giran alrededor del jugador mientras dura el potenciador de la ranura 4.
+  spirits() {
+    const p = this.player, n = p.buffs.fury > 0 && !p.dead ? this.gem('opalo') : 0;
+    return Array.from({ length: n }, (_, k) => { const a = this.elapsed * 3.2 + (k / n) * Math.PI * 2; return { x: p.x + Math.cos(a) * 82, y: p.y - 6 + Math.sin(a) * 82 }; });
+  }
+  updateGemFx(dt) {
+    const p = this.player;
+    if (this.state === 'complete' || p.dead) return;
+    p.sunT = Math.max(0, (p.sunT || 0) - dt);
+    // Esmeralda: una nube cada 40 px recorridos durante el desplazamiento.
+    if (p.trailT > 0) {
+      p.trailT -= dt;
+      for (let d; (d = Math.hypot(p.x - p.trail.x, p.y - p.trail.y)) >= 40;) {
+        p.trail = { x: p.trail.x + (p.x - p.trail.x) / d * 40, y: p.trail.y + (p.y - p.trail.y) / d * 40 };
+        this.venomCloud(p.trail.x, p.trail.y);
+      }
+    }
+    for (const s of this.spirits()) for (const m of this.monsters) {
+      if (m.hp <= 0 || (m.spiritT || 0) > this.elapsed || dist2(m.x, m.y, s.x, s.y) > (m.r + 18) ** 2) continue;
+      m.spiritT = this.elapsed + 0.45;
+      this.damageMonster(m, this.rollDamage(1, m, true), { kb: 90, from: p });
     }
   }
 
@@ -897,6 +993,7 @@ export class Rift {
     if (m.vuln > 0) d *= 1.15;
     if (m.mark > 0) d *= 1.15 + 0.05 * this.tal('j4');
     if (this.tal('p5') && p.fervor >= FERVOR_MAX) d *= 1 + 0.05 * this.tal('p5');
+    if (p.sunT > 0) d *= 1 + this.gem('citrino') / 100;
     if (p.buffs.ira > 0) d *= 5;
     const critChance = st.crit + (m.frozen > 0 ? 6 * this.tal('e5') : 0);
     const crit = Math.random() < critChance / 100;
@@ -1027,6 +1124,7 @@ export class Rift {
     for (const d of this.drops) {
       if (d.kind === 'item') this.loot.push(d.item);
       else if (d.kind === 'gold') this.gold += d.amount;
+      else if (d.kind === 'rough') this.rough += d.amount;
       else if (d.kind === 'orb') this.orbs.push(d.q);
     }
     this.drops = [];
@@ -1422,6 +1520,8 @@ export class Rift {
             pr.hit.add(m);
             const hit = this.rollDamage(pr.coef, m, false, pr.kind);
             this.damageMonster(m, hit, { kb: 70, from: { x: pr.x - pr.vx, y: pr.y - pr.vy } });
+            if (pr.bolt || pr.bullet) this.gemHit(m);
+            if (pr.frost) m.slow = Math.max(m.slow, 1.5);
             if (pr.bolt) {
               if (this.tal('a2') && Math.random() < 0.1 * this.tal('a2')) this.burn(m, hit.amount * 0.3, 3);
               if (this.tal('e2') && !m.guardian) m.slow = Math.max(m.slow, 1.5);
@@ -1493,6 +1593,27 @@ export class Rift {
             this.fx('fire', h.x, h.y, h.r, 0.45);
             this.shake = Math.max(this.shake, 6);
           }
+        } else if (h.venom) {
+          // Nube de veneno (Esmeralda): las nubes que se pisan entre sí no suman daño.
+          for (const m of this.monsters) {
+            if (m.hp <= 0 || (m.venomT || 0) > this.elapsed || dist2(m.x, m.y, h.x, h.y) > (h.r + m.r) ** 2) continue;
+            m.venomT = this.elapsed + 0.5;
+            this.damageMonster(m, this.rollDamage(h.coef * 0.5, m, true), { kb: 0, from: h });
+          }
+        } else if (h.vortex) {
+          // Vórtice (Amatista): arrastra hacia el centro y daña cada 0.5 s. Los jefes y lo que está fijo no se mueven.
+          h.tick -= dt;
+          const hurt = h.tick <= 0;
+          if (hurt) h.tick = 0.5;
+          for (const m of this.monsters) {
+            const d = Math.hypot(h.x - m.x, h.y - m.y);
+            if (m.hp <= 0 || d > h.r + m.r) continue;
+            if (!m.guardian && !m.fixed && !m.invuln && d > 12) {
+              const s = Math.min(d, (m.elite === 'rare' ? 110 : 230) * dt) / d;
+              this.move(m, (h.x - m.x) * s, (h.y - m.y) * s);
+            }
+            if (hurt) this.damageMonster(m, this.rollDamage(0.5, m, true), { kb: 0, from: h });
+          }
         } else if (h.holy) {
           // Suelo consagrado: daña y ralentiza cada 0.5 s.
           h.tick -= dt;
@@ -1541,12 +1662,15 @@ export class Rift {
     if (p.dead) return;
     for (const d of this.drops) {
       d.bob += dt * 4;
-      const r = d.kind === 'item' ? 45 : d.kind === 'gold' || d.kind === 'orb' ? 80 : 55;
+      const r = d.kind === 'item' ? 45 : d.kind === 'gold' || d.kind === 'orb' || d.kind === 'rough' ? 80 : 55;
       if (dist2(p.x, p.y, d.x, d.y) < r * r) {
         d.taken = true;
         if (d.kind === 'gold') {
           this.gold += d.amount;
           this.text(p.x + rand(-10, 10), p.y - 34, `+${fmt(d.amount)} oro`, '#ffd23a', 12);
+        } else if (d.kind === 'rough') {
+          this.rough += d.amount;
+          this.text(p.x + rand(-10, 10), p.y - 34, `+${d.amount} gema${d.amount > 1 ? 's' : ''}`, '#90d0ff', 13);
         } else if (d.kind === 'orb') {
           this.orbs.push(d.q);
           this.text(p.x + rand(-10, 10), p.y - 40, `+1 ${ORBS[d.q].name}`, ORBS[d.q].color, 13);
@@ -1718,6 +1842,21 @@ export class Rift {
             ctx.fillStyle = '#ffe080'; ctx.fillRect(Math.round(mx) - 5, Math.round(my) - 5, 10, 10);
           }
         }
+      } else if (h.venom) {
+        ctx.globalAlpha = Math.min(0.8, h.life * 0.8);
+        if (!drawFx(ctx, 'venom', Math.floor(now * 9 + h.x) % 6, h.x, h.y, h.r / 18)) { ctx.fillStyle = h.color; ctx.beginPath(); ctx.arc(h.x, h.y, h.r * 0.8, 0, Math.PI * 2); ctx.fill(); }
+      } else if (h.vortex) {
+        // Vórtice: disco oscuro y tres brazos de píxeles que caen en espiral hacia el centro.
+        const fade = Math.min(1, h.life / 0.35, (h.max - h.life) / 0.2 + 0.2);
+        ctx.globalAlpha = 0.4 * fade; ctx.fillStyle = '#1a0830';
+        ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r * 0.8, h.r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+        for (let k = 0; k < 48; k++) {
+          const u = (k / 48 + now * 0.55) % 1, a = (k % 3) * 2.094 + u * 5 + now * 3, d = h.r * (1 - u), s = 3 + Math.round((1 - u) * 5);
+          ctx.globalAlpha = fade * Math.min(1, u * 3); ctx.fillStyle = k % 4 ? '#a050ff' : '#e0b0ff';
+          ctx.fillRect(Math.round(h.x + Math.cos(a) * d) - s / 2, Math.round(h.y + Math.sin(a) * d * 0.75) - s / 2, s, s);
+        }
+        ctx.globalAlpha = fade; ctx.fillStyle = '#08020f';
+        ctx.beginPath(); ctx.ellipse(h.x, h.y, 20, 15, 0, 0, Math.PI * 2); ctx.fill();
       } else if (h.holy) {
         // Suelo consagrado: círculo dorado con un anillo de runas que gira.
         const fade = Math.min(1, h.life / 0.5);
@@ -1787,6 +1926,15 @@ export class Rift {
       if (d.kind === 'gold') {
         this.drawSprite(ctx, SPR.gold, 0, d.x, d.y, 3, false);
         if (Math.sin(d.bob * 1.5) > 0.9) { ctx.fillStyle = '#fff8c0'; ctx.fillRect(Math.round(d.x) + 3, Math.round(d.y) - 14, 3, 3); }
+      } else if (d.kind === 'rough') {
+        // Gema en bruto (Horda): flota sobre un halo azul.
+        const y = d.y + 6 + Math.round(Math.sin(d.bob) * 3), big = d.amount > 1;
+        ctx.save();
+        ctx.globalAlpha = 0.35 + 0.15 * Math.sin(d.bob * 1.7); ctx.fillStyle = '#3a7ae0';
+        ctx.beginPath(); ctx.ellipse(d.x, d.y + 8, 14, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        if (SPR.hd && SPR.hd.gema) this.drawSprite(ctx, SPR.hd.gema, 0, d.x, y, big ? 4 : 3, false);
+        else { ctx.fillStyle = '#3a7ae0'; ctx.fillRect(d.x - 6, y - 12, 12, 12); }
       } else if (d.kind === 'globe') {
         this.drawSprite(ctx, SPR.globe, 0, d.x, d.y - Math.round(Math.sin(d.bob)) * 3, 3, false);
       } else if (d.kind === 'orb') {
@@ -1810,7 +1958,7 @@ export class Rift {
           grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, R.color + 'aa');
           ctx.fillStyle = grd; ctx.fillRect(d.x - 6, d.y - 160, 12, 160);
         }
-        const tile = itemTile(d.item.slot, d.item.rarity, d.item.cls);
+        const tile = itemTileOf(d.item);
         if (tile) ctx.drawImage(tile, Math.round(d.x - 20), Math.round(d.y - 20), 40, 40);
         else {
           ctx.fillStyle = '#000'; ctx.fillRect(d.x - 7, d.y - 7, 14, 14);
@@ -2091,6 +2239,7 @@ export class Rift {
       ctx.restore();
     }
 
+    for (const s of this.spirits()) if (!drawFx(ctx, 'soul', Math.floor(now * 12) % 4, s.x, s.y, 2)) { ctx.fillStyle = '#9af0e0'; ctx.fillRect(s.x - 6, s.y - 6, 12, 12); }
     this.renderOver(ctx, now);
 
     // Luz: antorchas, jugador, proyectiles

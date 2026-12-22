@@ -240,6 +240,26 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
 .gold-pop { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); color: #ffd23a; font-size: 28px; text-shadow: 3px 3px 0 #000; pointer-events: none; animation: goldpop 1.4s ease-out forwards; }
 @keyframes goldpop { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -60px); } }
 
+/* ---------- Joyero ---------- */
+.rough { color: #90d0ff; white-space: nowrap; }
+img.icon-img.rough-img { height: 1.15em; width: auto; vertical-align: -0.2em; image-rendering: pixelated; }
+#camp-gold .rough { margin-left: 10px; }
+.slot.dim { opacity: 0.3; }
+.item-card .socket { margin-top: 6px; line-height: 1.35; color: #a89ab8; }
+.gem-timer { margin: 6px 0 10px; font-size: 15px; color: #e6dccb; }
+.gem-timer b { color: #ffd23a; }
+.gem-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.gem-card { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; background: #1b1424; border: 2px solid var(--gc); }
+.gem-card > img { width: 44px; height: 44px; justify-self: center; }
+.gem-card b { display: block; font-size: 16px; font-weight: 600; color: var(--gc); }
+.gem-card span { display: block; font-size: 13px; line-height: 1.35; color: #cfc4dc; }
+.gem-card .warn { color: #ffb070; }
+.gem-card button { min-width: 74px; padding: 8px 10px; font-size: 14px; white-space: nowrap; }
+.gem-card.sold > :not(button) { opacity: 0.35; }
+.inv-side .gem-card { grid-template-columns: 36px 1fr; }
+.inv-side .gem-card > img { width: 34px; height: 34px; }
+.inv-side .gem-card button { grid-column: 1 / -1; }
+
 /* ---------- Opciones ---------- */
 .opt-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
 #imp-text { display: block; width: 100%; font: 16px monospace; background: #0b080e; border: 2px solid #3a2c48; color: #e6dccb; padding: 8px; resize: none; user-select: text; -webkit-user-select: text; }
@@ -278,7 +298,7 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
 /* ---------- Ventanas en horizontal (celular acostado y PC) ---------- */
 .inv-side:empty { display: none; }
 @media (orientation: landscape) and (min-width: 700px) {
-  .panel.modal[data-panel="equipo"], .panel.modal[data-panel="herrero"], .panel.modal[data-panel="encantador"], .panel.modal[data-panel="stats"] { width: min(980px, 96vw); }
+  .panel.modal[data-panel="equipo"], .panel.modal[data-panel="herrero"], .panel.modal[data-panel="encantador"], .panel.modal[data-panel="joyero"], .panel.modal[data-panel="stats"] { width: min(980px, 96vw); }
   .panel.modal[data-panel="clase"] { width: min(900px, 96vw); }
   .inv-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 36%); gap: 16px; align-items: start; }
   .inv-side { position: sticky; top: 0; }
