@@ -1830,6 +1830,8 @@ export class Rift {
       if (m.hidden || m.x < camX - 100 || m.x > camX + W + 100 || m.y < camY - 140 || m.y > camY + H + 100) continue;
       ents.push(m);
     }
+    // Decorado con volumen (Horda): se ordena con las criaturas para poder pasar por detrás.
+    for (const o of this.props || []) if (o.x > camX - 80 && o.x < camX + W + 80 && o.y > camY - 20 && o.y < camY + H + 120) ents.push(o);
     ents.push(p);
     ents.sort((a, b) => a.y - b.y);
 
@@ -1846,6 +1848,7 @@ export class Rift {
 
     for (const e of ents) {
       if (e === p) { this.renderPlayer(ctx, now); continue; }
+      if (e.prop) { this.renderProp(ctx, e); continue; }
       const m = e;
       ctx.save();
       // Telegrafía de golpes

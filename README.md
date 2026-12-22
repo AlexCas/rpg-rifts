@@ -93,6 +93,20 @@ Para probar desde la consola: `__game.startAssault('demonio' | 'sucubo' | 'necro
 
 Todos los efectos de los antiguos (explosiones, tajos, rayos, proyectiles, ondas, humo, veneno, runas de color, láseres y el ojo del miedo) son sprites animados generados con Codixel en `tools/build-art.mjs` (los `fx_` de la sección «Efectos de los antiguos»). Los avisos de las áreas (zonas rojas punteadas, conos y la luz) siguen siendo formas, para que se lean bien.
 
+## Horda sin fin
+
+Tercer portal del campamento (arco carmesí, arriba a la derecha): un modo roguelike de oleadas infinitas al estilo de los *survivors*. Su código está en `src/horda.js`.
+
+- **Desde cero**: el equipo, los talentos y la Ascensión no cuentan. Todas las partidas empiezan con la clase a rango 1 y su ataque básico.
+- **Las armas atacan solas**: el jugador se mueve y usa la habilidad de movilidad de su clase (Espacio o el botón).
+- **Gemas y niveles**: cada criatura suelta una gema. Al subir de nivel la partida se detiene y se elige una de 3 cartas (teclas 1, 2 y 3); hay 3 cambios de cartas por partida. Caben 5 armas y 5 pasivos, con 5 niveles cada uno.
+- **Armas**: el ataque básico, la habilidad secundaria de la clase y siete comunes (Runas orbitantes, Halo de Umbra, Tormenta, Esquirlas de hielo, Brasas, Guadaña errante y Almas en pena).
+- **Evoluciones**: un arma de nivel 5 evoluciona al abrir un cofre si se tiene su pasivo. La carta de cada arma dice cuál es.
+- **Oleadas**: las criaturas cambian cada minuto y crecen en número, vida y daño. Cada minuto llega un élite con un cofre; a mitad de minuto, un cerco; y cada cinco, el Heraldo del bestiario, tras el que se pasa al siguiente. Desde el minuto 10 la vida crece más rápido, y desde el 12 también el daño.
+- **Premio**: experiencia, oro, objetos y Susurros para el personaje, al nivel de su profundidad máxima. El récord (tiempo y eliminados) se guarda por clase en `profile.horde`.
+
+El equilibrio está en `HORDE` y las oleadas en `WAVES`. Para probar desde la consola: `__game.startHorde()`.
+
 ## Susurros y encantadora
 
 Los **Susurros** son orbes con cinco calidades, una por rareza de objeto: común, encantado, exaltado, mítico y primigenio. Se apilan aparte del inventario (fila «Susurros» bajo el inventario) y no ocupan casillas.

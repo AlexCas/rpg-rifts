@@ -14,12 +14,15 @@ const HX = 5 * T, HY = 9.5 * T; // Herrero (con su yunque)
 const EX = 17.7 * T, EY = 9.6 * T; // Encantadora
 const FX = 13 * T, FY = 12.6 * T; // fogata
 
+const UX = 15.8 * T, UY = 4.3 * T; // Umbral de la Horda
+
 // Lugares con los que se puede interactuar.
 const SPOTS = [
   { id: 'herrero', name: 'Herrero', hint: 'Mejorar equipo', x: HX + 10, y: HY, r: 85 },
   { id: 'encantador', name: 'Encantadora', hint: 'Cambiar atributos', x: EX + 20, y: EY, r: 85 },
   { id: 'grieta', name: 'Grieta del Velo', hint: 'Elegir profundidad', x: GX, y: GY, r: 95 },
   { id: 'asalto', name: 'Asalto a los antiguos', hint: 'Elegir antiguo', x: PX, y: PY + 10, r: 85 },
+  { id: 'horda', name: 'Horda sin fin', hint: 'Sobrevivir a oleadas infinitas', x: UX, y: UY + 10, r: 75 },
 ];
 
 // Decorado: [sprite, x, y (base), radio de colisión, voltear]. Los sprites de Codixel van a escala 2.
@@ -28,12 +31,12 @@ const PROPS = [
   ['barril', 2.4 * T, 9.4 * T, 12], ['caja', 2.6 * T, 10.7 * T, 14], ['caja', 3.3 * T, 11.2 * T, 14], ['farol', 2.3 * T, 7.6 * T, 6],
   ['estatua', 10.6 * T, 4.4 * T, 18], ['estatua', 13.4 * T, 4.4 * T, 18],
   ['tienda', 18.4 * T, 3.8 * T, 40], ['tienda', 21.2 * T, 5.4 * T, 40], ['tienda', 8.4 * T, 14.3 * T, 40],
-  ['caja', 16.6 * T, 5.6 * T, 14], ['barril', 17.3 * T, 6.2 * T, 12], ['barril', 16.5 * T, 6.6 * T, 12],
+  ['caja', 18.6 * T, 5.9 * T, 14], ['barril', 19.3 * T, 6.5 * T, 12], ['barril', 18.5 * T, 6.9 * T, 12],
   ['mesa', 19.6 * T, 9.9 * T, 30], ['cristal', 21.3 * T, 9.3 * T, 8], ['farol', 15.6 * T, 8 * T, 6],
   ['caja', 21.8 * T, 11.6 * T, 14], ['caja', 22.3 * T, 12.2 * T, 14],
   ['tronco', 11.2 * T, 12.4 * T, 20], ['tronco', 14.4 * T, 13.4 * T, 20], ['olla', 14.9 * T, 12.2 * T, 10], ['barril', 15.8 * T, 12.6 * T, 12],
   ['farol', 9.8 * T, 12.6 * T, 6], ['caja', 6.6 * T, 13.4 * T, 14], ['caja', 7.1 * T, 14.1 * T, 14],
-  ['roca', 15.5 * T, 14.4 * T, 10], ['roca', 3.4 * T, 13.4 * T, 10], ['arbusto', 19.5 * T, 13.6 * T, 0], ['arbusto', 4.6 * T, 4.8 * T, 0], ['arbusto', 15.5 * T, 3.4 * T, 0],
+  ['roca', 15.5 * T, 14.4 * T, 10], ['roca', 3.4 * T, 13.4 * T, 10], ['arbusto', 19.5 * T, 13.6 * T, 0], ['arbusto', 4.6 * T, 4.8 * T, 0],
 ];
 // Si no carga el arte de Codixel, se usan los sprites viejos.
 const OLD = { pared: null, forja: 'forge', banco: 'table', barril: 'crate', caja: 'crate', farol: 'torch', estatua: 'rock', tienda: 'tent', mesa: 'table', cristal: 'candle', tronco: 'logs', olla: 'anvil', roca: 'rock', arbusto: null, pino: 'tree' };
@@ -51,7 +54,7 @@ function groundAt(tx, ty) {
   if (ty >= 9 && ty <= 10 && tx >= 8 && tx <= 16) return 'tierra'; // taller ↔ plaza
   const df = (tx + 0.5 - 13) ** 2 / 6 + (ty + 0.5 - 12.6) ** 2 / 3;
   if (df < 1) return 'tierra'; // claro de la fogata
-  if (ty >= 4 && ty <= 5 && tx >= 7 && tx <= 14) return 'tierra'; // explanada del arco
+  if (ty >= 4 && ty <= 5 && tx >= 7 && tx <= 16) return 'tierra'; // explanada de los arcos
   return 'hierba';
 }
 
@@ -67,6 +70,7 @@ export class Camp {
     for (let x = 1.6; x <= 6.8; x += 0.8) this.solids.push({ x: x * T, y: 6.9 * T, r: 14 }); // pared del taller
     this.solids.push({ x: GX, y: GY - 10, r: 34 }); // vórtice de la grieta
     this.solids.push({ x: PX - 36, y: PY - 6, r: 14 }, { x: PX + 36, y: PY - 6, r: 14 }); // pilares del arco
+    this.solids.push({ x: UX - 36, y: UY - 6, r: 14 }, { x: UX + 36, y: UY - 6, r: 14 }); // pilares del Umbral
     this.solids.push({ x: HX - 14, y: HY - 6, r: 14 }, { x: HX + 34, y: HY - 6, r: 16 }, { x: EX, y: EY - 6, r: 14 }); // NPC y yunque
   }
 
@@ -164,6 +168,7 @@ export class Camp {
     }
     draw.push({ y: GY + 20, f: () => this.renderRift(ctx, GX, GY) });
     draw.push({ y: PY, f: () => this.renderPortal(ctx) });
+    draw.push({ y: UY, f: () => this.renderUmbral(ctx) });
     const p = this.p;
     draw.push({ y: p.y, f: () => this.renderPlayer(ctx) });
     draw.sort((a, b) => a.y - b.y);
@@ -192,6 +197,7 @@ export class Camp {
     tint(21.3 * T, 9.3 * T - 62, 40, 'rgba(80,240,230,0.35)');
     tint(EX + 10, EY - 34, 40, 'rgba(70,230,210,0.3)');
     tint(PX, PY - 64, 110 + Math.sin(t * 2.4) * 8, 'rgba(70,110,255,0.32)');
+    tint(UX, UY - 64, 110 + Math.sin(t * 2.9) * 8, 'rgba(255,70,40,0.3)');
     ctx.globalCompositeOperation = 'source-over';
     const gx = GX, gy = GY - 20;
 
@@ -200,8 +206,9 @@ export class Camp {
       const s = this.near;
       const label = `${s.name}`;
       ctx.font = '15px "Pixelify Sans", system-ui';
+      ctx.textRendering = 'optimizeSpeed'; // sin ligaduras: «fi» se lee como una A
       ctx.textAlign = 'center';
-      const y = s.id === 'grieta' ? gy - 80 : s.id === 'asalto' ? s.y - 160 : s.y - 100 - Math.abs(Math.sin(t * 4)) * 4;
+      const y = s.id === 'grieta' ? gy - 80 : s.id === 'asalto' || s.id === 'horda' ? s.y - 160 : s.y - 100 - Math.abs(Math.sin(t * 4)) * 4;
       const w = ctx.measureText(label).width + 18;
       ctx.fillStyle = 'rgba(10,6,14,0.85)'; ctx.fillRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);
       ctx.strokeStyle = '#e0b050'; ctx.lineWidth = 2; ctx.strokeRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);
@@ -245,6 +252,19 @@ export class Camp {
         const sz = ring === 0 ? 6 : 5;
         ctx.fillRect(Math.round(gx + Math.cos(a) * R) - sz / 2, Math.round(gy + Math.sin(a) * R * 0.75) - sz / 2, sz, sz);
       }
+    }
+  }
+
+  // Umbral de la Horda: el mismo arco con un velo carmesí y brasas que suben.
+  renderUmbral(ctx) {
+    const t = this.t, A = SPR.cp && SPR.cp.umbral;
+    this.shadow(ctx, UX, UY, 56);
+    if (A) drawSpr(ctx, A, Math.floor(t * 9) % A.frames.length, UX, UY + 4, 2);
+    else { ctx.fillStyle = '#3a3a5e'; ctx.fillRect(UX - 38, UY - 90, 76, 92); ctx.fillStyle = '#8a1420'; ctx.fillRect(UX - 26, UY - 78, 52, 80); }
+    for (let i = 0; i < 6; i++) {
+      const ph = (t * 0.7 + i / 6) % 1;
+      ctx.fillStyle = `rgba(255,${120 + i * 20},60,${1 - ph})`;
+      ctx.fillRect(Math.round(UX + Math.sin(i * 2.1 + t) * 22), Math.round(UY - 30 - ph * 100), 3, 3);
     }
   }
 

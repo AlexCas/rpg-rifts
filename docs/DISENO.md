@@ -64,6 +64,14 @@ Poderes míticos incluidos, que cambian cómo se juega: torrente (3 proyectiles)
 
 En táctil se quita todo lo que exige precisión con el ratón: la Saeta de Umbra dispara sola a la criatura visible más cercana, la Lluvia de Ascuas cae sobre ese mismo objetivo y el Paso del Velo sigue al joystick para esquivar. Frenesí se elimina para dejar solo cuatro botones. El jugador decide únicamente dónde moverse y cuándo usar habilidades, como en la mayoría de los ARPG móviles.
 
+## Horda sin fin
+
+Modo aparte de la progresión: aquí el poder se construye en la partida y se pierde al terminar. El bucle es moverse, recoger gemas, elegir mejoras y evolucionar armas mientras la horda crece. Empezar desde cero permite un solo equilibrio para todos los personajes, y el premio (al nivel de la profundidad máxima) lo conecta con el resto del juego.
+
+Reglas para que funcione con las criaturas de las grietas: los golpes cuerpo a cuerpo de criaturas normales se turnan (uno cada 0.15 s), las flechas y los pisotones pegan menos, hay un tope de tiradores a la vez y las criaturas que quedan atrás reaparecen por delante.
+
+Un bot sencillo (huye de lo cercano, no esquiva golpes avisados) dura entre 3 y 15 minutos según las cartas, casi siempre unos 5.
+
 ## Balance observado (bot automático, equipo inicial, sin esquivar)
 
 | Nivel | Resultado |
