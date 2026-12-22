@@ -327,15 +327,36 @@ const SKILL_ICONS = {
 };
 export function skillIcon(id) {
   const key = 'skill_' + id;
-  if (!iconCache[key]) iconCache[key] = build(SKILL_ICONS[id].rows, SKILL_ICONS[id].pal).toDataURL();
+  if (!iconCache[key]) iconCache[key] = toURL(build(SKILL_ICONS[id].rows, SKILL_ICONS[id].pal));
   return iconCache[key];
 }
 
-function build(rows, pal) {
-  const w = Math.max(...rows.map((r) => r.length)), h = rows.length;
+// Lienzo para lo que se dibuja una vez y se reutiliza (sprites, baldosas, luces, viñetas). Cuando el celular
+// reinicia la GPU (al cambiar de app o con poca memoria), los <canvas> quedan en blanco y el juego se ve negro.
+// Un OffscreenCanvas con willReadFrequently vive en memoria normal y no se borra. En navegadores sin él se usa
+// un <canvas>, y main.js vuelve a crear el arte si se perdió (ver artLost).
+const OFFSCREEN = (() => { try { return !!new OffscreenCanvas(1, 1).getContext('2d'); } catch (e) { return false; } })();
+export function makeCanvas(w, h) {
+  if (OFFSCREEN) return new OffscreenCanvas(w, h);
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  const x = c.getContext('2d');
+  return c;
+}
+export const ctx2d = (c) => c.getContext('2d', { willReadFrequently: true });
+// PNG de un lienzo como data URL (OffscreenCanvas no tiene toDataURL).
+function toURL(src) {
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  c.getContext('2d').drawImage(src, 0, 0);
+  return c.toDataURL();
+}
+// ¿Se borraron los sprites? El centro de la luz nunca es transparente.
+export const artLost = () => ctx2d(SPR.glow).getImageData(SPR.glow.width / 2, SPR.glow.height / 2, 1, 1).data[3] === 0;
+
+function build(rows, pal) {
+  const w = Math.max(...rows.map((r) => r.length)), h = rows.length;
+  const c = makeCanvas(w, h);
+  const x = ctx2d(c);
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < rows[j].length; i++) {
       const ch = rows[j][i];
@@ -347,24 +368,28 @@ function build(rows, pal) {
   return c;
 }
 function variant(src, fn) {
-  const c = document.createElement('canvas');
-  c.width = src.width; c.height = src.height;
-  const x = c.getContext('2d');
+  const c = makeCanvas(src.width, src.height);
+  const x = ctx2d(c);
   fn(x, src);
   return c;
 }
 const flipX = (src) => variant(src, (x) => { x.translate(src.width, 0); x.scale(-1, 1); x.drawImage(src, 0, 0); });
 const tint = (src, color) => variant(src, (x) => { x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, src.width, src.height); });
 
+// Conjunto de cuadros de un sprite. Las variantes (volteado, blanco al recibir daño y congelado) se crean la
+// primera vez que se usan: hacerlas todas al cargar son miles de canvas y gasta mucha memoria en el celular.
+function setFromFrames(frames) {
+  const lazy = (fn) => { let v; return () => v || (v = frames.map(fn)); };
+  const flipped = lazy(flipX), white = lazy((f) => tint(f, '#ffffff')), ice = lazy((f) => tint(f, '#9fe0ff'));
+  return {
+    w: frames[0].width, h: frames[0].height, frames,
+    get flipped() { return flipped(); }, get white() { return white(); }, get ice() { return ice(); },
+  };
+}
+
 function makeSet(art, palOverride = {}) {
   const pal = { ...art.pal, ...palOverride };
-  const frames = art.frames.map((f) => build(f, pal));
-  return {
-    w: frames[0].width, h: frames[0].height,
-    frames, flipped: frames.map(flipX),
-    white: frames.map((f) => tint(f, '#ffffff')),
-    ice: frames.map((f) => tint(f, '#9fe0ff')),
-  };
+  return setFromFrames(art.frames.map((f) => build(f, pal)));
 }
 
 export const SPR = {};
@@ -416,14 +441,6 @@ export function initSprites() {
 
 // Arte generado con Codixel (tools/build-art.mjs): contorno selectivo, animaciones con huesos y efectos.
 // Si no se puede cargar, el juego sigue con los sprites dibujados en código.
-function setFromFrames(frames) {
-  return {
-    w: frames[0].width, h: frames[0].height,
-    frames, flipped: frames.map(flipX),
-    white: frames.map((f) => tint(f, '#ffffff')),
-    ice: frames.map((f) => tint(f, '#9fe0ff')),
-  };
-}
 export async function loadArt(base = 'assets/') {
   try {
     const [meta, img] = await Promise.all([
@@ -469,7 +486,7 @@ export function drawFx(ctx, name, frame, x, y, scale) {
 export function hordeIcon(name) {
   const set = SPR.hd && SPR.hd[name];
   if (!set) return '';
-  return set.url || (set.url = set.frames[0].toDataURL());
+  return set.url || (set.url = toURL(set.frames[0]));
 }
 
 // Primer fotograma de un sprite como data URL (vista previa de clase).
@@ -483,13 +500,12 @@ export function spriteURL(name) {
       if (d[(y * f.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     }
     if (x1 >= 0) {
-      const s = Math.max(x1 - x0, y1 - y0) + 1, c = document.createElement('canvas');
-      c.width = c.height = s;
-      c.getContext('2d').drawImage(f, x0, y0, x1 - x0 + 1, y1 - y0 + 1, Math.floor((s - (x1 - x0 + 1)) / 2), s - (y1 - y0 + 1), x1 - x0 + 1, y1 - y0 + 1);
-      return c.toDataURL();
+      const s = Math.max(x1 - x0, y1 - y0) + 1, c = makeCanvas(s, s);
+      ctx2d(c).drawImage(f, x0, y0, x1 - x0 + 1, y1 - y0 + 1, Math.floor((s - (x1 - x0 + 1)) / 2), s - (y1 - y0 + 1), x1 - x0 + 1, y1 - y0 + 1);
+      return toURL(c);
     }
   }
-  return SPR[name].frames[1 % SPR[name].frames.length].toDataURL();
+  return toURL(SPR[name].frames[1 % SPR[name].frames.length]);
 }
 
 // Iconos de objetos y Susurros sacados de las hojas de referencia (tools/items.py → assets/items.png).
@@ -521,7 +537,7 @@ export function orbTile(q) {
 }
 export function orbIcon(q) {
   const t = orbTile(q), key = 'orbe_' + q + (t ? '' : '_x');
-  if (!iconCache[key]) iconCache[key] = t ? t.toDataURL() : build(ICONS.anillo, { k: K, t: RARITY_TINT[q], T: '#ffffff', m: '#6a6070', M: '#9a90a0', w: '#6b4a2a' }).toDataURL();
+  if (!iconCache[key]) iconCache[key] = t ? toURL(t) : toURL(build(ICONS.anillo, { k: K, t: RARITY_TINT[q], T: '#ffffff', m: '#6a6070', M: '#9a90a0', w: '#6b4a2a' }));
   return iconCache[key];
 }
 
@@ -530,14 +546,14 @@ export function itemIcon(slot, rarity, cls, light = '#ffffff') {
   const tile = itemTile(slot, rarity, cls);
   if (tile) {
     const k = `${itemArt(slot, cls)}_${rarity}`;
-    if (!iconCache[k]) iconCache[k] = tile.toDataURL();
+    if (!iconCache[k]) iconCache[k] = toURL(tile);
     return iconCache[k];
   }
   const art = itemArt(slot, cls), color = RARITY_TINT[rarity] || rarity;
   const key = art + color;
   if (!iconCache[key]) {
     const c = build(ICONS[art], { k: K, t: color, T: light, m: '#6a6070', M: '#9a90a0', w: '#6b4a2a' });
-    iconCache[key] = c.toDataURL();
+    iconCache[key] = toURL(c);
   }
   return iconCache[key];
 }
@@ -604,9 +620,8 @@ function makeTiles() {
   return { floor, face, top };
 }
 function makeGlow(r, rgb) {
-  const c = document.createElement('canvas');
-  c.width = c.height = r * 2;
-  const x = c.getContext('2d');
+  const c = makeCanvas(r * 2, r * 2);
+  const x = ctx2d(c);
   const g = x.createRadialGradient(r, r, 0, r, r, r);
   g.addColorStop(0, `rgba(${rgb},0.55)`); g.addColorStop(0.4, `rgba(${rgb},0.18)`); g.addColorStop(1, `rgba(${rgb},0)`);
   x.fillStyle = g; x.fillRect(0, 0, r * 2, r * 2);

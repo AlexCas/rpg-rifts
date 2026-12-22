@@ -5,7 +5,7 @@ import {
 } from './config.js';
 import { generateMap } from './map.js';
 import { rollItem, armorReduction, RARITY, isMythic, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
-import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTile, orbTile } from './sprites.js';
+import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTile, orbTile, ctx2d, makeCanvas } from './sprites.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -2121,8 +2121,8 @@ export class Rift {
 
     // Viñeta
     if (!this.vignette || this.vignette.width !== Math.round(W) || this.vignette.height !== Math.round(H)) {
-      const c = document.createElement('canvas'); c.width = Math.round(W); c.height = Math.round(H);
-      const vctx = c.getContext('2d');
+      const c = makeCanvas(Math.round(W), Math.round(H));
+      const vctx = ctx2d(c);
       const grd = vctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.22, W / 2, H / 2, Math.max(W, H) * 0.68);
       grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, 'rgba(0,0,0,0.9)');
       vctx.fillStyle = grd; vctx.fillRect(0, 0, W, H);
@@ -2221,11 +2221,10 @@ export class Rift {
     const ctx = mm.getContext('2d');
     const s = mm.width / MAP_W;
     if (!this.minimapBase) {
-      this.minimapBase = document.createElement('canvas');
-      this.minimapBase.width = mm.width; this.minimapBase.height = mm.height;
+      this.minimapBase = makeCanvas(mm.width, mm.height);
     }
     if (this.newlyExplored) {
-      const b = this.minimapBase.getContext('2d');
+      const b = ctx2d(this.minimapBase);
       for (const i of this.newlyExplored) {
         b.fillStyle = this.map.grid[i] ? 'rgba(40,30,50,0.9)' : 'rgba(140,120,170,0.55)';
         b.fillRect((i % MAP_W) * s, Math.floor(i / MAP_W) * s, Math.ceil(s), Math.ceil(s));

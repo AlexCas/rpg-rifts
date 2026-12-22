@@ -1,5 +1,5 @@
 // El campamento: un mapa pequeño donde el jugador camina hasta el herrero, la encantadora y la grieta.
-import { SPR, drawSpr, sprName, CLASS_SCALE } from './sprites.js';
+import { SPR, drawSpr, sprName, CLASS_SCALE, ctx2d, makeCanvas } from './sprites.js';
 
 const T = 40;
 const W = 24, H = 16; // baldosas
@@ -218,8 +218,8 @@ export class Camp {
 
     // Viñeta nocturna
     if (!this.vig || this.vig.width !== Math.round(VW) || this.vig.height !== Math.round(VH)) {
-      const c = document.createElement('canvas'); c.width = Math.round(VW); c.height = Math.round(VH);
-      const v = c.getContext('2d');
+      const c = makeCanvas(Math.round(VW), Math.round(VH));
+      const v = ctx2d(c);
       const g = v.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.75);
       g.addColorStop(0, 'rgba(0,0,10,0)'); g.addColorStop(1, 'rgba(0,0,10,0.8)');
       v.fillStyle = g; v.fillRect(0, 0, VW, VH);
