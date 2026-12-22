@@ -278,6 +278,17 @@ export function unsealPrimal(it) {
   return it.affixes.length - 1;
 }
 
+// ¿El objeto está bien formado? Se usa al importar una partida: un objeto roto dejaría el juego sin abrir.
+export function validItem(it) {
+  const num = (v) => Number.isFinite(v) && v >= 0;
+  const opt = (v) => v === undefined || num(v);
+  if (!it || typeof it !== 'object' || !num(it.id) || !num(it.ilvl) || typeof it.name !== 'string') return false;
+  if (!Object.hasOwn(SLOTS, it.slot) || !Object.hasOwn(RARITY, it.rarity) || !opt(it.up) || !opt(it.baseArmor)) return false;
+  if (it.slot === 'arma' && !((it.cls === undefined || Object.hasOwn(CLASSES, it.cls)) && num(it.min) && num(it.max))) return false;
+  if (it.power && !Object.hasOwn(POWERS, it.power)) return false;
+  return Array.isArray(it.affixes) && it.affixes.every((a) => a && num(a.v) && AFFIXES.some((x) => x.id === a.id));
+}
+
 export function affixLabel(a) {
   return AFFIXES.find((x) => x.id === a.id).label(a.v);
 }

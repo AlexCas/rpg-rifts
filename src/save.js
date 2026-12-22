@@ -1,6 +1,6 @@
 // Persistencia en localStorage. Cada clase tiene su propio personaje: nivel, Ascensión,
 // profundidad desbloqueada, mejores tiempos, equipo e inventario. Nada se comparte.
-import { starterGear } from './loot.js';
+import { starterGear, validItem, PARAGON } from './loot.js';
 import { CLASSES } from './config.js';
 
 const KEY = 'rpg-rifts-profile-v1';
@@ -47,29 +47,33 @@ function fixItems(items, balance) {
   }
 }
 
+// Lleva una partida guardada por cualquier versión al formato actual. Devuelve null si no es una partida.
+function migrate(p) {
+  if (p && p.version === 1) {
+    // v1 tenía un solo personaje compartido: pasa a la clase con la que se jugó por última vez.
+    const cls = p.cls || 'arcanista';
+    fixItems([...p.inventory, ...Object.values(p.equipped)], p.balance);
+    const ch = { ...newCharacter(cls), ...p, cls };
+    delete ch.version; delete ch.balance;
+    for (const it of [...ch.inventory, ...Object.values(ch.equipped)]) if (it && it.slot === 'arma' && !it.cls) it.cls = cls;
+    return { version: 2, balance: 4, active: cls, chars: { [cls]: ch } };
+  }
+  if (p && p.version === 2 && p.chars) {
+    for (const ch of Object.values(p.chars)) {
+      ch.gold = ch.gold || 0; ch.talents = ch.talents || {}; ch.orbs = ch.orbs || {};
+      fixItems([...ch.inventory, ...Object.values(ch.equipped)], p.balance);
+    }
+    p.balance = 4;
+    return p;
+  }
+  return null;
+}
+
 function readRoot() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const p = JSON.parse(raw);
-      if (p && p.version === 1) {
-        // v1 tenía un solo personaje compartido: pasa a la clase con la que se jugó por última vez.
-        const cls = p.cls || 'arcanista';
-        fixItems([...p.inventory, ...Object.values(p.equipped)], p.balance);
-        const ch = { ...newCharacter(cls), ...p, cls };
-        delete ch.version; delete ch.balance;
-        for (const it of [...ch.inventory, ...Object.values(ch.equipped)]) if (it && it.slot === 'arma' && !it.cls) it.cls = cls;
-        return { version: 2, balance: 4, active: cls, chars: { [cls]: ch } };
-      }
-      if (p && p.version === 2 && p.chars) {
-        for (const ch of Object.values(p.chars)) {
-          ch.gold = ch.gold || 0; ch.talents = ch.talents || {}; ch.orbs = ch.orbs || {};
-          fixItems([...ch.inventory, ...Object.values(ch.equipped)], p.balance);
-        }
-        p.balance = 4;
-        return p;
-      }
-    }
+    const p = raw && migrate(JSON.parse(raw));
+    if (p) return p;
   } catch (e) { /* guardado corrupto: empezar de cero */ }
   return newRoot();
 }
@@ -98,6 +102,62 @@ export function resetProfile() {
   root.chars[root.active] = newCharacter(root.active);
   saveProfile();
   return root.chars[root.active];
+}
+
+// ---------- Exportar e importar ----------
+// El archivo (o el código para copiar, que es el mismo texto) lleva las partidas de todas las clases.
+const EXPORT_ID = 'grietas-de-umbra';
+
+export function exportData() {
+  if (!root) root = readRoot();
+  return JSON.stringify({ juego: EXPORT_ID, formato: 1, fecha: new Date().toISOString(), datos: root });
+}
+
+// El archivo puede venir de otra persona y sus textos se pintan como HTML: se les quita todo lo que
+// pueda formar etiquetas o cerrar atributos.
+function clean(v) {
+  if (typeof v === 'string') return v.replace(/[<>&"'`]/g, '');
+  if (typeof v === 'number' && !Number.isFinite(v)) throw new Error('número inválido');
+  if (Array.isArray(v)) return v.map(clean);
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v).filter(([k]) => k !== '__proto__').map(([k, x]) => [clean(k), clean(x)]));
+  }
+  return v;
+}
+
+function validCharacter(ch, cls) {
+  const num = (v, min = 0) => Number.isFinite(v) && v >= min;
+  const nums = (o) => o === undefined || (o && typeof o === 'object' && !Array.isArray(o) && Object.values(o).every((v) => num(v)));
+  return ch.cls === cls && num(ch.level, 1) && num(ch.maxLevel, 1) && num(ch.xp) && num(ch.unspent) && num(ch.gold) && num(ch.runs)
+    && ch.paragon && Object.keys(PARAGON).every((k) => num(ch.paragon[k]))
+    && ch.best && [ch.paragon, ch.best, ch.talents, ch.orbs, ch.ancients, ch.tormentBest].every(nums)
+    && (ch.torment === undefined || num(ch.torment))
+    && ch.inventory.every(validItem)
+    && Object.entries(ch.equipped).every(([slot, it]) => !it || (validItem(it) && it.slot === slot));
+}
+
+// Lee un texto exportado y devuelve la partida lista para applyImport. No cambia nada todavía.
+// Lanza un Error con un mensaje para el jugador si el texto no sirve.
+export function parseImport(text) {
+  let p;
+  try { p = JSON.parse(text.trim()); } catch (e) { throw new Error('No se pudo leer: el archivo o el código está incompleto o no es una partida.'); }
+  if (!p || p.juego !== EXPORT_ID) throw new Error('Esto no es una partida exportada de Grietas de Umbra.');
+  if (p.formato !== 1) throw new Error('La partida viene de una versión más nueva del juego. Actualiza el juego y vuelve a intentarlo.');
+  let r = null;
+  try {
+    r = migrate(clean(p.datos));
+    const chars = Object.entries(r.chars);
+    if (!chars.length || !chars.every(([cls, ch]) => Object.hasOwn(CLASSES, cls) && validCharacter(ch, cls))) r = null;
+  } catch (e) { r = null; }
+  if (!r) throw new Error('La partida está dañada y no se puede importar. Tu progreso no cambió.');
+  if (!r.chars[r.active]) r.active = Object.keys(r.chars)[0];
+  return r;
+}
+
+// Reemplaza todas las partidas de este navegador. Si no se puede guardar, lanza y todo queda como estaba.
+export function applyImport(next) {
+  localStorage.setItem(KEY, JSON.stringify(next));
+  root = next;
 }
 
 export const xpForLevel = (lvl) => Math.round(120 * Math.pow(1.15, lvl - 1));
