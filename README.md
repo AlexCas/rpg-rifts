@@ -45,6 +45,12 @@ En pantallas táctiles el juego cambia solo a un modo simplificado: joystick vir
 
 En el campamento: toca un objeto para ver detalles y compararlo; doble clic para equiparlo.
 
+## Exportar e importar el progreso
+
+La partida se guarda solo en el navegador (`localStorage`). En el campamento, **Opciones** permite pasarla a otro dispositivo: guarda un archivo `.json` o copia el mismo contenido como código, y en el otro lado se elige el archivo o se pega el código. Incluye todas las clases. Al importar se muestra lo que hay ahora y lo que trae la copia, y al confirmar se reemplaza todo. La primera vez que se abre el juego también se puede importar desde el selector de clase.
+
+El formato y las validaciones están en `src/save.js` (`exportData`, `parseImport`, `applyImport`). Si cambia la forma de los datos guardados, actualiza `migrate`, que también se usa con las copias antiguas, y `validCharacter`.
+
 ## Asalto a los antiguos
 
 Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo (la descripción no explica las mecánicas: se descubren peleando): jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con probabilidad de un **primigenio** (8% sin Tormento; sube un 3,1% por Tormento hasta un tope del 70% en el Tormento 20, y si cae hay una probabilidad de un segundo de 1,25% por Tormento, con tope del 25%): los primigenios solo caen aquí, ya no en las grietas. Ningún antiguo suelta armas por ahora.

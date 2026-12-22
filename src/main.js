@@ -10,7 +10,7 @@ import {
 import { initSprites, loadArt, loadItemArt, itemIcon, orbIcon, skillIcon, spriteURL, sprName } from './sprites.js';
 import { Camp } from './camp.js';
 import { TALENTS, talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP } from './talents.js';
-import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun } from './save.js';
+import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun, exportData, parseImport, applyImport } from './save.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -49,6 +49,7 @@ input.auto = touchMode;
 document.body.classList.toggle('touch', touchMode);
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  if (e.target.tagName === 'TEXTAREA' && k !== 'escape') return; // escribiendo en un campo de texto
   if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
   if (k === 'escape' && panel) { closePanel(); return; }
   if (k === 'escape' && rift && !rift.ended) { togglePause(); return; }
@@ -383,7 +384,7 @@ function showHub() {
 }
 
 const PANEL_TITLES = {
-  equipo: 'Inventario y equipo', stats: 'Personaje', clase: 'Clase',
+  equipo: 'Inventario y equipo', stats: 'Personaje', clase: 'Clase', opciones: 'Opciones',
   herrero: 'Herrero', encantador: 'Encantadora', grieta: 'Grieta del Velo', asalto: 'Asalto a los antiguos',
 };
 function openPanel(mode) {
@@ -391,6 +392,7 @@ function openPanel(mode) {
   if (mode === 'equipo' || mode === 'herrero' || mode === 'encantador') tab = mode;
   if (mode === 'herrero') smithTab = 'mejorar';
   selected = null;
+  importState = {};
   sellSel.clear();
   input.keys.clear(); input.stick.x = input.stick.y = 0;
   $('hub').classList.remove('hidden');
@@ -400,6 +402,8 @@ function openPanel(mode) {
 function closePanel() {
   // La primera vez, cerrar el selector deja la clase marcada y guarda la partida.
   if (firstRun && panel === 'clase') { firstRun = false; saveProfile(); renderHub(); }
+  // Sin clase elegida todavía, salir de Opciones vuelve al selector.
+  if (firstRun && panel === 'opciones') { openPanel('clase'); return; }
   panel = null;
   $('hub').classList.add('hidden');
   if (camp) updateCampUI();
@@ -514,6 +518,7 @@ function renderHub() {
   };
   $('hub-class').innerHTML = firstRun ? `
     <div class="gr-info center" style="margin-bottom:10px">Bienvenido al campamento. Antes de descender a las grietas, elige quién eres. Cada clase tiene su propio equipo y progreso, y puedes cambiar cuando quieras desde el botón Clase.</div>
+    <div class="center" style="margin-bottom:12px"><button id="btn-first-import">Ya tengo una partida: importar</button></div>
     <div class="class-pick first">${Object.entries(CLASSES).map(([k, c]) => `
       <button class="class-card on" data-cls="${k}">
         <img class="icon-img" src="${spriteURL(sprName(k))}" alt="">
@@ -544,6 +549,7 @@ function renderHub() {
   for (const b of document.querySelectorAll('[data-para]')) {
     b.onclick = () => { profile.paragon[b.dataset.para]++; profile.unspent--; saveProfile(); renderHub(); };
   }
+  if ($('btn-first-import')) $('btn-first-import').onclick = () => openPanel('opciones');
   // Confirmación en dos clics (confirm() no está disponible en todos los entornos).
   if ($('btn-reset')) $('btn-reset').onclick = (e) => {
     const b = e.currentTarget;
@@ -581,6 +587,7 @@ function renderHub() {
   $('gr-up').onclick = () => { selectedLevel = Math.min(profile.maxLevel, L + 1); renderHub(); };
   $('btn-start').onclick = () => startRift(selectedLevel);
   if (panel === 'asalto') renderAssault();
+  if (panel === 'opciones') renderOptions();
 
   // Derecha: equipo e inventario
   const eqCells = Object.entries(SLOTS).map(([slot, label]) => {
@@ -692,13 +699,104 @@ function renderHub() {
     saveProfile(); renderHub();
   };
   // Mostrar sólo la sección del panel abierto.
-  const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center', asalto: 'hub-center' }[panel] || 'hub-right';
-  for (const id of ['hub-left', 'hub-class', 'hub-center', 'hub-right']) $(id).classList.toggle('hidden', id !== show);
+  const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center', asalto: 'hub-center', opciones: 'hub-options' }[panel] || 'hub-right';
+  for (const id of ['hub-left', 'hub-class', 'hub-center', 'hub-right', 'hub-options']) $(id).classList.toggle('hidden', id !== show);
   document.querySelector('#hub .modal').dataset.panel = panel || '';
   $('panel-title').textContent = panel === 'clase' && firstRun ? 'Elige tu clase' : PANEL_TITLES[panel] || '';
   updateCampUI();
 }
 let lastEnch = null;
+
+// ---------- Opciones: exportar e importar el progreso ----------
+let importState = {}; // { next: partida leída y a la espera de confirmar, error: mensaje }
+
+function renderOptions() {
+  const { next, error } = importState;
+  const sum = (ch) => (ch ? `Rango ${ch.level} · Prof. ${ch.maxLevel} · ${fmt(ch.gold)} oro` : '—');
+  $('hub-options').innerHTML = next ? `
+    <h3>Importar progreso</h3>
+    <div class="gr-info">${firstRun ? 'Se cargará esta partida:' : 'Esto reemplaza el progreso de <b>todas</b> las clases de este dispositivo y no se puede deshacer.'}</div>
+    <div class="import-list">${Object.entries(CLASSES).map(([k, c]) => `
+      <div class="import-row"><b>${c.name}</b>
+        ${firstRun ? '' : `<span class="muted">Ahora: ${sum(peekCharacter(k))}</span>`}
+        <span>${firstRun ? '' : 'Importada: '}${sum(next.chars[k])}</span></div>`).join('')}</div>
+    ${error ? `<div class="opt-error" role="alert">${error}</div>` : ''}
+    <div class="opt-actions">
+      <button id="imp-apply" class="${firstRun ? '' : 'danger'}">${firstRun ? 'Cargar partida' : 'Reemplazar mi progreso'}</button>
+      <button id="imp-cancel">Cancelar</button></div>` : `
+    ${firstRun ? '' : `<h3>Exportar progreso</h3>
+    <div class="gr-info">Guarda una copia de todas tus clases (nivel, equipo, inventario, oro, talentos y récords) para llevarla a otro dispositivo o navegador.</div>
+    <div class="opt-actions"><button id="exp-file">Guardar archivo</button><button id="exp-copy">Copiar código</button></div>`}
+    <h3>Importar progreso</h3>
+    <div class="gr-info">Elige el archivo exportado o pega el código. Antes de cambiar nada verás qué contiene.</div>
+    <div class="opt-actions"><button id="imp-file">Elegir archivo</button><input id="imp-input" type="file" hidden></div>
+    <textarea id="imp-text" rows="3" placeholder="Pega aquí el código" aria-label="Código de la partida" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div class="opt-actions"><button id="imp-code">Leer código</button></div>
+    ${error ? `<div class="opt-error" role="alert">${error}</div>` : ''}`;
+  const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+  on('exp-file', exportFile);
+  on('exp-copy', exportCopy);
+  on('imp-file', () => $('imp-input').click());
+  on('imp-code', () => readImport($('imp-text').value));
+  on('imp-cancel', () => { importState = {}; renderOptions(); });
+  on('imp-apply', confirmImport);
+  const inp = $('imp-input');
+  if (inp) inp.onchange = async () => {
+    const f = inp.files[0];
+    if (f) readImport(await f.text().catch(() => ''));
+  };
+}
+
+function readImport(text) {
+  if (panel !== 'opciones') return;
+  try { importState = { next: parseImport(text) }; } catch (e) { importState = { error: e.message }; }
+  renderOptions();
+}
+
+function confirmImport() {
+  try { applyImport(importState.next); } catch (e) {
+    importState.error = 'El navegador no dejó guardar la partida. Tu progreso no cambió.';
+    renderOptions();
+    return;
+  }
+  firstRun = false;
+  profile = loadProfile();
+  selectedLevel = Math.max(1, profile.maxLevel);
+  xferTo = null; lastEnch = null; talentBranch = 0;
+  if (camp) camp.cls = profile.cls;
+  if (touchMode) buildTouch();
+  closePanel();
+  toast(`Progreso importado. Juegas con ${CLASSES[profile.cls].name}, rango ${profile.level}.`);
+}
+
+// En el celular se abre el menú de compartir si acepta el archivo; si no, se descarga.
+async function exportFile() {
+  const d = new Date(), two = (n) => String(n).padStart(2, '0');
+  const name = `umbra-progreso-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.json`;
+  const file = new File([exportData()], name, { type: 'application/json' });
+  if (touchMode && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast(`Descargando ${name}. Si no aparece, usa «Copiar código».`);
+}
+
+async function exportCopy() {
+  const text = exportData();
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); } catch (e) {
+    // Sin permiso para el portapapeles (por ejemplo, dentro de un iframe): copia a la antigua.
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.readOnly = true; ta.className = 'copy-src';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    ok = document.execCommand('copy');
+    ta.remove();
+  }
+  toast(ok ? 'Código copiado. Pégalo en Opciones, en el otro dispositivo.' : 'No se pudo copiar. Usa «Guardar archivo».');
+}
 
 // Portal del Asalto a los antiguos: elegir antiguo. Cada uno suelta una ranura; los que faltan, "Próximamente".
 function renderAssault() {
