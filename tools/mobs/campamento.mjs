@@ -156,14 +156,14 @@ export function encantadora(P, hex) {
 }
 
 const JO = {
-  v0: '#1c0c26', v1: '#341844', v2: '#502868', v3: '#6e3c8c', v4: '#8e58ac',
+  v0: '#16101a', v1: '#28202c', v2: '#3c3040', v3: '#524456', v4: '#6c5c6e',
   c0: '#7a6a50', c1: '#b0a080', c2: '#dcd0b0',
   s0: '#6a3a28', s1: '#b07858', s2: '#dca480', s3: '#f4c8a0',
   b0: '#6a6a78', b1: '#a8a8b8', b2: '#dcdce8', b3: '#ffffff',
-  o0: '#6a4410', o1: '#b8801c', o2: '#f0c040', gl: '#a0f0ff',
-  r0: '#8a0a24', r1: '#e02a44', r2: '#ff9aa0',
+  o0: '#6a4410', o1: '#8a6428', o2: '#b89048', gl: '#90b8c0',
+  r0: '#5a1420', r1: '#a02c3c', r2: '#d88a88',
 };
-// Anciano bajo y ancho, de barba blanca, chaleco violeta y lupa en un ojo: alza una gema a la luz y la examina.
+// Anciano bajo y ancho, de barba blanca, chaleco ciruela apagado y lupa en un ojo: alza una gema a la luz y la examina.
 export function joyero(P, hex) {
   const W = 44, H = 42, G = H - 2;
   const shade = shader(P, hex, [['v0', 'v1', 'v2', 'v3', 'v4'], ['c0', 'c1', 'c2'], ['s0', 's1', 's2', 's3'], ['b0', 'b1', 'b2', 'b3'], ['o0', 'o1', 'o2']].map((r) => r.map((k) => JO[k])));

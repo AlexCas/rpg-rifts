@@ -213,7 +213,7 @@ export class Camp {
     tint(19.6 * T, (9.9 + N) * T - 30, 80, 'rgba(70,220,200,0.32)');
     tint(21.3 * T, (9.3 + N) * T - 62, 40, 'rgba(80,240,230,0.35)');
     tint(EX + 10, EY - 34, 40, 'rgba(70,230,210,0.3)');
-    tint(JX, JY - 20, 120, 'rgba(200,110,255,0.2)');
+    tint(JX, JY - 20, 120, 'rgba(255,160,70,0.14)');
     tint(PX, PY - 64, 110 + Math.sin(t * 2.4) * 8, 'rgba(70,110,255,0.32)');
     tint(UX, UY - 64, 110 + Math.sin(t * 2.9) * 8, 'rgba(255,70,40,0.3)');
     ctx.globalCompositeOperation = 'source-over';
