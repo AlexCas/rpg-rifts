@@ -45,6 +45,7 @@ export class Rift {
     this.loot = [];
     this.orbs = []; // Susurros recogidos (calidades)
     this.maps = []; // mapas del Atlas recogidos (dificultades)
+    this.tablets = []; // tablas de modificador recogidas
     this.mapChance = 0; // probabilidad de que el Heraldo suelte un mapa T1
     this.monsters = [];
     this.projectiles = [];
@@ -248,9 +249,10 @@ export class Rift {
   }
   // Papeles que pueden ser élite.
   eliteBases() { return ['grunt', 'archer', 'brute']; }
+  affixCount() { return this.L >= 20 ? 3 : this.L >= 8 ? 2 : 1; }
+  rollAffixes() { return Object.keys(ELITE_AFFIXES).sort(() => Math.random() - 0.5).slice(0, this.affixCount()); }
   spawnElitePack(c, kind) {
-    const nAff = this.L >= 20 ? 3 : this.L >= 8 ? 2 : 1;
-    const aff = Object.keys(ELITE_AFFIXES).sort(() => Math.random() - 0.5).slice(0, nAff);
+    const aff = this.rollAffixes();
     const base = pick(this.eliteBases());
     let prog = 0;
     if (kind === 'champion') {
@@ -1174,11 +1176,12 @@ export class Rift {
       else if (d.kind === 'rough') this.rough += d.amount;
       else if (d.kind === 'orb') this.orbs.push(d.q);
       else if (d.kind === 'map') this.maps.push(d.t);
+      else if (d.kind === 'tablet') this.tablets.push(d.id);
     }
     this.drops = [];
     this.onEnd({
       completed, failed: this.failed, died: !!this.died, level: this.L, elapsed: this.elapsed, timeLeft: Math.max(0, this.time),
-      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold, orbs: this.orbs, maps: this.maps,
+      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold, orbs: this.orbs, maps: this.maps, tablets: this.tablets,
       assault: this.assaultId || null, torment: this.torment || 0,
     });
   }
@@ -1722,7 +1725,7 @@ export class Rift {
     if (p.dead) return;
     for (const d of this.drops) {
       d.bob += dt * 4;
-      const r = d.kind === 'item' ? 45 : d.kind === 'gold' || d.kind === 'orb' || d.kind === 'rough' || d.kind === 'map' ? 80 : 55;
+      const r = d.kind === 'item' ? 45 : d.kind === 'gold' || d.kind === 'orb' || d.kind === 'rough' || d.kind === 'map' || d.kind === 'tablet' ? 80 : 55;
       if (dist2(p.x, p.y, d.x, d.y) < r * r) {
         d.taken = true;
         if (d.kind === 'gold') {
@@ -1737,6 +1740,9 @@ export class Rift {
         } else if (d.kind === 'map') {
           this.maps.push(d.t);
           this.onMessage(`Mapa del Atlas · T${d.t}`, '#e0b8ff');
+        } else if (d.kind === 'tablet') {
+          this.tablets.push(d.id);
+          this.onMessage(d.name, d.color);
         } else if (d.kind === 'globe') {
           const heal = p.maxHp * 0.25;
           p.hp = Math.min(p.maxHp, p.hp + heal);
@@ -2002,16 +2008,17 @@ export class Rift {
         ctx.restore();
         if (SPR.hd && SPR.hd.gema) this.drawSprite(ctx, SPR.hd.gema, 0, d.x, y, big ? 4 : 3, false);
         else { ctx.fillStyle = '#3a7ae0'; ctx.fillRect(d.x - 6, y - 12, 12, 12); }
-      } else if (d.kind === 'map') {
-        // Mapa del Atlas: pergamino que flota bajo un haz violeta.
+      } else if (d.kind === 'map' || d.kind === 'tablet') {
+        // Mapa o tabla del Atlas: flota bajo un haz de su color.
+        const isMap = d.kind === 'map', col = isMap ? '#a050ff' : d.color, tag = isMap ? `Mapa T${d.t}` : d.name, art = SPR.cp && SPR.cp[isMap ? 'mapa' : `tabla_${d.id}`];
         const grd = ctx.createLinearGradient(d.x, d.y - 160, d.x, d.y);
-        grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, '#a050ffaa');
+        grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, `${col}aa`);
         ctx.fillStyle = grd; ctx.fillRect(d.x - 6, d.y - 160, 12, 160);
-        if (SPR.cp && SPR.cp.mapa) this.drawSprite(ctx, SPR.cp.mapa, 0, d.x, d.y + 12 + Math.round(Math.sin(d.bob) * 3), 2, false);
+        if (art) this.drawSprite(ctx, art, 0, d.x, d.y + 12 + Math.round(Math.sin(d.bob) * 3), 2, false);
         else { ctx.fillStyle = '#e6d2a2'; ctx.fillRect(d.x - 10, d.y - 10, 20, 20); }
         ctx.font = '12px "Pixelify Sans", system-ui'; ctx.textAlign = 'center';
-        ctx.fillStyle = '#000'; ctx.fillText(`Mapa T${d.t}`, d.x + 1, d.y - 35);
-        ctx.fillStyle = '#e0b8ff'; ctx.fillText(`Mapa T${d.t}`, d.x, d.y - 36);
+        ctx.fillStyle = '#000'; ctx.fillText(tag, d.x + 1, d.y - 35);
+        ctx.fillStyle = isMap ? '#e0b8ff' : col; ctx.fillText(tag, d.x, d.y - 36);
       } else if (d.kind === 'globe') {
         this.drawSprite(ctx, SPR.globe, 0, d.x, d.y - Math.round(Math.sin(d.bob)) * 3, 3, false);
       } else if (d.kind === 'orb') {

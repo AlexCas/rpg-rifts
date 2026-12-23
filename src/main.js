@@ -7,6 +7,7 @@ import { AtlasNode } from './atlas.js';
 import { AtlasView } from './atlasvista.js';
 import {
   ATLAS, BIOMES, biomeAt, newAtlas, nodeKey, isDone, isOpen, isSeen, ownedMaps, mapCount, addMaps, spendMap, mergeMaps, mapLevel, nodeUnique, nodePrimal, neighbors,
+  TABLETS, tabletMods, revivesWith, tabletCount, ownedTablets, spendTablets, addTablets,
 } from './atlasmapa.js';
 import {
   SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic, isPrized, changeSet, UNIQUE_CHANCE,
@@ -179,8 +180,9 @@ function startRift(level, ancient = null, torment = 0, horde = false, node = nul
   // Desde la profundidad que abre el Atlas, el Heraldo puede soltar un mapa.
   if (!node && !horde && !ancient && level >= ANCIENT_UNLOCK) rift.mapChance = ATLAS.riftMap;
   paused = false;
-  $('btn-abandon').textContent = node ? 'Abandonar nodo (pierdes el mapa)' : horde ? 'Terminar partida' : ancient ? 'Abandonar asalto' : 'Abandonar grieta';
+  $('btn-abandon').textContent = node ? `Abandonar nodo (pierdes el mapa${node.tablets && node.tablets.length ? ' y las tablas' : ''})` : horde ? 'Terminar partida' : ancient ? 'Abandonar asalto' : 'Abandonar grieta';
   $('hud-progress').classList.toggle('segmented', !!ancient);
+  $('hud-progress').classList.remove('pillar');
   $('hud-progress').style.setProperty('--seg', ancient ? `${100 / ANCIENTS[ancient].bars}%` : '');
   if (node) message(`${rift.biome.name} · Mapa T${node.tier} · Nivel ${rift.L}`, rift.biome.color);
   else if (horde) message('Horda sin fin: sobrevive', '#ff9a60');
@@ -295,7 +297,7 @@ function endAssault(r) {
 }
 // Final de un nodo del Atlas. Si se derrotó al jefe, el nodo queda completado y abre los que están unidos a él.
 function endAtlas(r) {
-  const { tier, biomeId, node } = r.atlas, B = BIOMES[biomeId], at = ensureAtlas();
+  const { tier, biomeId, node, used } = r.atlas, B = BIOMES[biomeId], at = ensureAtlas();
   profile.runs++;
   const gained = addXp(profile, r.xp);
   profile.gold = (profile.gold || 0) + (r.gold || 0);
@@ -305,6 +307,7 @@ function endAtlas(r) {
   }
   addOrbs(profile, r.orbs || []);
   addMaps(at, r.maps);
+  addTablets(at, r.tablets);
   const won = r.completed && !r.failed, [x, y] = node.split(',').map(Number);
   let opened = 0;
   if (won) {
@@ -318,7 +321,7 @@ function endAtlas(r) {
   $('results-body').innerHTML = `
     <h2>${won ? '¡Nodo completado!' : r.died ? 'Has caído' : 'Nodo abandonado'}</h2>
     <div class="results-row"><span>Bioma</span><b style="color:${B.color}">${B.name}</b></div>
-    <div class="results-row"><span>Mapa</span><b>T${tier} · Nivel ${r.level}</b></div>
+    <div class="results-row"><span>Mapa</span><b>T${tier} · Nivel ${r.level}${used ? ` · ${used} tabla${used > 1 ? 's' : ''}` : ''}</b></div>
     <div class="results-row"><span>Tiempo</span><b>${clock(r.elapsed)}</b></div>
     <div class="results-row"><span>Enemigos eliminados</span><b>${r.kills}</b></div>
     <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
@@ -326,8 +329,9 @@ function endAtlas(r) {
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${prized ? ` (${prized})` : ''}</b></div>
     ${orbsRow(r.orbs)}
     ${mapsRow(r.maps)}
+    ${tabletsRow(r.tablets)}
     ${opened > 0 ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">${opened} nodo${opened > 1 ? 's nuevos' : ' nuevo'} en el Atlas</div>` : ''}
-    ${won ? '' : '<div class="muted">El nodo sigue pendiente. El mapa se perdió, pero conservas lo que recogiste.</div>'}
+    ${won ? '' : `<div class="muted">El nodo sigue pendiente. ${used ? 'El mapa y las tablas se perdieron' : 'El mapa se perdió'}, pero conservas lo que recogiste.</div>`}
     ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
     ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
     <div class="results-actions">
@@ -351,6 +355,14 @@ function mapsRow(list) {
   const n = {};
   for (const t of list) n[t] = (n[t] || 0) + 1;
   return `<div class="results-row"><span>Mapas del Atlas</span><b class="orb-list" style="color:#e0b8ff">${Object.keys(n).map((t) => `<span><img class="icon-img small" src="${propURL('mapa')}" alt="">T${t}${n[t] > 1 ? ` ×${n[t]}` : ''}</span>`).join(' ')}</b></div>`;
+}
+// Tablas de modificador recogidas en un nodo.
+function tabletsRow(list) {
+  if (!list.length) return '';
+  return `<div class="results-row"><span>Tablas</span><b class="orb-list">${Object.keys(TABLETS).filter((id) => list.includes(id)).map((id) => {
+    const n = list.filter((o) => o === id).length;
+    return `<span style="color:${TABLETS[id].color}"><img class="icon-img small" src="${propURL(`tabla_${id}`)}" alt="">${TABLETS[id].name.replace(/^Tabla (de |del )(la |los )?/, '')}${n > 1 ? ` ×${n}` : ''}</span>`;
+  }).join(' ')}</b></div>`;
 }
 // Final de la Horda: siempre se cobra lo ganado y se guarda el récord de la clase.
 function endHorde(r) {
@@ -521,9 +533,14 @@ function updateHud() {
     $('hud-level').textContent = `${r.biome.name} · T${r.tier}`;
     t.textContent = clock(r.elapsed);
     t.classList.remove('low');
-    const k = Math.min(1, r.kills / Math.max(1, r.total));
+    // Con un pilar en curso, la barra es la suya: un tercio por oleada y luego la vida del guardián.
+    const o = r.state === 'complete' ? null : r.trial, m = o && o.keeper;
+    const k = m ? Math.max(0, m.hp) / m.maxHp : o ? r.pillarProgress(o) : Math.min(1, (r.kills - r.extra) / Math.max(1, r.total));
+    const bar = $('hud-progress');
+    if (bar.classList.contains('pillar') !== !!o) { bar.classList.toggle('pillar', !!o); bar.style.setProperty('--seg', `${100 / 3}%`); }
+    bar.classList.toggle('segmented', !!o && !m);
     $('hud-progress-fill').style.width = k * 100 + '%';
-    $('hud-progress-text').textContent = r.state === 'complete' ? (r.died ? 'Derrota' : 'Nodo completado') : `${r.guardian ? 'Derrota al jefe' : 'Encuentra al jefe'} · ♥ ${r.revives}`;
+    $('hud-progress-text').textContent = o ? `${m ? 'Guardián del pilar' : `Pilar · Oleada ${Math.min(3, o.wave + 1)} de 3`} · ♥ ${r.revives}` : r.state === 'complete' ? (r.died ? 'Derrota' : 'Nodo completado') : `${r.guardian ? 'Derrota al jefe' : 'Encuentra al jefe'} · ♥ ${r.revives}`;
     bb.classList.toggle('hidden', !r.guardian);
     if (r.guardian) {
       $('boss-fill').style.width = Math.max(0, r.guardian.hp) / r.guardian.maxHp * 100 + '%';
@@ -1068,7 +1085,7 @@ function renderHorde() {
 }
 
 // ---------- Atlas de Umbra ----------
-let atlasView = null, atlasState = null, atlasTier = 0;
+let atlasView = null, atlasState = null, atlasTier = 0, atlasTabs = []; // atlasTabs: tablas elegidas para el próximo nodo
 function renderAtlas() {
   atlasView = null;
   if (!ancientsOpen()) {
@@ -1114,6 +1131,8 @@ function atlasSide(x, y) {
   if (atlasView) Object.assign(atlasState, atlasView.state(), { sel: [x, y] });
   const maps = ownedMaps(at);
   if (!mapCount(at, atlasTier)) atlasTier = maps[0] || 0;
+  atlasTabs = ownedTablets(at, atlasTabs);
+  const mods = tabletMods(atlasTabs), revives = revivesWith(atlasTabs.length);
   const T = atlasTier, known = done || seen, pct = (v) => `${Math.round(v * 100)}%`;
   const head = known
     ? `<h3 style="color:${B.color}">${B.name}</h3><div class="atlas-boss"><img src="${spriteURL(B.jefe.spr)}" alt=""><div><b>${B.jefe.name}</b><span>${B.jefe.title}</span></div></div>
@@ -1121,25 +1140,47 @@ function atlasSide(x, y) {
     : '<h3>Nodo sin explorar</h3><div class="muted">El bioma y el jefe se descubren al entrar.</div>';
   $('atlas-side').innerHTML = `${head}
     ${done ? '' : !open ? '<div class="atlas-note">Completa un nodo unido a este para poder abrirlo.</div>' : `
-      ${T ? `<div class="atlas-box">Jefe final<br><b style="color:${RARITY.unico.color}">Único ${pct(nodeUnique(T))}</b> · <b style="color:${RARITY.primigenio.color}">Primigenio ${pct(nodePrimal(T))}</b></div>
-      <div class="muted">Sin límite de tiempo · ♥ ${ATLAS.revives} resurrecciones</div>
+      ${T ? `<div class="atlas-box">Jefe final<br><b style="color:${RARITY.unico.color}">Único ${pct(nodeUnique(T, mods.unique))}</b> · <b style="color:${RARITY.primigenio.color}">Primigenio ${pct(nodePrimal(T))}</b></div>
+      <div class="muted">Sin límite de tiempo · ♥ ${revives ? `${revives} resurrecci${revives > 1 ? 'ones' : 'ón'}` : 'sin resurrecciones'}</div>
+      ${tabletSlots()}
       <button id="atlas-go" class="primary">Abrir con mapa T${T}</button>` : `<div class="atlas-note">No te quedan mapas. Al sellar una grieta de profundidad ${ANCIENT_UNLOCK} o más tienes un ${pct(ATLAS.riftMap)} de encontrar uno T1.</div>`}`}
     <h3>Tus mapas</h3>
     ${maps.length ? `<div class="atlas-maps">${maps.map((t) => `<div class="atlas-row"><button class="atlas-tier ${t === T ? 'on' : ''}" data-tier="${t}"><img class="icon-img" src="${propURL('mapa')}" alt=""><b>T${t}</b><span>nivel ${mapLevel(t)}</span><i>×${mapCount(at, t)}</i></button>
       <button data-merge="${t}" ${mapCount(at, t) < ATLAS.merge ? 'disabled' : ''} title="${ATLAS.merge} mapas T${t} se unen en uno T${t + 1}">Unir ${ATLAS.merge}</button></div>`).join('')}</div>
-      <div class="muted">${ATLAS.merge} mapas iguales se unen en uno de la dificultad siguiente.</div>` : '<div class="muted">Ninguno por ahora.</div>'}`;
+      <div class="muted">${ATLAS.merge} mapas iguales se unen en uno de la dificultad siguiente.</div>` : '<div class="muted">Ninguno por ahora.</div>'}
+    ${tabletList(at, open && T)}`;
+  for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { if (atlasTabs.length < ATLAS.maxTablets) atlasTabs.push(b.dataset.tab); atlasSide(x, y); };
+  for (const b of document.querySelectorAll('[data-slot]')) b.onclick = () => { atlasTabs.splice(+b.dataset.slot, 1); atlasSide(x, y); };
   for (const b of document.querySelectorAll('[data-tier]')) b.onclick = () => { atlasTier = +b.dataset.tier; atlasSide(x, y); };
   for (const b of document.querySelectorAll('[data-merge]')) b.onclick = () => { if (mergeMaps(at, +b.dataset.merge)) { saveProfile(); atlasSide(x, y); } };
   const go = $('atlas-go');
   if (go) go.onclick = () => openNode(x, y, T);
 }
-// Entrar gasta el mapa y descubre el bioma, se complete o no.
+// Huecos de las tablas puestas: tocar una la quita.
+function tabletSlots() {
+  return `<div class="atlas-slots">${Array.from({ length: ATLAS.maxTablets }, (_, i) => {
+    const t = TABLETS[atlasTabs[i]];
+    return t ? `<button data-slot="${i}" style="--c:${t.color}" title="${t.name}: ${t.risk}, ${t.reward}. Toca para quitarla." aria-label="Quitar ${t.name}"><img class="icon-img" src="${propURL(`tabla_${atlasTabs[i]}`)}" alt=""></button>` : '<span aria-hidden="true">+</span>';
+  }).join('')}<div class="muted">${atlasTabs.length ? 'Se gastan al entrar. Toca una para quitarla.' : 'Añade hasta 3 tablas. Cada una quita una resurrección.'}</div></div>`;
+}
+function tabletList(at, usable) {
+  const ids = Object.keys(TABLETS).filter((id) => tabletCount(at, id));
+  if (!ids.length) return '<h3>Tus tablas</h3><div class="muted">Las sueltan los guardianes de los pilares, dentro de los nodos.</div>';
+  return `<h3>Tus tablas</h3><div class="atlas-maps">${ids.map((id) => {
+    const t = TABLETS[id], left = tabletCount(at, id) - atlasTabs.filter((o) => o === id).length;
+    return `<button class="atlas-tablet" data-tab="${id}" ${!usable || !left || atlasTabs.length >= ATLAS.maxTablets ? 'disabled' : ''}><img class="icon-img" src="${propURL(`tabla_${id}`)}" alt=""><span><b style="color:${t.color}">${t.name}</b><small>${t.risk}<br>${t.reward}</small></span><i>×${left}</i></button>`;
+  }).join('')}</div>`;
+}
+// Entrar gasta el mapa y las tablas, y descubre el bioma, se complete o no.
 function openNode(x, y, tier) {
   const at = ensureAtlas(), node = nodeKey(x, y);
   if (!ancientsOpen() || !isOpen(at, x, y) || !spendMap(at, tier)) return;
+  const tablets = ownedTablets(at, atlasTabs);
+  spendTablets(at, tablets);
+  atlasTabs = [];
   if (!isSeen(at, x, y)) at.nodes[node] = 0;
   saveProfile();
-  startRift(mapLevel(tier), null, 0, false, { tier, biomeId: biomeAt(at.seed, x, y), node });
+  startRift(mapLevel(tier), null, 0, false, { tier, biomeId: biomeAt(at.seed, x, y), node, tablets });
 }
 
 // Portal del Asalto a los antiguos: elegir antiguo. Cada uno suelta una ranura; los que faltan, "Próximamente".
@@ -1447,8 +1488,8 @@ function drawTitleBackdrop(t) {
 // Acceso de depuración desde la consola.
 window.__game = {
   get rift() { return rift; }, get profile() { return profile; }, get camp() { return camp; }, startRift, renderHub, openPanel, closePanel, startHorde,
-  // Entra a un nodo del Atlas sin gastar mapa; si se gana, cuenta para el nodo inicial: startNode('bosque', 3).
-  startNode: (biomeId = 'necropolis', tier = 1) => startRift(mapLevel(tier), null, 0, false, { tier, biomeId, node: '0,0' }),
+  // Entra a un nodo del Atlas sin gastar mapa; si se gana, cuenta para el nodo inicial: startNode('bosque', 3, ['horda']).
+  startNode: (biomeId = 'necropolis', tier = 1, tablets = []) => startRift(mapLevel(tier), null, 0, false, { tier, biomeId, node: '0,0', tablets }),
   startAssault: (id = 'demonio', level = assaultLevel(), torment = 0) => startRift(level, id, torment),
 };
 

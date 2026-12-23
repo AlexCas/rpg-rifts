@@ -237,5 +237,41 @@ export function biomas(P, hex) {
     g.poly([[4, 7], [18, 4], [20, 17], [6, 20]], D.p2); g.tube([[3, 7], [19, 3.6]], 2, 2, D.p1); g.tube([[5, 20], [21, 17]], 2, 2, D.p1);
     const n = [[8, 15], [11, 11], [15, 13], [16, 9]]; g.line(n[0], n[1], D.v2); g.line(n[1], n[2], D.v2); g.line(n[2], n[3], D.v2); for (const [x, y] of n) g.rect(x - 1, y - 1, x, y, D.v1); g.rect(15, 8, 16, 9, '#d02040');
   })];
+
+  // ---------- Pilares: dormido (0), despierto (1 a 4) y apagado (5) ----------
+  // c: piedra o madera, de oscura a clara. l: luz, de oscura a clara.
+  const pillar = (c, l, top, foot) => Array.from({ length: 6 }, (_, i) => one(40, 62, (g) => {
+    const on = i > 0 && i < 5, ph = (i / 4) * TAU, cx = 19.5, rune = on ? l[1 + (i % 2)] : i ? c[0] : l[0];
+    g.rect(4, 54, 36, 59, c[1]); g.rect(7, 49, 33, 54, c[2]); g.line([7, 49], [32, 49], c[4]); g.line([4, 54], [35, 54], c[3]);
+    g.poly([[10, 49], [12, 21], [27, 21], [29, 49]], c[2]); g.poly([[11, 48], [13, 22], [17, 22], [16, 48]], c[3]); g.poly([[25, 22], [27, 22], [29, 49], [25, 49]], c[1]);
+    // Una runa por cada parte de la barra.
+    for (const y of [26, 34, 42]) { g.rect(16, y - 1, 24, y + 5, c[0]); g.line([20, y], [20, y + 3], rune); g.line([18, y + 1], [22, y + 1], rune); g.px(18, y + 3, rune); g.px(22, y + 3, rune); }
+    g.rect(8, 17, 32, 21, c[3]); g.line([8, 17], [31, 17], c[4]); g.line([8, 20], [31, 20], c[1]);
+    top(g, cx, c);
+    if (i === 5) { g.poly([[14, 17], [17, 11], [20, 14], [23, 12], [25, 17]], l[0]); g.line([12, 24], [18, 33], c[0]); g.line([18, 33], [15, 41], c[0]); g.line([26, 30], [23, 39], c[0]); }
+    else {
+      const y = on ? 9 + Math.sin(ph) : 11, r = on ? 6 : 5;
+      g.poly([[cx, y - r - 2], [cx + r - 1, y], [cx, y + r], [cx - r + 1, y]], l[on ? 1 : 0]); g.poly([[cx, y - r], [cx + 1, y], [cx, y + r - 2], [cx - 3, y]], l[on ? 2 : 1]);
+      if (on) { g.blob(cx, y, 1.6, l[3], 1.4); for (let k = 0; k < 5; k++) { const a = ph + (k / 5) * TAU; g.px(cx + Math.cos(a) * 12, y + 2 + Math.sin(a) * 4, l[2 + (k % 2)]); } }
+    }
+    foot(g);
+  }));
+  const S = [D.s0, D.s1, D.s2, D.s3, D.s4], W = [D.w0, D.w1, D.w2, D.w3, D.w4], C = [D.c0, D.c1, D.c2, D.c3, D.c4];
+  const horns = (col, up) => (g, cx) => { for (const s of [-1, 1]) g.tube([[cx + s * 11, 18], [cx + s * 15, 13], [cx + s * 13, up]], 2, 0.8, col); };
+  out.necropolis_monolito = pillar(S, ['#12402a', '#28b070', '#70f0a8', '#e0fff0'], horns(D.b2, 5), (g) => { for (const x of [7, 32]) { g.blob(x, 55, 3, D.b3); g.blob(x, 57.5, 1.8, D.b2); g.px(x - 1, 55, D.k); g.px(x + 1, 55, D.k); } });
+  out.bosque_monolito = pillar(W, ['#1c4416', '#4ab030', '#90f060', '#f0ffd0'], horns(D.w3, 4), (g) => { vine(g, [[6, 58], [12, 47], [11, 36], [16, 28]], D.m2, 1.6); vine(g, [[34, 58], [27, 48], [30, 38]], D.m3, 1.4); for (const x of [6, 14, 26, 34]) g.blob(x, 57, 2.6, D.m2, 0.6); });
+  out.helado_monolito = pillar(C, ['#1c4668', '#3a98d8', '#8adcff', '#ffffff'], horns(D.i3, 5), (g) => { for (const [x, l] of [[9, 6], [13, 4], [24, 5], [30, 7]]) g.line([x, 21], [x, 21 + l], D.i4); for (const x of [6, 13, 27, 34]) g.blob(x, 58, 3.4, D.i4, 0.45); });
+
+  // ---------- Tablas de modificador ----------
+  const tablet = (col, light, mark) => [one(26, 28, (g) => {
+    g.poly([[4, 8], [8, 3], [18, 3], [22, 8], [22, 25], [4, 25]], D.s1); g.poly([[5, 8], [9, 4], [17, 4], [20, 8], [20, 23], [5, 23]], D.s3); g.poly([[7, 9], [10, 6], [16, 6], [18, 9], [18, 21], [7, 21]], D.s1);
+    g.line([5, 8], [9, 4], D.s5); g.line([9, 4], [17, 4], D.s5); g.line([5, 9], [5, 22], D.s4); for (const [x, y] of [[6, 22], [19, 22], [13, 4]]) g.px(x, y, light);
+    mark(g, col, light);
+  })];
+  out.tabla_horda = tablet('#c8803a', '#ffd090', (g, c, l) => { for (const [x, y] of [[12.5, 10], [9.5, 16], [15.5, 16]]) { g.blob(x, y, 2.4, c); g.rect(x - 1, y + 2, x + 2, y + 4, c); g.px(x - 1, y, D.k); g.px(x + 1, y, D.k); g.px(x, y - 2, l); } });
+  out.tabla_coloso = tablet('#30b8a0', '#a0ffe8', (g, c, l) => { for (const s of [-1, 1]) g.line([12.5 + s * 3, 12], [12.5 + s * 5, 8], c, 2); g.poly([[8, 11], [17, 11], [16, 17], [14, 20], [11, 20], [9, 17]], c); g.rect(10, 13, 12, 15, l); g.rect(14, 13, 16, 15, l); });
+  out.tabla_sangre = tablet('#d02838', '#ffa0a0', (g, c, l) => { g.poly([[12.5, 7], [16, 14], [9, 14]], c); g.blob(12.5, 15.5, 4, c); g.line([10, 15], [11, 17], l); });
+  out.tabla_marcados = tablet('#4a78f0', '#c0d8ff', (g, c, l) => { g.poly([[7, 13.5], [12.5, 9], [18, 13.5], [12.5, 18]], c); g.blob(12.5, 13.5, 2.4, l); g.rect(12, 12, 14, 16, D.k); g.line([12.5, 7], [12.5, 8], l); g.line([12.5, 19], [12.5, 20], l); });
+  out.tabla_ritual = tablet('#a050f0', '#e8c0ff', (g, c, l) => { g.ring(12.5, 13.5, 5.2, 1, c); g.poly([[12.5, 9], [15, 13.5], [12.5, 18], [10, 13.5]], l); });
   return out;
 }

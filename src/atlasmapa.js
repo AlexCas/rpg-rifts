@@ -7,20 +7,39 @@ export const ATLAS = {
   revives: 3, // resurrecciones por nodo
   riftMap: 0.3, // mapa T1 al sellar una grieta de profundidad 50 o más
   sameMap: 0.35, nextMap: 0.15, // por tirada: mapa de la misma dificultad o de una más
-  // Tiradas de mapa del jefe. Cuando lleguen los pilares, sus guardianes también tirarán y esto bajará a 1.
-  bossMapRolls: 3,
+  bossMapRolls: 1, pillarMapRolls: 1, // tiradas de mapa del jefe y de cada guardián de pilar
   merge: 3, // mapas iguales que se unen en uno de la dificultad siguiente
+  maxTablets: 3, // tablas de modificador por nodo; cada una quita una resurrección
 };
+// Tablas de modificador: las sueltan los guardianes de los pilares y se gastan al abrir un nodo.
+// Se pueden repetir, y sus efectos se suman.
+export const TABLETS = {
+  horda: { name: 'Tabla de la Horda', color: '#ffb060', risk: '+40% de criaturas', reward: '+20% de botín', mods: { mobs: 0.4, loot: 0.2 } },
+  coloso: { name: 'Tabla del Coloso', color: '#50e0c8', risk: 'Jefe con +30% de vida', reward: '+25% a la probabilidad de Único', mods: { bossHp: 0.3, unique: 0.25 } },
+  sangre: { name: 'Tabla de la Sangre', color: '#ff6070', risk: '+25% de daño enemigo', reward: '+25% a la probabilidad de mapas', mods: { dmg: 0.25, maps: 0.25 } },
+  marcados: { name: 'Tabla de los Marcados', color: '#80a8ff', risk: 'Élites con un afijo más', reward: '+30% de Susurros', mods: { affix: 1, orbs: 0.3 } },
+  ritual: { name: 'Tabla del Ritual', color: '#c890ff', risk: 'Oleadas de pilar un 40% más grandes', reward: '+25% a la probabilidad de segunda tabla', mods: { waves: 0.4, second: 0.25 } },
+};
+// Suma de los efectos de las tablas puestas (0 = sin cambio).
+export function tabletMods(list) {
+  const out = { mobs: 0, loot: 0, bossHp: 0, unique: 0, dmg: 0, maps: 0, affix: 0, orbs: 0, waves: 0, second: 0 };
+  for (const id of list) for (const [k, v] of Object.entries(TABLETS[id].mods)) out[k] += v;
+  return out;
+}
+export const revivesWith = (n) => Math.max(0, ATLAS.revives - n);
+// Probabilidad de que el guardián suelte una segunda tabla, con n tablas puestas.
+export const secondTablet = (t, n = 0, bonus = 0) => Math.min(0.6, (0.1 + 0.03 * (t - 1) + 0.1 * n) * (1 + bonus));
+export const rollTablet = (rng = Math.random) => { const k = Object.keys(TABLETS); return k[(rng() * k.length) | 0]; };
 // Nivel de las criaturas y del botín de un mapa de dificultad t (T1 = 50, +2 por dificultad, sin tope).
 export const mapLevel = (t) => 48 + 2 * t;
-// Botín del jefe del nodo.
-export const nodeUnique = (t) => Math.min(0.6, 0.2 + 0.02 * (t - 1));
+// Botín del jefe del nodo. bonus: lo que añaden las tablas.
+export const nodeUnique = (t, bonus = 0) => Math.min(0.6, (0.2 + 0.02 * (t - 1)) * (1 + bonus));
 export const nodePrimal = (t) => Math.min(0.7, 0.12 + 0.03 * (t - 1));
-export function rollMaps(t, rolls, rng = Math.random) {
-  const out = [];
+export function rollMaps(t, rolls, bonus = 0, rng = Math.random) {
+  const out = [], next = ATLAS.nextMap * (1 + bonus), same = ATLAS.sameMap * (1 + bonus);
   for (let i = 0; i < rolls; i++) {
     const r = rng();
-    if (r < ATLAS.nextMap) out.push(t + 1); else if (r < ATLAS.nextMap + ATLAS.sameMap) out.push(t);
+    if (r < next) out.push(t + 1); else if (r < next + same) out.push(t);
   }
   return out;
 }
@@ -93,7 +112,8 @@ export const jitter = (s, x, y) => [hash(s, x, y, 6) - 0.5, hash(s, x, y, 7) - 0
 export const nodeKey = (x, y) => `${x},${y}`;
 
 // ---------- Progreso guardado: profile.atlas ----------
-// { seed, nodes: { 'x,y': dificultad completada, o 0 si se entró sin completarlo }, maps: { dificultad: cantidad } }
+// { seed, nodes: { 'x,y': dificultad completada, o 0 si se entró sin completarlo }, maps: { dificultad: cantidad },
+//   tablets: { tabla: cantidad } } (tablets falta en los Atlas anteriores a los pilares)
 export const newAtlas = () => ({ seed: (Math.random() * 1e9) | 0, nodes: {}, maps: { 1: 1 } });
 export const isDone = (at, x, y) => at.nodes[nodeKey(x, y)] > 0;
 export const isSeen = (at, x, y) => at.nodes[nodeKey(x, y)] !== undefined;
@@ -113,12 +133,18 @@ export function mergeMaps(at, t) {
   addMaps(at, [t + 1]);
   return true;
 }
+export const tabletCount = (at, id) => (at.tablets && at.tablets[id]) || 0;
+export function addTablets(at, list) { at.tablets = at.tablets || {}; for (const id of list) at.tablets[id] = (at.tablets[id] || 0) + 1; }
+// Deja en la lista solo las tablas que de verdad se tienen.
+export const ownedTablets = (at, list) => list.filter((id, i) => list.slice(0, i + 1).filter((o) => o === id).length <= tabletCount(at, id)).slice(0, ATLAS.maxTablets);
+export function spendTablets(at, list) { for (const id of list) if (!--at.tablets[id]) delete at.tablets[id]; }
 export function validAtlas(at) {
   const int = (v, min) => Number.isInteger(v) && v >= min;
   const obj = (o) => o && typeof o === 'object' && !Array.isArray(o);
   return obj(at) && Number.isInteger(at.seed) && obj(at.nodes) && obj(at.maps)
     && Object.entries(at.nodes).every(([k, v]) => /^-?\d{1,6},-?\d{1,6}$/.test(k) && int(v, 0))
-    && Object.entries(at.maps).every(([k, v]) => /^[1-9]\d{0,4}$/.test(k) && int(v, 0));
+    && Object.entries(at.maps).every(([k, v]) => /^[1-9]\d{0,4}$/.test(k) && int(v, 0))
+    && (at.tablets === undefined || (obj(at.tablets) && Object.entries(at.tablets).every(([k, v]) => Object.hasOwn(TABLETS, k) && int(v, 0))));
 }
 
 // ---------- Mazmorra de un nodo ----------
@@ -160,10 +186,15 @@ export function generateDungeon(biome, rng = Math.random) {
   for (const [u, v] of used) { near[u].push(v); near[v].push(u); }
   const far = rooms.map((_, i) => i).filter((i) => i !== start && i !== end && !near[start].includes(i) && !near[end].includes(i));
   const chests = far.filter((i) => near[i].length <= 2).sort(() => rng() - 0.5).slice(0, 2);
+  // Dos o tres pilares en otras salas apartadas, a ser posible lejos entre sí.
+  const pillars = [], want = 2 + ((rng() * 2) | 0), spare = far.filter((i) => !chests.includes(i)).sort(() => rng() - 0.5);
+  for (const gap of [3, 2, 1]) for (const i of spare) {
+    if (pillars.length < want && pillars.every((k) => Math.abs(rooms[k].i - rooms[i].i) + Math.abs(rooms[k].j - rooms[i].j) >= gap)) pillars.push(i);
+  }
 
   const shade = new Uint8Array(W * H);
   for (let i = 0; i < shade.length; i++) shade[i] = (rng() * 255) | 0;
-  const map = { grid, shade, rooms, start, end, chests, links: used, routes: routes(rooms.length, used, start, end), deco: new Uint8Array(W * H), props: [] };
+  const map = { grid, shade, rooms, start, end, chests, pillars, links: used, routes: routes(rooms.length, used, start, end), deco: new Uint8Array(W * H), props: [] };
   if (biome) decorate(map, biome, rng);
   map.floor = [];
   for (let i = 0; i < grid.length; i++) if (!grid[i]) map.floor.push(i);
@@ -205,11 +236,12 @@ function decorate(map, biome, rng) {
     props.push({ prop: kind, x: x + 0.5, y: y + 0.85, v: (rng() * 8) | 0, light: kind === P.light });
     return true;
   };
+  for (const i of map.pillars) put('monolito', rooms[i].x, rooms[i].y);
   rooms.forEach((r, i) => {
     const inside = (x, y) => ((x - r.x) / r.w) ** 2 + ((y - r.y) / r.h) ** 2 < 1.25, cells = [];
     for (let y = r.y - r.h; y <= r.y + r.h; y++) for (let x = r.x - r.w; x <= r.x + r.w; x++) if (x > 2 && y > 2 && x < W - 3 && y < MAP_H - 3 && inside(x, y) && !grid[y * W + x]) cells.push([x, y]);
     cells.sort(() => rng() - 0.5);
-    const north = cells.filter(([x, y]) => grid[(y - 1) * W + x]);
+    const north = cells.filter(([x, y]) => grid[(y - 1) * W + x] && !(map.pillars.includes(i) && Math.hypot(x - r.x, y - r.y) < 3));
     const boss = i === map.end, clear = (x, y, d) => Math.hypot(x - r.x, y - r.y) > d;
     let n = 0;
     if (i !== map.start) for (const [x, y] of north) if (put(pickOf(P.big), x, y, 3)) break;

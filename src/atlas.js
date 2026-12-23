@@ -4,7 +4,7 @@ import { TILE, MAP_W, MAP_H, scale, MOB_DENSITY } from './config.js';
 import { Rift } from './rift.js';
 import { SPR, drawFx, makeGlow } from './sprites.js';
 import { SLOTS, makeItem, makeUnique, rollOrbWeighted } from './loot.js';
-import { ATLAS, BIOMES, generateDungeon, mapLevel, nodePrimal, nodeUnique, rollMaps } from './atlasmapa.js';
+import { ATLAS, BIOMES, TABLETS, generateDungeon, mapLevel, nodePrimal, nodeUnique, revivesWith, rollMaps, rollTablet, secondTablet, tabletMods } from './atlasmapa.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (l) => l[(Math.random() * l.length) | 0];
@@ -19,20 +19,46 @@ const REVIVE_T = 2.2; // segundos hasta volver a levantarse
 const DOT_TICK = 0.4; // cada cuánto golpea el daño continuo
 // Preparación de cada golpe propio de los jefes del Atlas, en segundos (los demás son los de las grietas).
 const WINDUP = { fosa: 0.95, huesos: 0.5, invocar: 0.8, barrido: 0.95, raices: 0.5, esporas: 0.8, escarcha: 0.7, tormenta: 0.8 };
+// Pilares: tiempo junto a él para despertarlo, radio, criaturas de cada oleada y descanso entre ellas.
+const PILLAR = { hold: 1, r: 74, waves: [7, 9, 11], rest: 0.9 };
+const GUARD = { hp: 1.6, dmg: 1.1, r: 1.25 }; // guardián del pilar, respecto a un élite raro
 const glows = {}; // luz de cada bioma
 
 export class AtlasNode extends Rift {
-  // tier: dificultad del mapa. biomeId: bioma del nodo. node: 'x,y' en el Atlas.
-  constructor({ tier, biomeId, node, revives = ATLAS.revives, ...opts }) {
-    const biome = BIOMES[biomeId];
-    super({ ...opts, level: mapLevel(tier), biome, onEnd: (r) => opts.onEnd({ ...r, atlas: { tier, biomeId, node } }) });
+  // tier: dificultad del mapa. biomeId: bioma del nodo. node: 'x,y' en el Atlas. tablets: tablas puestas.
+  constructor({ tier, biomeId, node, tablets = [], ...opts }) {
+    // Las tablas viajan con el bioma porque el nodo se puebla dentro de super().
+    const biome = { ...BIOMES[biomeId], tab: tabletMods(tablets) };
+    super({ ...opts, level: mapLevel(tier), biome, onEnd: (r) => opts.onEnd({ ...r, atlas: { tier, biomeId, node, used: tablets.length } }) });
     this.atlas = true;
     this.tier = tier;
     this.biome = biome; this.biomeId = biomeId;
-    this.revives = revives;
+    this.used = tablets;
+    this.revives = revivesWith(tablets.length);
+    this.extra = 0; // bajas que no cuentan para el total (oleadas e invocadas)
     this.state = 'node'; // node | guardian (jefe despierto) | complete
     this.time = Infinity;
     this.total = this.monsters.length - 1; // sin contar al jefe
+  }
+
+  // ---------- Tablas ----------
+  get tab() { return this.bestiary.tab; }
+  enemyDmgMult() { return super.enemyDmgMult() * (1 + this.tab.dmg); }
+  affixCount() { return super.affixCount() + this.tab.affix; }
+  dropItem(x, y, bonus) {
+    super.dropItem(x, y, bonus);
+    if (Math.random() < this.tab.loot) super.dropItem(x + rand(-24, 24), y + rand(-16, 16), bonus);
+  }
+  dropGold(x, y, mult) { super.dropGold(x, y, mult * (1 + this.tab.loot)); }
+  dropOrb(x, y, q) {
+    super.dropOrb(x, y, q);
+    if (Math.random() < this.tab.orbs) super.dropOrb(x + rand(-24, 24), y + rand(-16, 16), q);
+  }
+  dropMaps(m, rolls) { for (const t of rollMaps(this.tier, rolls, this.tab.maps)) this.dropMap(m.x, m.y, t); }
+  // Criaturas de más en un grupo que ya tiene n.
+  crowd(c, types, n) {
+    const more = n * this.tab.mobs, k = Math.floor(more) + (Math.random() < more % 1 ? 1 : 0);
+    for (let i = 0; i < k; i++) this.packMonster(pick(types), this.scatter(c, TILE * 3));
   }
 
   // ---------- Mazmorra ----------
@@ -41,10 +67,13 @@ export class AtlasNode extends Rift {
   populate(start) {
     const M = this.map, end = M.rooms[M.end], goal = center(end), packs = [];
     this.props = M.props.map((o) => ({ ...o, x: o.x * TILE, y: o.y * TILE }));
+    // state: 0 dormido, 1 oleadas, 2 guardián, 3 apagado.
+    this.pillars = this.props.filter((o) => o.prop === 'monolito').map((o) => Object.assign(o, { state: 0, hold: 0, wave: 0, size: 0, down: 0, rest: 0 }));
+    this.trial = null; // pilar en curso
     for (let guard = 0; packs.length < PACKS && guard < 4000; guard++) {
       const p = this.randomFloor();
       if (dist2(p.x, p.y, start.x, start.y) < (TILE * 13) ** 2 || dist2(p.x, p.y, goal.x, goal.y) < (TILE * 15) ** 2) continue;
-      if (packs.some((q) => dist2(p.x, p.y, q.x, q.y) < (TILE * 7) ** 2)) continue;
+      if (packs.some((q) => dist2(p.x, p.y, q.x, q.y) < (TILE * 7) ** 2) || this.pillars.some((q) => dist2(p.x, p.y, q.x, q.y) < (TILE * 7) ** 2)) continue;
       packs.push(p);
       if (packs.length % 6 === 3) this.spawnElitePack(p, 'rare');
       else if (packs.length % 6 === 0) this.spawnElitePack(p, 'champion');
@@ -58,15 +87,22 @@ export class AtlasNode extends Rift {
   spawnPack(c) {
     const comp = pick(this.bestiary.packs);
     for (let k = 0; k < MOB_DENSITY; k++) for (const t of comp) this.packMonster(t, this.scatter(c, TILE * 3));
+    this.crowd(c, comp, comp.length * MOB_DENSITY);
+    return 0;
+  }
+  spawnElitePack(c, kind) {
+    const n = this.monsters.length;
+    super.spawnElitePack(c, kind);
+    this.crowd(c, pick(this.bestiary.packs), this.monsters.length - n);
     return 0;
   }
   eliteBases() { return this.bestiary.elites; }
   spawnBoss(pos) {
-    const J = this.bestiary.jefe, L = this.L;
+    const J = this.bestiary.jefe, L = this.L, hp = BOSS.hp * scale.hp(L) * (1 + this.tab.bossHp);
     const g = this.spawnMonster(this.bestiary.elites[0], pos, { guardian: true, name: `${J.name}, ${J.title}` });
     Object.assign(g, {
       spr: J.spr, moves: J.moves, shot: J.color, color: J.color, estilo: 'jefe', atlasBoss: true, asleep: true,
-      hp: BOSS.hp * scale.hp(L), maxHp: BOSS.hp * scale.hp(L), dmg: BOSS.dmg * scale.dmg(L) * this.enemyDmgMult(),
+      hp, maxHp: hp, dmg: BOSS.dmg * scale.dmg(L) * this.enemyDmgMult(),
       r: BOSS.r, speed: BOSS.speed, atkCd: BOSS.cd, progress: 0, xp: BOSS.xp, castT: 0,
     });
     this.boss = g;
@@ -95,6 +131,7 @@ export class AtlasNode extends Rift {
     if (this.state === 'complete') return;
     if (g && g.asleep && g.aggro) this.wakeBoss(g);
     for (const c of this.chests) if (!c.open && !p.dead && dist2(p.x, p.y, c.x, c.y) < 46 * 46) this.openChest(c);
+    this.updatePillars(dt);
   }
   wakeBoss(g) {
     g.asleep = false; g.atkT = 1.2;
@@ -111,8 +148,79 @@ export class AtlasNode extends Rift {
     this.effects.push({ kind: 'ring', x: c.x, y: c.y, r: 46, t: 0.35, max: 0.35, color: '#ffd060' });
   }
 
+  // ---------- Pilares ----------
+  updatePillars(dt) {
+    const p = this.player, t = this.trial;
+    if (!t) {
+      for (const o of this.pillars) {
+        if (o.state) continue;
+        const near = !p.dead && dist2(p.x, p.y, o.x, o.y) < PILLAR.r * PILLAR.r;
+        if (near && !o.hold && !this.told) { this.told = true; this.onMessage('Quédate junto al pilar para despertarlo', this.biome.color); }
+        o.hold = Math.max(0, o.hold + (near ? dt : -dt * 2));
+        if (o.hold >= PILLAR.hold) { this.startPillar(o); return; }
+      }
+      return;
+    }
+    if (t.rest > 0 && (t.rest -= dt) <= 0) { if (t.wave < PILLAR.waves.length) this.spawnWave(t); else this.spawnKeeper(t); }
+  }
+  startPillar(o) {
+    Object.assign(o, { state: 1, wave: 0, down: 0, size: 0, rest: 0.4 });
+    this.trial = o;
+    this.shake = 8;
+    this.effects.push({ kind: 'ring', x: o.x, y: o.y, r: 150, t: 0.5, max: 0.5, color: this.biome.jefe.color });
+    this.onMessage('El pilar despierta: resiste tres oleadas', this.biome.jefe.color);
+  }
+  // Lo que llena la barra, de 0 a 1: un tercio por oleada.
+  pillarProgress(o) { return Math.min(1, (o.wave + (o.size ? Math.min(1, o.down / o.size) : 0)) / PILLAR.waves.length); }
+  // Un sitio libre alrededor del pilar, sin caer encima del jugador.
+  aroundPillar(o) {
+    const p = this.player;
+    for (let k = 0; k < 60; k++) {
+      const a = Math.random() * Math.PI * 2, r = rand(TILE * 2, TILE * 5.5), x = o.x + Math.cos(a) * r, y = o.y + Math.sin(a) * r;
+      if (!this.wallAt(x, y) && dist2(x, y, p.x, p.y) > 90 * 90) return { x, y };
+    }
+    return { x: o.x, y: o.y + TILE * 1.5 };
+  }
+  spawnWave(o) {
+    const comp = pick(this.bestiary.packs);
+    o.size = Math.round(PILLAR.waves[o.wave] * (1 + this.tab.waves)); o.down = 0;
+    for (let i = 0; i < o.size; i++) {
+      const m = this.packMonster(comp[i % comp.length], this.aroundPillar(o));
+      Object.assign(m, { aggro: true, pillar: o, atkT: rand(0.6, 1.4) });
+      this.effects.push({ kind: 'poof', x: m.x, y: m.y, t: 0.4, color: this.biome.jefe.color });
+    }
+  }
+  // Guardián: una criatura del bioma, más grande y con afijos.
+  spawnKeeper(o) {
+    o.state = 2;
+    const m = this.spawnMonster(pick(this.bestiary.elites), this.aroundPillar(o), { elite: 'rare', affixes: this.rollAffixes() });
+    Object.assign(m, { aggro: true, pillar: o, keeper: true, hp: m.hp * GUARD.hp, maxHp: m.maxHp * GUARD.hp, dmg: m.dmg * GUARD.dmg, r: m.r * GUARD.r, atkT: 1, name: `Guardián del Pilar: ${m.def.name}` });
+    o.keeper = m;
+    this.shake = 12;
+    this.effects.push({ kind: 'ring', x: m.x, y: m.y, r: 90, t: 0.5, max: 0.5, color: this.biome.jefe.color });
+    this.onMessage('¡El guardián del pilar!', '#ff7050');
+  }
+  pillarKill(m) {
+    const o = m.pillar;
+    if (!m.keeper) {
+      if (o.state !== 1 || ++o.down < o.size) return;
+      o.wave++; o.down = o.size = 0; o.rest = PILLAR.rest;
+      return;
+    }
+    o.state = 3; o.keeper = null;
+    this.trial = null;
+    const n = 1 + (Math.random() < secondTablet(this.tier, this.used.length, this.tab.second) ? 1 : 0);
+    for (let i = 0; i < n; i++) this.dropTablet(m.x, m.y, rollTablet());
+    this.dropMaps(m, ATLAS.pillarMapRolls);
+  }
+  dropTablet(x, y, id) {
+    x += rand(-50, 50); y += rand(-50, 50);
+    if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
+    this.drops.push({ kind: 'tablet', id, name: TABLETS[id].name, color: TABLETS[id].color, x, y, bob: Math.random() * 6 });
+  }
+
   // ---------- Muerte y final ----------
-  deathText() { return 'Has caído sin resurrecciones. El mapa se pierde…'; }
+  deathText() { return this.used.length ? 'Has caído sin resurrecciones. Pierdes el mapa y las tablas…' : 'Has caído sin resurrecciones. El mapa se pierde…'; }
   playerDies() {
     if (this.revives <= 0) { super.playerDies(); return; }
     const p = this.player;
@@ -126,11 +234,13 @@ export class AtlasNode extends Rift {
     this.onMessage(this.revives ? `Has caído · te quedan ${this.revives} resurrecci${this.revives > 1 ? 'ones' : 'ón'}` : 'Has caído · era tu última resurrección', '#ff6050');
   }
   killMonster(m) {
+    if (m.pillar || m.called) this.extra++;
+    if (m.pillar) this.pillarKill(m);
     if (m.atlasBoss) {
       const at = () => [m.x + rand(-70, 70), m.y + rand(-60, 60)], drop = (item) => { let [x, y] = at(); if (this.wallAt(x, y)) { x = m.x; y = m.y; } this.drops.push({ kind: 'item', item, x, y, bob: Math.random() * 6 }); };
-      if (Math.random() < nodeUnique(this.tier)) drop(makeUnique(this.L, this.cls));
+      if (Math.random() < nodeUnique(this.tier, this.tab.unique)) drop(makeUnique(this.L, this.cls));
       if (Math.random() < nodePrimal(this.tier)) drop(makeItem(pick(Object.keys(SLOTS)), this.L, 'primigenio', this.cls));
-      for (const t of rollMaps(this.tier, ATLAS.bossMapRolls)) this.dropMap(m.x, m.y, t);
+      this.dropMaps(m, ATLAS.bossMapRolls);
     }
     super.killMonster(m);
   }
@@ -334,6 +444,16 @@ export class AtlasNode extends Rift {
     ctx.strokeStyle = '#a050ff'; ctx.lineWidth = 3; ctx.globalAlpha = 0.45 + 0.15 * Math.sin(now * 2);
     for (const r of [30, 44]) { ctx.beginPath(); ctx.ellipse(s.x, s.y, r, r * 0.55, 0, 0, Math.PI * 2); ctx.stroke(); }
     ctx.restore();
+    // Círculo de los pilares dormidos (se llena al quedarse dentro) y del que está en curso.
+    for (const o of this.pillars) {
+      if (o.state === 3 || (this.trial && this.trial !== o)) continue;
+      ctx.save();
+      ctx.strokeStyle = ctx.fillStyle = this.biome.jefe.color; ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.12; ctx.beginPath(); ctx.ellipse(o.x, o.y, PILLAR.r, PILLAR.r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.4 + 0.15 * Math.sin(now * 3); ctx.setLineDash([10, 8]); ctx.lineDashOffset = -now * (o.state ? 40 : 10); ctx.stroke();
+      if (!o.state && o.hold) { ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(o.x, o.y, PILLAR.r, PILLAR.r * 0.6, 0, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, o.hold / PILLAR.hold)); ctx.stroke(); }
+      ctx.restore();
+    }
     const C = SPR.cp && SPR.cp[`${this.biomeId}_cofre`];
     for (const c of this.chests) {
       this.shadow(ctx, c.x, c.y + 8, 26);
@@ -368,6 +488,7 @@ export class AtlasNode extends Rift {
     const set = SPR.cp && SPR.cp[`${this.biomeId}_${o.prop}`];
     if (!set) { this.drawSprite(ctx, SPR.rock, 0, o.x, o.y, 3, false); return; }
     this.shadow(ctx, o.x, o.y - 3, set.w * 0.8);
+    if (o.prop === 'monolito') { this.drawSprite(ctx, set, o.state === 3 ? 5 : o.state ? 1 + Math.floor(performance.now() / 150) % 4 : 0, o.x, o.y, 2, false); return; }
     // Los objetos con dos dibujos son variantes; los de cuatro o más, una animación.
     const n = set.frames.length, f = n > 2 ? Math.floor(performance.now() / 130 + o.v) % n : o.v % n;
     this.drawSprite(ctx, set, f, o.x, o.y, 2, n <= 2 && o.v % 3 === 0);
@@ -377,7 +498,7 @@ export class AtlasNode extends Rift {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const o of this.props) {
-      if (!o.light || Math.abs(o.x - this.camX) > 1100 || Math.abs(o.y - this.camY) > 900 || !c) continue;
+      if (!(o.light || o.state === 1 || o.state === 2) || Math.abs(o.x - this.camX) > 1100 || Math.abs(o.y - this.camY) > 900 || !c) continue;
       ctx.globalAlpha = 0.6 + Math.sin(now * 5 + o.x) * 0.08;
       ctx.drawImage(G, o.x - G.width / 2, o.y - 34 - G.height / 2);
     }
@@ -388,11 +509,14 @@ export class AtlasNode extends Rift {
     const p = this.player;
     if (this.chillT > 0 && !p.dead) { ctx.save(); ctx.globalAlpha = 0.5; ctx.strokeStyle = '#a8e8ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(p.x, p.y + 10, 20, 9, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
   }
-  // Cofres en el minimapa cuando ya se vio su sala.
+  // Cofres y pilares en el minimapa cuando ya se vio su sala.
   renderMinimap(mm) {
     super.renderMinimap(mm);
     const ctx = mm.getContext('2d'), k = mm.width / MAP_W / TILE;
+    const seen = (c) => this.explored[Math.floor(c.y / TILE) * MAP_W + Math.floor(c.x / TILE)];
+    ctx.fillStyle = '#e070ff';
+    for (const o of this.pillars) if (o.state < 3 && seen(o)) ctx.fillRect(o.x * k - 2, o.y * k - 5, 5, 9);
     ctx.fillStyle = '#ffd060';
-    for (const c of this.chests) if (!c.open && this.explored[Math.floor(c.y / TILE) * MAP_W + Math.floor(c.x / TILE)]) ctx.fillRect(c.x * k - 2, c.y * k - 2, 5, 5);
+    for (const c of this.chests) if (!c.open && seen(c)) ctx.fillRect(c.x * k - 2, c.y * k - 2, 5, 5);
   }
 }

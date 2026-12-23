@@ -72,7 +72,7 @@ En táctil se quita todo lo que exige precisión con el ratón: la Saeta de Umbr
 
 Modo de mapas sin final. Los nodos salen de una semilla por personaje, así que el mapa crece en cualquier dirección sin guardar más que lo visitado. El generador coloca salas entre un inicio y un final y comprueba que haya al menos dos caminos: en 900 mazmorras de prueba ninguna quedó cortada ni con un solo camino.
 
-Los mapas se sostienen con una mezcla de botín y grietas: en una simulación de rachas de hasta 20 nodos que empiezan con un solo mapa T1, el 76% llegó a 20 y la media fue de 15.7. Un nodo T1 equivale a una grieta de profundidad 50; su jefe tiene 2.4 veces la vida del Heraldo y el mismo daño por golpe. Bajo la mitad de la vida, ataca más rápido.
+Los mapas se sostienen con una mezcla de botín y grietas. En una simulación de rachas de hasta 20 nodos que empiezan con un solo mapa T1, haciendo todos los pilares y sin tablas, el 85% llegó a 20 y la media fue de 17.3. Sin hacer pilares, los mapas se acaban enseguida. Un nodo T1 equivale a una grieta de profundidad 50; su jefe tiene 2.4 veces la vida del Heraldo y el mismo daño por golpe. Bajo la mitad de la vida, ataca más rápido.
 
 ## Horda sin fin
 
