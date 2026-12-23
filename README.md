@@ -46,6 +46,8 @@ Al publicar cambios, sube `VERSION` en `sw.js` para que los jugadores reciban lo
 | E | Frenesí (+50% daño) |
 | R | Tónico |
 | F | Ultimate: Caída del Astro |
+| I | Inventario (en el campamento o durante la partida, que se detiene) |
+| P | Personaje: estadísticas, Ascensión y talentos |
 | Esc | Pausa / abandonar |
 
 La tabla muestra las habilidades del Arcanista; las demás clases (Centinela, Gunner, Monje Sagrado, Necromancer y Druida) usan las mismas teclas con las suyas, descritas en [docs/DISENO.md](docs/DISENO.md).
@@ -94,7 +96,15 @@ En cualquier forma: Espacio es **Paso Silvestre** (salto en humano, carga que go
 
 En pantallas táctiles el juego cambia solo a un modo simplificado: joystick virtual en la mitad izquierda, ataque y apuntado automáticos contra la criatura visible más cercana, y seis botones (las cinco habilidades, con la movilidad en la dirección del joystick, y la ultimate). Para probar este modo en escritorio, abre `?touch=1`.
 
-En el campamento: toca un objeto para ver detalles y compararlo; doble clic para equiparlo.
+En el inventario: toca un objeto para ver detalles y compararlo; doble clic para equiparlo.
+
+### Inventario durante la partida
+
+Se abre con I, con el botón de la bolsa en el celular o desde la pausa. La partida se detiene mientras está abierto. Lo que se equipe, los talentos y los puntos de Ascensión valen al momento (`setStats` en `src/rift.js`) y se conserva el porcentaje de vida. Los objetos recogidos aparecen en «Recogido en esta partida» y ya se pueden equipar. Reiniciar talentos y cambiar de forma animal solo se puede en el campamento. En la Horda el equipo no cuenta, y en el celular se abre solo desde la pausa.
+
+### Baúl
+
+Está al sur del taller del Herrero y cada clase tiene el suyo (`profile.stash`). Empieza con una pestaña de 10 ranuras. Con oro se añaden 5 ranuras por compra (hasta 40 por pestaña; 200 de oro la primera y un 35% más cada vez) y pestañas (hasta 5; cuestan 1.000, 5.000, 25.000 y 125.000). Las reglas y los precios están en `src/baul.js` (`STASH`).
 
 ## Exportar e importar el progreso
 

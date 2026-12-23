@@ -20,6 +20,7 @@ const FX = 13 * T, FY = (12.6 + N) * T; // fogata
 const UX = 15.8 * T, UY = (4.3 + N) * T; // Umbral de la Horda
 const AX = 5.2 * T, AY = (4.9 + N) * T; // Mesa del Atlas, a la izquierda del arco del Asalto
 const NX = 18 * T, NY = (14.1 + N) * T; // Nido de las mascotas, junto a la fogata
+const BX = 5 * T, BY = (13.4 + N) * T; // Baúl, al sur del taller
 const JX = 12 * T, JY = 4.3 * T; // Joyero, detrás de su mostrador
 
 // Lugares con los que se puede interactuar.
@@ -31,6 +32,7 @@ const SPOTS = [
   { id: 'asalto', name: 'Asalto a los antiguos', hint: 'Elegir antiguo', x: PX, y: PY + 10, r: 85 },
   { id: 'horda', name: 'Horda sin fin', hint: 'Sobrevivir a oleadas infinitas', x: UX, y: UY + 10, r: 75 },
   { id: 'nido', name: 'Nido', hint: 'Huevos y mascotas', x: NX, y: NY, r: 80 },
+  { id: 'baul', name: 'Baúl', hint: 'Guardar objetos', x: BX, y: BY, r: 70 },
   { id: 'atlas', name: 'Atlas de Umbra', hint: 'Elegir un nodo', x: AX, y: AY + 10, r: 80 },
 ];
 
@@ -96,6 +98,7 @@ export class Camp {
     for (const dx of [-36, -12, 12, 36]) this.solids.push({ x: AX + dx, y: AY - 12, r: 15 }); // mesa del Atlas
     for (const dx of [-66, 66]) this.solids.push({ x: JX + dx, y: JY - 10, r: 10 }); // postes del toldo
     for (const dx of [-28, 0, 28]) this.solids.push({ x: NX + dx, y: NY - 12, r: 15 }); // nido
+    for (const dx of [-14, 14]) this.solids.push({ x: BX + dx, y: BY - 10, r: 15 }); // baúl
     this.solids.push({ x: HX - 14, y: HY - 6, r: 14 }, { x: HX + 34, y: HY - 6, r: 16 }, { x: EX, y: EY - 6, r: 14 }); // NPC y yunque
   }
 
@@ -205,6 +208,7 @@ export class Camp {
     draw.push({ y: GY + 20, f: () => this.renderRift(ctx, GX, GY) });
     draw.push({ y: PY, f: () => this.renderPortal(ctx) });
     draw.push({ y: UY, f: () => this.renderUmbral(ctx) });
+    draw.push({ y: BY, f: () => this.renderChest(ctx) });
     draw.push({ y: NY - 4, f: () => this.renderNest(ctx) });
     this.syncPet();
     if (this.pet) draw.push({ y: this.pet.y, f: () => this.pet.render(ctx) });
@@ -370,6 +374,14 @@ export class Camp {
       ctx.fillStyle = `rgba(150,180,255,${1 - ph})`;
       ctx.fillRect(Math.round(x + Math.sin(i * 2.1 + t) * 22), Math.round(y - 20 - ph * 90), 3, 3);
     }
+  }
+
+  // Baúl: se abre cuando el jugador está cerca.
+  renderChest(ctx) {
+    const A = SPR.cp && SPR.cp.necropolis_cofre;
+    this.shadow(ctx, BX, BY, 30);
+    if (A) drawSpr(ctx, A, this.near && this.near.id === 'baul' ? 1 : 0, BX, BY + 4, 2);
+    else drawSpr(ctx, SPR.crate, 0, BX, BY, 3);
   }
 
   shadow(ctx, x, y, r) {
