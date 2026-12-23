@@ -24,6 +24,7 @@ import { initSprites, loadArt, loadItemArt, itemIcon, itemIconOf, gemIcon, orbIc
 import { Camp } from './camp.js';
 import { talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP, FORMS, specOf, branchesOf, branchPoints, chooseSpec } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun, exportData, parseImport, applyImport } from './save.js';
+import { NATIVO, alPulsarAtras, compartirArchivo } from './nativo.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game');
@@ -487,6 +488,16 @@ function togglePause() {
   input.mouse.left = input.mouse.right = false;
 }
 $('btn-resume').onclick = togglePause;
+
+// App de Android: Atrás cierra el panel o pausa, y al salir de la app la partida queda en pausa.
+const canPause = () => rift && !rift.ended && !rift.choice;
+alPulsarAtras(() => {
+  if (panel) closePanel();
+  else if (canPause()) togglePause();
+  else return !!rift; // en los resultados o eligiendo carta no hace nada; en el campamento sale
+  return true;
+});
+if (NATIVO) document.addEventListener('visibilitychange', () => { if (document.hidden && !paused && canPause()) togglePause(); });
 $('btn-abandon').onclick = () => {
   paused = false;
   $('pause').classList.add('hidden');
@@ -1058,6 +1069,12 @@ function confirmImport() {
 async function exportFile() {
   const d = new Date(), two = (n) => String(n).padStart(2, '0');
   const name = `umbra-progreso-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.json`;
+  if (NATIVO) {
+    try { await compartirArchivo(name, exportData()); } catch (e) {
+      if (!/cancel/i.test(e.message)) toast('No se pudo compartir el archivo. Usa «Copiar código».');
+    }
+    return;
+  }
   const file = new File([exportData()], name, { type: 'application/json' });
   if (touchMode && navigator.canShare?.({ files: [file] })) {
     try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; }
@@ -1581,6 +1598,6 @@ Promise.race([artReady, new Promise((res) => setTimeout(res, 8000))]).then(() =>
 });
 
 // PWA: guarda el juego para jugar sin conexión e instalarlo como app (solo fuera de un iframe y con https o localhost).
-if ('serviceWorker' in navigator && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+if (!NATIVO && 'serviceWorker' in navigator && window.top === window && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

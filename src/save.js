@@ -6,6 +6,7 @@ import { FORMS } from './talents.js';
 import { parseGemKey } from './gemas.js';
 import { validAtlas } from './atlasmapa.js';
 import { validPets } from './mascotas.js';
+import { respaldarPartida } from './nativo.js';
 
 const KEY = 'rpg-rifts-profile-v1';
 let root = null;
@@ -103,7 +104,9 @@ export function peekCharacter(cls) {
 }
 
 export function saveProfile() {
-  try { localStorage.setItem(KEY, JSON.stringify(root)); } catch (e) { /* sin almacenamiento */ }
+  const raw = JSON.stringify(root);
+  try { localStorage.setItem(KEY, raw); } catch (e) { /* sin almacenamiento */ }
+  respaldarPartida(KEY, raw);
 }
 
 // Borra sólo el personaje de la clase activa.
@@ -169,7 +172,9 @@ export function parseImport(text) {
 
 // Reemplaza todas las partidas de este navegador. Si no se puede guardar, lanza y todo queda como estaba.
 export function applyImport(next) {
-  localStorage.setItem(KEY, JSON.stringify(next));
+  const raw = JSON.stringify(next);
+  localStorage.setItem(KEY, raw);
+  respaldarPartida(KEY, raw);
   root = next;
 }
 
