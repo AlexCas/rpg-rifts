@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const APP = 'io.github.alexcas.umbra.prueba', KEY = 'rpg-rifts-profile-v1';
-const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 26 });
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1 << 26, timeout: 60000 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync('prueba', { recursive: true });
 const foto = (n) => writeFileSync(`prueba/${n}.png`, adb('exec-out', 'screencap', '-p'));
@@ -18,7 +18,7 @@ async function abrir() {
     try {
       const pid = adb('shell', 'pidof', APP).toString().trim();
       adb('forward', 'tcp:9222', `localabstract:webview_devtools_remote_${pid}`);
-      const p = (await (await fetch('http://127.0.0.1:9222/json')).json()).find((x) => x.type === 'page');
+      const p = (await (await fetch('http://127.0.0.1:9222/json', { signal: AbortSignal.timeout(5000) })).json()).find((x) => x.type === 'page');
       ws = new WebSocket(p.webSocketDebuggerUrl);
       await new Promise((ok, mal) => { ws.onopen = ok; ws.onerror = mal; });
       if (await js('!!window.__game && !!window.__game.camp')) return;

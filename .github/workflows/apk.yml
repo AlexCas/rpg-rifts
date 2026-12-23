@@ -5,6 +5,9 @@ on:
     paths: ['movil/**', '.github/workflows/apk.yml']
 permissions:
   contents: read
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -27,6 +30,7 @@ jobs:
         with: { name: umbra-prueba, path: movil/umbra-prueba.apk }
       - name: Probar en un Android emulado
         working-directory: movil
+        timeout-minutes: 12
         run: bash probar.sh
       - uses: actions/upload-artifact@v4
         if: always()
