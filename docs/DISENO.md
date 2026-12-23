@@ -111,6 +111,24 @@ Talentos:
 - Osario: daño y área de la Garra, ◆ Presa (inmoviliza 1.2 s; a los jefes los ralentiza), recarga, Podredumbre (daño recibido) y ◆ Cementerio (dos manos más al 60%).
 - Legión: daño de los esqueletos, recarga de Alzar Esqueletos, ◆ Guardia de hueso (3% menos de daño por esqueleto, hasta 18%), daño del Estallido, más curación por esqueleto y ◆ Sin descanso (por cada dos que explotan, uno vuelve a levantarse).
 
+## Druida
+
+Sexta clase, cambiaformas. En forma humana pelea a media distancia con Espina Viva (clic izq.) y Raíces Voraces (clic der., atrapan 2 s y drenan 0.5% de la vida por segundo y criatura, hasta 5; la mitad contra antiguos). Cambio de Forma (E, 5 s de recarga, sin duración) lo vuelve animal o humano, y en forma animal cambian el ataque básico y el clic derecho. Pozo del Bosque (Q) y Paso Silvestre (Espacio) sirven en todas. El clic derecho comparte recarga entre formas.
+
+- Oso: 20% menos de daño recibido; el pisotón del combo aturde alrededor.
+- Lobo ártico: 15% más de movimiento y 5% menos de daño recibido; el aliento congela.
+- Bisonte: 5% más de movimiento y 10% menos de daño recibido; la embestida avanza y aturde.
+
+Los aturdimientos duran la mitad en élites y a los jefes solo los ralentizan.
+
+Talentos: dos ramas comunes y la de la forma elegida. Solo se puede tener una forma: cambiarla es gratis mientras su rama no tenga puntos; si los tiene, hay que reiniciar los talentos. Sin elegir, es el oso.
+
+- Bosque: daño de Espina Viva, daño de las raíces, ◆ Espinas (las raíces estallan al terminar), área, curación y ◆ Bosque errante (al volverse animal brotan raíces).
+- Espíritus: daño, recarga del Pozo, ◆ Manada espiritual (5 espíritus en vez de 3), menos daño recibido, curación dentro del pozo y ◆ Renacer (el espíritu que mata vuelve a brotar una vez).
+- Oso: daño, resistencia, ◆ Terremoto (segunda onda más amplia al 60%), aturdir más, curación y ◆ Corteza ancestral (escudo del 25% de la vida durante 6 s al transformarse).
+- Lobo ártico: daño, velocidad de ataque, ◆ Escarcha contagiosa, daño de frío, daño a criaturas ralentizadas o heladas y ◆ Ventisca (Explosión Gélida también congela 1.2 s).
+- Bisonte: daño, distancia de la embestida, ◆ Falla (dos piedras más al 60%), daño de la piedra, recarga por golpe y ◆ Imparable (25% menos de daño recibido y 15% más de daño durante 2.5 s).
+
 ## Atributos de rol
 
 Dos atributos de objeto valen mucho para una clase y poco para la otra, para que el encantamiento tenga decisiones de rol. En la ficha del objeto llevan la etiqueta de la clase a la que favorecen.
@@ -119,6 +137,7 @@ Dos atributos de objeto valen mucho para una clase y poco para la otra, para que
 - Robo de vida cuerpo a cuerpo (0.5–1.5%): Tajo, Torbellino y Embestida del Centinela, y los golpes del Monje.
 - Daño por carga de Fervor (3–8%): solo para el Monje Sagrado; se suma al 30% por carga que gastan Palma y Campana.
 - Daño de los esqueletos y de su estallido (8–18%): solo para el Necromancer.
+- Daño en forma animal (5–12%): solo para el Druida.
 
 ## Curación
 

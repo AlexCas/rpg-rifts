@@ -179,6 +179,64 @@ export const TALENTS = {
       ],
     },
   ],
+  // Druida: dos ramas comunes y una tercera, la de su forma animal, que se elige entre tres (form).
+  druida: [
+    {
+      id: 'bosque', name: 'Bosque', color: '#5cc04a', desc: 'Cayado y Raíces Voraces',
+      nodes: [
+        { id: 'k1', name: 'Savia viva', max: 3, desc: (r) => `Espina Viva inflige ${pct(8)(r)} de daño.` },
+        { id: 'k2', name: 'Raíces hambrientas', max: 3, desc: (r) => `Raíces Voraces inflige ${pct(12)(r)} de daño.` },
+        { id: 'k3', name: 'Espinas', max: 1, key: true, desc: () => 'Al terminar, las raíces estallan e infligen un golpe fuerte en toda el área.' },
+        { id: 'k4', name: 'Maleza', max: 3, desc: (r) => `Raíces Voraces cubre un área ${pct(10)(r)} mayor.` },
+        { id: 'k5', name: 'Savia robada', max: 3, desc: (r) => `Raíces Voraces te cura ${pct(20)(r)} más.` },
+        { id: 'k6', name: 'Bosque errante', max: 1, key: true, desc: () => 'Al convertirte en animal brotan Raíces Voraces a tu alrededor.' },
+      ],
+    },
+    {
+      id: 'espiritus', name: 'Espíritus', color: '#7df0c0', desc: 'Pozo del Bosque y defensa',
+      nodes: [
+        { id: 'q1', name: 'Espíritus feroces', max: 3, desc: (r) => `Los espíritus del bosque infligen ${pct(12)(r)} de daño.` },
+        { id: 'q2', name: 'Llamada del bosque', max: 3, desc: (r) => `Pozo del Bosque se recarga ${(0.6 * r).toFixed(1)} s antes.` },
+        { id: 'q3', name: 'Manada espiritual', max: 1, key: true, desc: () => 'Pozo del Bosque invoca 5 espíritus en lugar de 3.' },
+        { id: 'q4', name: 'Piel de corteza', max: 3, desc: (r) => `Recibes un ${4 * r}% menos de daño, en cualquier forma.` },
+        { id: 'q5', name: 'Aguas curativas', max: 3, desc: (r) => `Dentro del pozo recuperas un ${(0.6 * r).toFixed(1)}% de tu vida por segundo.` },
+        { id: 'q6', name: 'Renacer', max: 1, key: true, desc: () => 'Cada espíritu que mata a una criatura vuelve a brotar una vez.' },
+      ],
+    },
+    {
+      id: 'oso', name: 'Oso', color: '#c89058', desc: 'Forma de oso: aguante y pisotones', form: true,
+      nodes: [
+        { id: 'o1', name: 'Garras afiladas', max: 3, desc: (r) => `Como oso, tus garras y pisotones infligen ${pct(8)(r)} de daño.` },
+        { id: 'o2', name: 'Pelaje grueso', max: 3, desc: (r) => `Como oso recibes un ${4 * r}% menos de daño.` },
+        { id: 'o3', name: 'Terremoto', max: 1, key: true, desc: () => 'Pisotón suelta una segunda onda más amplia con el 60% del daño.' },
+        { id: 'o4', name: 'Peso aplastante', max: 3, desc: (r) => `El pisotón del combo aturde ${(0.2 * r).toFixed(1)} s más.` },
+        { id: 'o5', name: 'Lamer heridas', max: 3, desc: (r) => `El pisotón del combo cura un ${r}% de tu vida si acierta.` },
+        { id: 'o6', name: 'Corteza ancestral', max: 1, key: true, desc: () => 'Al convertirte en oso ganas un escudo del 25% de tu vida durante 6 s.' },
+      ],
+    },
+    {
+      id: 'lobo', name: 'Lobo ártico', color: '#8adcff', desc: 'Forma de lobo: velocidad y frío', form: true,
+      nodes: [
+        { id: 'w1', name: 'Colmillos', max: 3, desc: (r) => `Como lobo, tu combo inflige ${pct(8)(r)} de daño.` },
+        { id: 'w2', name: 'Instinto', max: 3, desc: (r) => `Como lobo atacas ${pct(5)(r)} más rápido.` },
+        { id: 'w3', name: 'Escarcha contagiosa', max: 1, key: true, desc: () => 'Las criaturas heladas o congeladas que mueren contagian el frío a las cercanas.' },
+        { id: 'w4', name: 'Frío cortante', max: 3, desc: (r) => `Explosión Gélida y su frío infligen ${pct(12)(r)} de daño.` },
+        { id: 'w5', name: 'Cazador del hielo', max: 3, desc: (r) => `Como lobo haces ${pct(6)(r)} de daño a criaturas ralentizadas, heladas o congeladas.` },
+        { id: 'w6', name: 'Ventisca', max: 1, key: true, desc: () => 'Explosión Gélida congela 1.2 s (la mitad a los élites; a los jefes los ralentiza).' },
+      ],
+    },
+    {
+      id: 'bisonte', name: 'Bisonte', color: '#b0a070', desc: 'Forma de bisonte: embestidas y piedra', form: true,
+      nodes: [
+        { id: 'x1', name: 'Testarazo', max: 3, desc: (r) => `Como bisonte, tu combo inflige ${pct(8)(r)} de daño.` },
+        { id: 'x2', name: 'Estampida', max: 3, desc: (r) => `La embestida del combo llega ${pct(15)(r)} más lejos y aturde ${(0.2 * r).toFixed(1)} s más.` },
+        { id: 'x3', name: 'Falla', max: 1, key: true, desc: () => 'Piedra Filosa saca dos piedras más en línea, con el 60% del daño cada una.' },
+        { id: 'x4', name: 'Roca viva', max: 3, desc: (r) => `Piedra Filosa inflige ${pct(12)(r)} de daño.` },
+        { id: 'x5', name: 'Inercia', max: 3, desc: (r) => `Cada golpe del combo que acierta reduce ${(0.15 * r).toFixed(2)} s el enfriamiento de Piedra Filosa.` },
+        { id: 'x6', name: 'Imparable', max: 1, key: true, desc: () => 'Tras la embestida del combo recibes un 25% menos de daño y haces un 15% más durante 2.5 s.' },
+      ],
+    },
+  ],
 };
 
 export const TALENT_CAP = 30;
@@ -199,6 +257,24 @@ export function learn(ch, branch, i) {
   ch.talents[branch.nodes[i].id] = rank(ch, branch.nodes[i].id) + 1;
   return true;
 }
+
+// ---------- Formas del Druida ----------
+// Nombre, color e icono y nombre de las dos habilidades que cambian con la forma.
+export const FORMS = {
+  oso: { name: 'Oso', color: '#e0a868', text: 'Aguanta más daño. Garra, garra y un pisotón que aturde alrededor. Clic derecho: Pisotón de gran daño.', skills: [['claw', 'Garras'], ['stomp', 'Pisotón']] },
+  lobo: { name: 'Lobo ártico', color: '#9fe6ff', text: 'Más rápido. Mordida, mordida y un aliento que congela. Clic derecho: Explosión Gélida, con daño de frío durante 2 s.', skills: [['bite', 'Colmillos'], ['frostburst', 'Explosión Gélida']] },
+  bisonte: { name: 'Bisonte', color: '#d8c890', text: 'Empuja y avanza. Testarazo, testarazo y una embestida que aturde. Clic derecho: Piedra Filosa.', skills: [['ram', 'Testarazo'], ['rock', 'Piedra Filosa']] },
+};
+// Forma elegida. Solo una: para cambiarla no puede haber puntos en su rama.
+export const specOf = (ch) => (Object.hasOwn(FORMS, ch.spec || '') ? ch.spec : 'oso');
+export const branchesOf = (ch) => TALENTS[ch.cls].filter((b) => !b.form || b.id === specOf(ch));
+export const branchPoints = (ch, b) => b.nodes.reduce((a, n) => a + rank(ch, n.id), 0);
+export function chooseSpec(ch, id) {
+  if (!Object.hasOwn(FORMS, id) || branchPoints(ch, TALENTS.druida.find((b) => b.id === specOf(ch)))) return false;
+  ch.spec = id;
+  return true;
+}
+
 export const respecCost = (ch) => Math.round(40 * Math.pow(1.18, ch.level));
 
 // Lee el rango de un talento desde un mapa {id: rango} (para el cálculo de estadísticas y la grieta).

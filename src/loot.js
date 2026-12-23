@@ -1,6 +1,6 @@
 // Generación de objetos, afijos, poderes legendarios y cálculo de estadísticas.
 import { scale, CLASSES } from './config.js';
-import { tr } from './talents.js';
+import { tr, specOf } from './talents.js';
 import { rollSocket, activeGems, validGem } from './gemas.js';
 
 export const SLOTS = {
@@ -37,23 +37,24 @@ const AFFIXES = [
   { id: 'leech', label: (v) => `${v}% del daño cuerpo a cuerpo se convierte en vida`, min: 0.5, max: 1.5, dec: 1, role: 'melee' },
   { id: 'fervor', label: (v) => `+${v}% daño por carga de Fervor gastada`, min: 3, max: 8, role: 'monje' },
   { id: 'legion', label: (v) => `+${v}% daño de los esqueletos y de su estallido`, min: 8, max: 18, role: 'necromancer' },
+  { id: 'salvaje', label: (v) => `+${v}% daño en forma animal`, min: 5, max: 12, role: 'druida' },
 ];
 // A quién favorece un atributo: 'ranged' (a distancia), 'melee' (cuerpo a cuerpo), una clase concreta o null.
 export const affixRole = (a) => AFFIXES.find((x) => x.id === a.id).role || null;
 // Si un atributo de rol le sirve a la clase, y cómo se muestra.
-export const roleFits = (role, cls) => role === cls || role === (CLASSES[cls].melee ? 'melee' : 'ranged');
+export const roleFits = (role, cls) => role === cls || (CLASSES[cls].hybrid ? role === 'melee' || role === 'ranged' : role === (CLASSES[cls].melee ? 'melee' : 'ranged'));
 export const roleName = (role) => (role === 'melee' ? 'Cuerpo a cuerpo' : role === 'ranged' ? 'A distancia' : CLASSES[role].name);
 
 // Poderes míticos: cada uno tiene una versión para cada clase.
 export const POWERS = {
-  torrente: { arcanista: 'Saeta de Umbra dispara 3 saetas en abanico.', centinela: 'Tajo cubre un arco mucho más amplio y llega más lejos.', gunner: 'Disparo sale siempre en abanico de 3 balas.', monje: 'Puño Radiante golpea en un arco mucho más amplio y llega más lejos.', necromancer: 'Siega cubre un arco mucho más amplio y llega más lejos.' },
-  eco: { arcanista: 'Saeta de Umbra atraviesa a todos los enemigos.', centinela: 'Tajo lanza una onda de acero que atraviesa enemigos.', gunner: 'Las balas de Disparo atraviesan a todos los enemigos.', monje: 'Cada Puño Radiante suelta una onda de luz que atraviesa enemigos.', necromancer: 'Cada Siega lanza una medialuna espectral que atraviesa enemigos.' },
-  meteoroDoble: { arcanista: 'Lluvia de Ascuas cae una segunda vez.', centinela: 'Torbellino gira una segunda vez.', gunner: 'Lluvia de balas cae una segunda vez.', monje: 'Campana Sagrada repica una segunda vez.', necromancer: 'La mano de Garra del Osario brota una segunda vez.' },
-  pasoSombrio: { arcanista: 'Paso del Velo deja una explosión de sombra en el origen.', centinela: 'Embestida termina con una explosión.', gunner: 'Rodada deja una explosión de sombra en el origen.', monje: 'Paso del Viento termina con una explosión.', necromancer: 'Paso de Sombras deja una explosión de sombra en el origen.' },
+  torrente: { arcanista: 'Saeta de Umbra dispara 3 saetas en abanico.', centinela: 'Tajo cubre un arco mucho más amplio y llega más lejos.', gunner: 'Disparo sale siempre en abanico de 3 balas.', monje: 'Puño Radiante golpea en un arco mucho más amplio y llega más lejos.', necromancer: 'Siega cubre un arco mucho más amplio y llega más lejos.', druida: 'Espina Viva dispara 3 espinas; en forma animal, el combo cubre más y llega más lejos.' },
+  eco: { arcanista: 'Saeta de Umbra atraviesa a todos los enemigos.', centinela: 'Tajo lanza una onda de acero que atraviesa enemigos.', gunner: 'Las balas de Disparo atraviesan a todos los enemigos.', monje: 'Cada Puño Radiante suelta una onda de luz que atraviesa enemigos.', necromancer: 'Cada Siega lanza una medialuna espectral que atraviesa enemigos.', druida: 'Espina Viva atraviesa a todos los enemigos; en forma animal, cada golpe lanza una onda que atraviesa.' },
+  meteoroDoble: { arcanista: 'Lluvia de Ascuas cae una segunda vez.', centinela: 'Torbellino gira una segunda vez.', gunner: 'Lluvia de balas cae una segunda vez.', monje: 'Campana Sagrada repica una segunda vez.', necromancer: 'La mano de Garra del Osario brota una segunda vez.', druida: 'Raíces Voraces y la habilidad de tu forma animal se repiten una segunda vez.' },
+  pasoSombrio: { arcanista: 'Paso del Velo deja una explosión de sombra en el origen.', centinela: 'Embestida termina con una explosión.', gunner: 'Rodada deja una explosión de sombra en el origen.', monje: 'Paso del Viento termina con una explosión.', necromancer: 'Paso de Sombras deja una explosión de sombra en el origen.', druida: 'Paso Silvestre deja una explosión en el origen (en forma animal, al llegar).' },
   vacio: 'Inflige un 60% más de daño a élites y al Heraldo.',
   caparazon: 'Recibes un 35% menos de daño con menos del 50% de vida.',
   escarcha: 'Los enemigos congelados o aturdidos reciben un 40% más de daño.',
-  furiaEterna: { arcanista: 'Frenesí dura el doble y reduce los enfriamientos a la mitad.', centinela: 'Juramento dura el doble y reduce los enfriamientos a la mitad.', gunner: 'Sobrecarga dura el doble y reduce los enfriamientos a la mitad.', monje: 'Mantra dura el doble y reduce los enfriamientos a la mitad.', necromancer: 'Estallido de Huesos cura el doble y durante 6 s reduce los enfriamientos a la mitad.' },
+  furiaEterna: { arcanista: 'Frenesí dura el doble y reduce los enfriamientos a la mitad.', centinela: 'Juramento dura el doble y reduce los enfriamientos a la mitad.', gunner: 'Sobrecarga dura el doble y reduce los enfriamientos a la mitad.', monje: 'Mantra dura el doble y reduce los enfriamientos a la mitad.', necromancer: 'Estallido de Huesos cura el doble y durante 6 s reduce los enfriamientos a la mitad.', druida: 'Al convertirte en animal, durante 6 s reduces los enfriamientos a la mitad.' },
 };
 export function powerText(id, cls = 'arcanista') {
   const v = POWERS[id];
@@ -75,6 +76,7 @@ const WEAPONS = {
   gunner: { base: 'Rifle', worn: 'Rifle oxidado', leg: ['Trueno de Ozzkar', 'Rifle del Último Disparo', 'Largo Alcance del Velo'] },
   monje: { base: 'Nudillera', worn: 'Nudillera gastada', leg: ['Puños del Alba', 'Rosario del Último Mantra', 'Nudilleras del Sol Velado'] },
   necromancer: { base: 'Guadaña', worn: 'Guadaña mellada', leg: ['Segadora de Almas', 'Guadaña del Último Aliento', 'Luna del Osario'] },
+  druida: { base: 'Cayado', worn: 'Cayado astillado', leg: ['Raíz del Primer Bosque', 'Cayado del Último Invierno', 'Asta del Padre Ciervo'] },
 };
 const PREFIX = ['Brutal', 'Sombrío', 'Ardiente', 'Gélido', 'Feroz', 'Arcano', 'Antiguo', 'Maldito'];
 const BASE = {
@@ -315,11 +317,12 @@ export const PARAGON = {
 export function computeStats(profile, equipped = profile.equipped) {
   const st = {
     min: 2, max: 3, dmg: 0, life: 0, crit: 5, critDmg: 50, aspd: 0, cdr: 0,
-    area: 0, dodge: 0, ms: 0, elite: 0, armor: 0, proj: 0, leech: 0, fervor: 0, legion: 0, dr: 0,
+    area: 0, dodge: 0, ms: 0, elite: 0, armor: 0, proj: 0, leech: 0, fervor: 0, legion: 0, salvaje: 0, dr: 0,
     res: 0, projDef: 0, dashCd: 0, powers: new Set(),
   };
   const T = profile.talents || {};
   st.talents = T;
+  if (profile.cls === 'druida') st.spec = specOf(profile);
   st.gems = activeGems(equipped);
   const C = CLASSES[profile.cls || 'arcanista'];
   for (const slot of Object.keys(SLOTS)) {
@@ -337,7 +340,7 @@ export function computeStats(profile, equipped = profile.equipped) {
   st.critDmg += 10 * tr(T, 'v4');
   st.ms += 4 * tr(T, 'r4');
   st.elite += 8 * tr(T, 'r5');
-  st.dr = 5 * tr(T, 'v5') + 4 * tr(T, 'b5') + 4 * tr(T, 'z5');
+  st.dr = 5 * tr(T, 'v5') + 4 * tr(T, 'b5') + 4 * tr(T, 'z5') + 4 * tr(T, 'q4');
   st.dodge += 3 * tr(T, 'z2');
   st.dmgMult = tr(T, 'r6') ? 1.3 : 1;
   st.dmg += p.dmg * PARAGON.dmg.per;

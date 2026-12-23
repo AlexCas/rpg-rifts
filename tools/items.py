@@ -133,6 +133,11 @@ def main():
     for i, r in enumerate(RARITIES):
         tiles[f'guadana_{r}'] = guadanas.crop((i * SIZE, 0, (i + 1) * SIZE, SIZE))
 
+    # Cayados del Druida: igual, con tools/cayados.mjs.
+    cayados = Image.open(REF / 'cayados.png').convert('RGBA')
+    for i, r in enumerate(RARITIES):
+        tiles[f'cayado_{r}'] = cayados.crop((i * SIZE, 0, (i + 1) * SIZE, SIZE))
+
     names = list(tiles)
     cols = 10
     rows = (len(names) + cols - 1) // cols

@@ -13,7 +13,7 @@ import {
 } from './gemas.js';
 import { initSprites, loadArt, loadItemArt, itemIcon, itemIconOf, gemIcon, orbIcon, skillIcon, hordeIcon, spriteURL, sprName, artLost } from './sprites.js';
 import { Camp } from './camp.js';
-import { TALENTS, talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP } from './talents.js';
+import { talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP, FORMS, specOf, branchesOf, branchPoints, chooseSpec } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun, exportData, parseImport, applyImport } from './save.js';
 
 const $ = (id) => document.getElementById(id);
@@ -472,13 +472,19 @@ function updateHud() {
   $('life-fill').style.height = (p.hp / p.maxHp) * 100 + '%';
   $('life-text').textContent = p.dead ? '0' : fmt(p.hp);
   const st = r.st;
-  const maxCd = {};
+  const maxCd = {}, look = r.cls === 'druida' ? r.druidSkills() : null;
   r.C.skills.forEach((sk, i) => { maxCd[sk.id] = r.skillCd(i); });
   for (const el of document.querySelectorAll('[data-skill]')) {
     const id = el.dataset.skill;
     const left = p.cd[id] || 0, max = maxCd[id];
     el.querySelector('.cd').style.height = max && left > 0 ? Math.min(100, (left / max) * 100) + '%' : '0%';
     el.querySelector('.cdt').textContent = max && left > 0.05 ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '';
+    // Druida: icono y nombre según la forma.
+    if (look && look[id] && el.dataset.look !== look[id][0]) {
+      el.dataset.look = look[id][0];
+      el.querySelector('.icon').src = skillIcon(look[id][0]);
+      if (el.classList.contains('tbtn')) el.querySelector('.key').textContent = look[id][1]; else el.title = look[id][1];
+    }
     // Necromancer: cuántos esqueletos hay en pie; sin ellos, Estallido de Huesos se ve apagado.
     if (id === 'raise') { if (el.dataset.n !== String(r.minions.length)) el.dataset.n = r.minions.length; }
     if (id === 'detonate') el.classList.toggle('idle', !r.minions.length);
@@ -553,17 +559,20 @@ const roughIcon = () => (hordeIcon('gema') ? ` <img class="icon-img rough-img" s
 const freeTalents = () => talentPoints(profile) - spentPoints(profile);
 
 function renderTalents() {
-  const branches = TALENTS[profile.cls];
+  const branches = branchesOf(profile);
   const free = freeTalents(), total = talentPoints(profile);
   const b = branches[talentBranch] || branches[0];
-  const perBranch = (br) => br.nodes.reduce((a, n) => a + rank(profile, n.id), 0);
+  const perBranch = (br) => branchPoints(profile, br);
   const cost = respecCost(profile);
+  const fb = branches.find((br) => br.form); // Druida: la rama de su forma animal
   return `
     <div class="tal-head">
       <span>Puntos de talento: <b>${spentPoints(profile)}/${total}</b>${free ? ` <span style="color:#ffd23a">(${free} libres)</span>` : ''}</span>
       <button id="tal-reset" ${!spentPoints(profile) || profile.gold < cost ? 'disabled' : ''}>Reiniciar (${fmt(cost)} oro)</button>
     </div>
     <div class="muted" style="margin-bottom:8px">Ganas 1 punto por rango de Ascensión (desde el 2, máximo ${TALENT_CAP}). Cada nodo pide al menos 1 punto en el anterior.</div>
+    ${fb ? `<div class="forms">${Object.entries(FORMS).map(([k, f]) => `<button class="${k === fb.id ? 'on' : ''}" data-form="${k}" ${k !== fb.id && perBranch(fb) ? 'disabled' : ''} style="--bc:${f.color}"><img class="icon-img" src="${skillIcon(`form_${k}`)}" alt=""><b>${f.name}</b></button>`).join('')}</div>
+    <div class="muted" style="margin-bottom:8px">${FORMS[fb.id].text}<br>${perBranch(fb) ? 'Para cambiar de forma, reinicia los talentos.' : 'Elige tu forma animal: solo puedes tener una. Cambiarla es gratis mientras no tengas puntos en su rama.'}</div>` : ''}
     <div class="tabs tal-branches">${branches.map((br, i) => `<button class="tab ${br === b ? 'on' : ''}" data-branch="${i}" style="--bc:${br.color}">${br.name} <span class="muted">${perBranch(br)}</span></button>`).join('')}</div>
     <div class="muted" style="margin:4px 0 8px;color:${b.color}">${b.desc}</div>
     <div class="tal-chain">${b.nodes.map((n, i) => {
@@ -612,6 +621,7 @@ function renderHub() {
     ${statRow(`Enfriamiento de ${skillsOf()[2].name}`, `-${st.dashCd.toFixed(0)}%`)}
     ${profile.cls === 'monje' ? statRow('Daño por carga de Fervor', `+${FERVOR_PER_CHARGE + st.fervor}%`) : ''}
     ${profile.cls === 'necromancer' ? statRow('Daño de los esqueletos', `+${st.legion}%`) : ''}
+    ${profile.cls === 'druida' ? statRow('Forma animal', FORMS[specOf(profile)].name) + statRow('Daño en forma animal', `+${st.salvaje}%`) : ''}
     ${st.dr ? statRow('Reducción de daño (talentos)', `${st.dr}%`) : ''}
     </div><div>
     <h3>Puntos de Ascensión ${pts ? `<span style="color:#ffd23a">(${pts} sin asignar)</span>` : ''}</h3>
@@ -627,8 +637,9 @@ function renderHub() {
   for (const el of document.querySelectorAll('[data-ctab]')) el.onclick = () => { charTab = el.dataset.ctab; renderHub(); };
   for (const el of document.querySelectorAll('[data-branch]')) el.onclick = () => { talentBranch = +el.dataset.branch; renderHub(); };
   for (const el of document.querySelectorAll('[data-learn]')) {
-    el.onclick = () => { if (learn(profile, TALENTS[profile.cls][talentBranch], +el.dataset.learn)) { saveProfile(); renderHub(); updateCampUI(); } };
+    el.onclick = () => { if (learn(profile, branchesOf(profile)[talentBranch] || branchesOf(profile)[0], +el.dataset.learn)) { saveProfile(); renderHub(); updateCampUI(); } };
   }
+  for (const el of document.querySelectorAll('[data-form]')) el.onclick = () => { if (chooseSpec(profile, el.dataset.form)) { saveProfile(); renderHub(); } };
   const tr = $('tal-reset');
   if (tr) tr.onclick = (e) => {
     const b = e.currentTarget;
