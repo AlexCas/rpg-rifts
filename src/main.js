@@ -609,6 +609,9 @@ function updateHud() {
   }
   $('life-fill').style.height = (p.hp / p.maxHp) * 100 + '%';
   $('life-text').textContent = p.dead ? '0' : fmt(p.hp);
+  // Centinela: el daño que da ahora mismo la Furia de sangre, bajo la vida.
+  const blood = p.dead ? 0 : Math.round(r.bloodFury() * 100);
+  $('life-fury').textContent = blood >= 1 ? `+${blood}%` : '';
   const st = r.st;
   const maxCd = {}, look = r.cls === 'druida' ? r.druidSkills() : null;
   r.C.skills.forEach((sk, i) => { maxCd[sk.id] = r.skillCd(i); });

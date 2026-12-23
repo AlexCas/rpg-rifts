@@ -111,7 +111,7 @@ const BASIC_LV = {
 const SIG = {
   arcanista: { three: 'Deja el suelo ardiendo.', five: 'Suelta además 3 cometas.', evo: ['Cielo en llamas', 'Cae dos veces y cubre un área enorme.'], reach: 460, cd: 4,
     tal: (l) => ({ a1: 3 * (l - 1), a3: l >= 3 ? 1 : 0, a6: l >= 5 ? 1 : 0, a4: l >= EVO ? 4 : 0 }) },
-  centinela: { three: 'Llega más lejos.', five: 'Sigue girando: 3 golpes más.', evo: ['Huracán de acero', 'Gira el doble y llega aún más lejos.'], reach: 130, cd: 3.2,
+  centinela: { three: 'Llega más lejos.', five: 'Sigue girando: 4 golpes más.', evo: ['Huracán de acero', 'Gira el doble y llega aún más lejos.'], reach: 130, cd: 3.2,
     tal: (l) => ({ s4: 2 * (l - 1), s5: l >= EVO ? 5 : l >= 3 ? 2 : 0, s6: l >= 5 ? 1 : 0 }) },
   gunner: { three: 'Dispara dos haces.', five: 'Dispara tres haces.', evo: ['Rayo solar', 'Haces cargados: más anchos y con más del doble de daño.'], reach: 480, cd: 3.2,
     tal: (l) => ({ l1: 2 * (l - 1), l3: l >= 3 ? 1 : 0, l5: l >= 5 ? 3 : 0, l4: l >= EVO ? 3 : 0 }) },

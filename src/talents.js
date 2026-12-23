@@ -45,10 +45,10 @@ export const TALENTS = {
       nodes: [
         { id: 's1', name: 'Filo templado', max: 3, desc: (r) => `Tajo inflige ${pct(8)(r)} de daño.` },
         { id: 's2', name: 'Ritmo', max: 3, desc: (r) => `${pct(5)(r)} de velocidad de ataque.` },
-        { id: 's3', name: 'Tercer golpe', max: 1, key: true, desc: () => 'Cada tercer Tajo lanza una onda de acero que atraviesa a las criaturas.' },
+        { id: 's3', name: 'Tercer golpe', max: 1, key: true, desc: () => 'Golpe Sediento, el tercer Tajo del combo, lanza además una onda de acero que atraviesa a las criaturas.' },
         { id: 's4', name: 'Torbellino afilado', max: 3, desc: (r) => `Torbellino inflige ${pct(12)(r)} de daño.` },
         { id: 's5', name: 'Alcance', max: 3, desc: (r) => `Tajo y Torbellino llegan ${pct(8)(r)} más lejos.` },
-        { id: 's6', name: 'Danza de acero', max: 1, key: true, desc: () => 'Torbellino sigue girando: 3 golpes más al 60% de daño.' },
+        { id: 's6', name: 'Danza de acero', max: 1, key: true, desc: () => 'Torbellino sigue girando: 4 golpes más.' },
       ],
     },
     {
@@ -57,16 +57,16 @@ export const TALENTS = {
         { id: 'b1', name: 'Coraza', max: 3, desc: (r) => `${pct(10)(r)} de armadura.` },
         { id: 'b2', name: 'Aguante', max: 3, desc: (r) => `${pct(6)(r)} de vida.` },
         { id: 'b3', name: 'Espinas', max: 1, key: true, desc: () => 'Las criaturas que te golpean cuerpo a cuerpo reciben el 120% de tu daño de arma.' },
-        { id: 'b4', name: 'Clamor férreo', max: 3, desc: (r) => `Clamor aturde ${(0.3 * r).toFixed(1)} s más y se recarga ${(0.8 * r).toFixed(1)} s antes.` },
+        { id: 'b4', name: 'Cosecha férrea', max: 3, desc: (r) => `Cosecha Roja aturde ${(0.3 * r).toFixed(1)} s más y se recarga ${(0.8 * r).toFixed(1)} s antes.` },
         { id: 'b5', name: 'Firmeza', max: 3, desc: (r) => `Recibes un ${4 * r}% menos de daño.` },
         { id: 'b6', name: 'Juramento inquebrantable', max: 1, key: true, desc: () => 'Mientras Juramento está activo no puedes morir: tu vida no baja de 1.' },
       ],
     },
     {
-      id: 'sangre', name: 'Sangre', color: '#ff4050', desc: 'Agresión y robo de vida',
+      id: 'sangre', name: 'Sangre', color: '#ff4050', desc: 'Furia de sangre y curación',
       nodes: [
         { id: 'r1', name: 'Sed', max: 3, desc: (r) => `Cada golpe de Tajo cura un ${(0.2 * r).toFixed(1)}% más de tu vida máxima.` },
-        { id: 'r2', name: 'Al borde', max: 3, desc: (r) => `${pct(6)(r)} de daño cuando tienes menos de la mitad de vida.` },
+        { id: 'r2', name: 'Al borde', max: 3, desc: (r) => `Furia de sangre da un ${(0.05 * r).toFixed(2)}% más de daño por cada 1% de vida que te falta (en total, ${(0.5 + 0.05 * r).toFixed(2)}%).` },
         { id: 'r3', name: 'Embestida voraz', max: 1, key: true, desc: () => 'Si Embestida mata a una criatura, se recarga al instante.' },
         { id: 'r4', name: 'Zancada', max: 3, desc: (r) => `${pct(4)(r)} de velocidad de movimiento.` },
         { id: 'r5', name: 'Carnicero', max: 3, desc: (r) => `${pct(8)(r)} de daño a élites.` },
