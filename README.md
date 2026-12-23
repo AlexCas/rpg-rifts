@@ -46,6 +46,9 @@ Al publicar cambios, sube `VERSION` en `sw.js` para que los jugadores reciban lo
 | E | Frenesí (+50% daño) |
 | R | Tónico |
 | F | Ultimate: Caída del Astro |
+| I | Inventario (en el campamento o durante la partida, que se detiene) |
+| P | Personaje: estadísticas, Ascensión y talentos |
+| T | Portal al campamento |
 | Esc | Pausa / abandonar |
 
 La tabla muestra las habilidades del Arcanista; las demás clases (Centinela, Gunner, Monje Sagrado, Necromancer y Druida) usan las mismas teclas con las suyas, descritas en [docs/DISENO.md](docs/DISENO.md).
@@ -94,13 +97,31 @@ En cualquier forma: Espacio es **Paso Silvestre** (salto en humano, carga que go
 
 En pantallas táctiles el juego cambia solo a un modo simplificado: joystick virtual en la mitad izquierda, ataque y apuntado automáticos contra la criatura visible más cercana, y seis botones (las cinco habilidades, con la movilidad en la dirección del joystick, y la ultimate). Para probar este modo en escritorio, abre `?touch=1`.
 
-En el campamento: toca un objeto para ver detalles y compararlo; doble clic para equiparlo.
+En el inventario: toca un objeto para ver detalles y compararlo; doble clic para equiparlo.
+
+### Inventario durante la partida
+
+Se abre con I, con el botón de la bolsa en el celular o desde la pausa. La partida se detiene mientras está abierto. Lo que se equipe, los talentos y los puntos de Ascensión valen al momento (`setStats` en `src/rift.js`) y se conserva el porcentaje de vida. Los objetos recogidos aparecen en «Recogido en esta partida» y ya se pueden equipar. Reiniciar talentos y cambiar de forma animal solo se puede en el campamento. En la Horda el equipo no cuenta, y en el celular se abre solo desde la pausa.
+
+### Baúl
+
+Está al sur del taller del Herrero y cada clase tiene el suyo (`profile.stash`). Empieza con una pestaña de 10 ranuras. Con oro se añaden 5 ranuras por compra (hasta 40 por pestaña; 200 de oro la primera y un 35% más cada vez) y pestañas (hasta 5; cuestan 1.000, 5.000, 25.000 y 125.000). Las reglas y los precios están en `src/baul.js` (`STASH`).
 
 ## Exportar e importar el progreso
 
 La partida se guarda solo en el navegador (`localStorage`). En el campamento, **Opciones** permite pasarla a otro dispositivo: guarda un archivo `.json` o copia el mismo contenido como código, y en el otro lado se elige el archivo o se pega el código. Incluye todas las clases. Al importar se muestra lo que hay ahora y lo que trae la copia, y al confirmar se reemplaza todo. La primera vez que se abre el juego también se puede importar desde el selector de clase.
 
 El formato y las validaciones están en `src/save.js` (`exportData`, `parseImport`, `applyImport`). Si cambia la forma de los datos guardados, actualiza `migrate`, que también se usa con las copias antiguas, y `validCharacter`.
+
+## Portal al campamento
+
+Con T, el botón turquesa del celular o el menú de pausa se abre un portal: tarda 1.5 s, durante los que el jugador no se mueve ni ataca; recibir un golpe o usar la movilidad lo corta. En la Horda no hay portal. Los tiempos y el dibujo están en `src/portal.js` (`PORTAL`); el resto, en `src/main.js` (`parked`, `leaveByPortal`, `returnByPortal`).
+
+- **Al salir**, lo recogido pasa al personaje (`bank`). Lo que no cabe en el inventario espera y pasa solo cuando hay sitio.
+- **La partida se detiene** tal como quedó, reloj incluido, con el botín del suelo. Se vuelve por el portal del campamento, con el equipo y los talentos que se lleven entonces.
+- **Se pierde** a los 5 minutos o al empezar otra partida, y también al cerrar o recargar el juego, porque solo vive en memoria. Lo que ya se recogió está guardado.
+- El portal es del personaje que lo abrió: con otra clase no se ve, pero el tiempo sigue corriendo.
+- **Al completar un nodo del Atlas o vencer a un antiguo no hay salida automática.** El progreso se guarda en el momento (`winRun`), se puede recoger el botín con calma y se sale por el portal, que muestra el resumen la primera vez. Las grietas y la Horda siguen terminando solas, y morir sigue expulsando.
 
 ## Asalto a los antiguos
 
@@ -149,7 +170,7 @@ Todos los efectos de los antiguos (explosiones, tajos, rayos, proyectiles, ondas
 Mesa del campamento con un mapa de nodos que no se acaba. Se abre en la profundidad 50 y regala el primer mapa T1. Cada personaje tiene el suyo (`profile.atlas`: semilla, nodos, mapas y tablas).
 
 - **Nodos**: se elige uno unido a otro ya completado y se gasta un mapa. El bioma y el jefe no se muestran hasta entrar por primera vez. Salen de la semilla, así que solo se guardan los nodos visitados.
-- **Mazmorra**: un inicio, un final y al menos dos caminos distintos entre ambos, con cofres. No hay límite de tiempo; el nodo termina al derrotar al jefe gigante del bioma.
+- **Mazmorra**: un inicio, un final y al menos dos caminos distintos entre ambos, con cofres. No hay límite de tiempo; el nodo se completa al derrotar al jefe gigante del bioma, y se sale con el portal.
 - **Dificultad**: T1, T2, T3… sin tope. El nivel es 48 + 2 por dificultad (`mapLevel`).
 - **Pilares**: 2 o 3 por nodo, opcionales. Se despiertan quedándose un segundo a su lado: tres oleadas pequeñas llenan una barra dividida en 3 y después sale el guardián, una criatura del bioma más grande y con afijos. Suelta una tabla de modificador, y una segunda con un 10%, +3% por dificultad y +10% por tabla puesta (máximo 60%).
 - **Muerte**: 3 resurrecciones por nodo, una menos por cada tabla puesta. Al agotarlas o al abandonar se pierden el mapa y las tablas, se conserva lo recogido y el nodo sigue pendiente.

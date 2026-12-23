@@ -22,8 +22,10 @@ import {
 import { SETS, TIERS, setCounts } from './sets.js';
 import { initSprites, loadArt, loadItemArt, itemIcon, itemIconOf, gemIcon, orbIcon, skillIcon, hordeIcon, spriteURL, propURL, petURL, sprName, artLost } from './sprites.js';
 import { Camp } from './camp.js';
+import { STASH, ensureStash, slotCost, tabCost, buySlots, buyTab, moveItem } from './baul.js';
 import { talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP, FORMS, specOf, branchesOf, branchPoints, chooseSpec } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun, exportData, parseImport, applyImport } from './save.js';
+import { PORTAL, gateIcon } from './portal.js';
 import { NATIVO, alPulsarAtras, compartirArchivo } from './nativo.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,9 +36,10 @@ const minimap = $('minimap');
 let firstRun = isFirstRun(); // primera vez: se pide elegir clase
 let profile = loadProfile();
 let rift = null;
+let parked = null; // partida que espera al otro lado del portal: { run, until }
 let paused = false;
 let selectedLevel = Math.max(1, profile.maxLevel);
-let selected = null; // { from: 'inv'|'eq', key }
+let selected = null; // { from: 'inv'|'eq'|'loot'|'baul', key }
 let tab = 'equipo'; // equipo | herrero | encantador | joyero
 let camp = null;
 let smithTab = 'mejorar'; // mejorar | transferir | tienda
@@ -46,6 +49,7 @@ const sellSel = new Set(); // ids marcados para vender
 let panel = null; // panel abierto del campamento
 let charTab = 'stats'; // stats | talentos (pestañas del panel Personaje)
 let talentBranch = 0;
+let stashTab = 0; // pestaña abierta del baúl
 const INV_MAX = 40;
 
 // ---------- Entrada ----------
@@ -69,6 +73,8 @@ addEventListener('keydown', (e) => {
   if (rift && rift.choice) { choiceKey(k); return; }
   if (k === 'escape' && panel) { closePanel(); return; }
   if (k === 'escape' && rift && !rift.ended) { togglePause(); return; }
+  if (k === 't' && !e.repeat && !panel) { usePortal(); return; }
+  if ((k === 'i' || k === 'p') && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) { togglePanel(k === 'i' ? 'equipo' : 'stats'); return; }
   if (!input.keys.has(k)) input.pressed.add(k);
   input.keys.add(k);
 });
@@ -147,13 +153,42 @@ const endT = (e) => { for (const t of e.changedTouches) if (t.identifier === sti
 zone.addEventListener('touchend', endT);
 zone.addEventListener('touchcancel', endT);
 $('tpause').addEventListener('click', () => { if (rift && !rift.ended && !rift.choice) togglePause(); });
+$('tportal').innerHTML = `<img src="${gateIcon()}" alt="">`;
+$('tportal').addEventListener('click', () => usePortal());
+$('tbag').addEventListener('click', () => togglePanel('equipo'));
 
 // ---------- Grieta ----------
 // node: { tier, biomeId, node } al entrar a un nodo del Atlas.
 function startRift(level, ancient = null, torment = 0, horde = false, node = null) {
   if (ancient && !ancientsOpen()) return;
-  const stats = computeStats(profile);
   closePanel();
+  dropParked(); // una partida nueva cierra el portal de la anterior
+  const stats = computeStats(profile);
+  const opts = {
+    level, stats, input, cls: profile.cls,
+    // ?bestiario=osario|colmena|abismo fuerza un bestiario (para probar); si no, cada grieta elige uno al azar.
+    bestiary: params.get('bestiario'),
+    ancient, torment,
+    onEnd: endRift,
+    onWin: winRun,
+    onLoot: (it) => lootLine(it),
+    onMessage: (t, c) => message(t, c),
+  };
+  rift = node ? new AtlasNode({ ...opts, ...node }) : horde ? new Horde({ ...opts, rewardLevel: level }) : ancient ? new Assault(opts) : new Rift(opts);
+  rift.owner = profile;
+  // Desde la profundidad que abre el Atlas, el Heraldo puede soltar un mapa.
+  if (!node && !horde && !ancient && level >= ANCIENT_UNLOCK) rift.mapChance = ATLAS.riftMap;
+  if (ancient) rift.eggDry = profile.pets ? profile.pets.dry : 0;
+  showRun();
+  if (node) message(`${rift.biome.name} · Mapa T${node.tier} · Nivel ${rift.L}`, rift.biome.color);
+  else if (horde) message('Horda sin fin: sobrevive', '#ff9a60');
+  else if (ancient) message(`Asalto a los antiguos · Nivel ${level}${torment ? ` · Tormento ${torment}` : ''}`, '#a8b8ff');
+  else message(`Grieta · Profundidad ${level} · ${rift.bestiary.name}`, '#c9a0ff');
+}
+
+// Pone en pantalla la partida de `rift`, recién empezada o de vuelta del campamento.
+function showRun() {
+  const horde = !!rift.horde, ancient = rift.assaultId, used = rift.atlas && rift.used.length;
   $('camp-ui').classList.add('hidden');
   $('touch').classList.remove('in-camp');
   $('results').classList.add('hidden');
@@ -170,39 +205,151 @@ function startRift(level, ancient = null, torment = 0, horde = false, node = nul
   $('touch').classList.toggle('hidden', !touchMode);
   stickEnd();
   if (touchMode) buildTouch();
-  const opts = {
-    level, stats, input, cls: profile.cls,
-    // ?bestiario=osario|colmena|abismo fuerza un bestiario (para probar); si no, cada grieta elige uno al azar.
-    bestiary: params.get('bestiario'),
-    ancient, torment,
-    onEnd: endRift,
-    onLoot: (it) => lootLine(it),
-    onMessage: (t, c) => message(t, c),
-  };
-  rift = node ? new AtlasNode({ ...opts, ...node }) : horde ? new Horde({ ...opts, rewardLevel: level }) : ancient ? new Assault(opts) : new Rift(opts);
-  // Desde la profundidad que abre el Atlas, el Heraldo puede soltar un mapa.
-  if (!node && !horde && !ancient && level >= ANCIENT_UNLOCK) rift.mapChance = ATLAS.riftMap;
   const pet = activePet(profile);
-  if (pet) rift.pet = new Companion(pet.sp, pet.rar);
-  if (ancient) rift.eggDry = profile.pets ? profile.pets.dry : 0;
+  if (!pet) rift.pet = null;
+  else if (!rift.pet || rift.pet.sp !== pet.sp || rift.pet.rar !== pet.rar) rift.pet = new Companion(pet.sp, pet.rar);
   paused = false;
-  $('btn-abandon').textContent = node ? `Abandonar nodo (pierdes el mapa${node.tablets && node.tablets.length ? ' y las tablas' : ''})` : horde ? 'Terminar partida' : ancient ? 'Abandonar asalto' : 'Abandonar grieta';
+  $('btn-portal').classList.toggle('hidden', horde);
+  $('btn-abandon').classList.toggle('hidden', rift.won);
+  $('btn-abandon').textContent = rift.atlas ? `Abandonar nodo (pierdes el mapa${used ? ' y las tablas' : ''})` : horde ? 'Terminar partida' : ancient ? 'Abandonar asalto' : 'Abandonar grieta';
   $('hud-progress').classList.toggle('segmented', !!ancient);
   $('hud-progress').classList.remove('pillar');
   $('hud-progress').style.setProperty('--seg', ancient ? `${100 / ANCIENTS[ancient].bars}%` : '');
-  if (node) message(`${rift.biome.name} · Mapa T${node.tier} · Nivel ${rift.L}`, rift.biome.color);
-  else if (horde) message('Horda sin fin: sobrevive', '#ff9a60');
-  else if (ancient) message(`Asalto a los antiguos · Nivel ${level}${torment ? ` · Tormento ${torment}` : ''}`, '#a8b8ff');
-  else message(`Grieta · Profundidad ${level} · ${rift.bestiary.name}`, '#c9a0ff');
 }
 
+// ---------- Portal al campamento ----------
+// La partida se conserva tal como quedó, con el botín del suelo, hasta empezar otra o pasados PORTAL.keep.
+function usePortal() {
+  if (rift && !paused && !rift.choice) rift.togglePortal();
+}
+// El portal se abrió: el jugador sale al campamento con lo que recogió.
+function leaveByPortal() {
+  const run = rift, first = run.won && !run.told;
+  const s = bank(run);
+  parked = { run, until: Date.now() + PORTAL.keep };
+  rift = null;
+  input.pressed.clear();
+  closePanel();
+  camp.cls = profile.cls;
+  camp.arrive();
+  syncGate();
+  saveProfile();
+  if (first) { // tras completar un mapa o vencer a un antiguo, primero el resumen
+    run.told = true;
+    const r = { ...run.result(true), ...s };
+    stickEnd();
+    $('hud').classList.add('hidden');
+    $('touch').classList.add('hidden');
+    if (run.atlas) endAtlas(r); else endAssault(r);
+    return;
+  }
+  leaveRun();
+  toast(`${s.wait ? `Inventario lleno: ${s.wait} objeto${s.wait > 1 ? 's esperan y pasarán solos' : ' espera y pasará solo'} cuando hagas sitio. ` : ''}Tu partida te espera ${PORTAL.keep / 60000} minutos al otro lado del portal.`);
+}
+function returnByPortal() {
+  if (!parked || parked.run.owner !== profile) return;
+  const run = parked.run;
+  parked = null;
+  syncGate();
+  closePanel();
+  rift = run;
+  rift.setStats(computeStats(profile));
+  rift.comeBack();
+  input.pressed.clear();
+  input.mouse.left = input.mouse.right = false;
+  showRun();
+}
+// Cierra el portal: la partida que esperaba y lo que quedó en su suelo se pierden.
+function dropParked() {
+  if (!parked) return false;
+  const { run } = parked;
+  parked = null;
+  syncGate();
+  bank(run, true);
+  if (!run.won) run.owner.runs++;
+  saveProfile();
+  return true;
+}
+// Cada fotograma en el campamento: tiempo que queda, y a qué personaje pertenece el portal.
+function syncGate() {
+  if (parked) {
+    const mine = parked.run.owner === profile;
+    // Vencido, o su personaje ya no existe (progreso borrado o partida importada).
+    if (Date.now() >= parked.until || peekCharacter(parked.run.cls) !== parked.run.owner) { dropParked(); if (mine) toast('El portal se cerró.'); return; }
+  }
+  camp.gate = parked && parked.run.owner === profile ? { label: `Portal · ${clock((parked.until - Date.now()) / 1000)}` } : null;
+}
+// Lo que no cabía en el inventario pasa en cuanto hay sitio.
+function claimWaiting() {
+  if (!parked || parked.run.owner !== profile || !parked.run.loot.length || profile.inventory.length >= INV_MAX) return;
+  const n = parked.run.loot.length, s = bank(parked.run), got = n - s.wait;
+  if (!got) return;
+  saveProfile();
+  toast(`${got} objeto${got > 1 ? 's pasaron' : ' pasó'} a tu inventario.${s.wait ? ` ${s.wait > 1 ? `Esperan ${s.wait}` : 'Espera 1'} más.` : ''}`);
+}
+
+// ---------- Fin de la partida ----------
+// Pasa al personaje lo ganado desde la última vez y devuelve los totales de la partida. Lo que no cabe en el
+// inventario va a la alforja del Escarabajo si acompaña (en la Horda no); si tampoco cabe, se queda en la partida,
+// y con `final` se pierde.
+function bank(run, final = false) {
+  const who = run.owner, s = run.sum || (run.sum = { xp: 0, gained: 0, gold: 0, loot: [], orbs: [], maps: [], tablets: [], eggs: [], bag: 0, ready: 0 });
+  const xp = Math.round(run.xp);
+  s.xp += xp; s.gained += addXp(who, xp); run.xp = 0;
+  s.gold += run.gold; who.gold = (who.gold || 0) + run.gold; run.gold = 0;
+  addOrbs(who, run.orbs); s.orbs.push(...run.orbs); run.orbs = [];
+  if (run.maps.length || run.tablets.length) {
+    const at = who.atlas || (who.atlas = newAtlas());
+    addMaps(at, run.maps); s.maps.push(...run.maps); run.maps = [];
+    addTablets(at, run.tablets); s.tablets.push(...run.tablets); run.tablets = [];
+  }
+  if (run.eggs.length) { // los huevos van al nido
+    const ps = who.pets || (who.pets = newPets());
+    for (const e of run.eggs) ps.eggs.push({ ...e, left: EGG.games });
+    s.eggs.push(...run.eggs); run.eggs = [];
+  }
+  const pet = activePet(who), wait = [];
+  const room = pet && pet.sp === 'escarabajo' && !run.horde;
+  for (const it of run.loot) {
+    if (who.inventory.length < INV_MAX) who.inventory.push(it);
+    else if (room && who.pets.bag.length < PET_NUM.bag) { who.pets.bag.push(it); s.bag++; } else { wait.push(it); continue; }
+    s.loot.push(it);
+  }
+  if (final) s.loot.push(...wait);
+  run.loot = final ? [] : wait;
+  return { ...s, wait: final ? 0 : wait.length, lost: final ? wait.length : 0 };
+}
+// Acerca la eclosión de los huevos: una vez por partida terminada.
+function warm(run) { if (run.owner.pets) run.sum.ready = warmEggs(run.owner.pets); }
+
+// Mapa completado o antiguo vencido. El progreso se guarda ya; el jugador sigue dentro y sale con el portal.
+function winRun(run) {
+  bank(run);
+  warm(run);
+  if (run.atlas) winAtlas(run); else winAssault(run);
+  saveProfile();
+  $('btn-abandon').classList.add('hidden');
+  message(touchMode ? 'Recoge el botín y sal con el portal' : 'Recoge el botín y pulsa T para abrir el portal', '#8ffff0');
+}
+// Quita la partida de la pantalla y muestra el campamento.
+function leaveRun() {
+  rift = null;
+  $('results').classList.add('hidden');
+  $('hud').classList.add('hidden');
+  $('touch').classList.add('hidden');
+  showHub();
+}
+const resultsOpen = () => !$('results').classList.contains('hidden');
+
 function endRift(r) {
+  r = { ...r, ...bank(rift, true) };
+  // Cuenta la partida terminada, no la abandonada. La Horda no tiene final: vale si duró un minuto.
+  if (r.completed || (r.horde && r.elapsed >= 60)) { warm(rift); r.ready = rift.sum.ready; }
   if (r.horde) { endHorde(r); return; }
   if (r.assault) { endAssault(r); return; }
-  if (r.atlas) { endAtlas(r); return; }
+  if (r.atlas) { profile.runs++; endAtlas(r); return; }
   profile.runs++;
-  const gained = addXp(profile, r.xp);
-  profile.gold = (profile.gold || 0) + (r.gold || 0);
+  const gained = r.gained;
   let unlocked = 0;
   const wasOpen = ancientsOpen();
   if (r.completed && !r.failed) {
@@ -213,9 +360,6 @@ function endRift(r) {
     if (!best || r.elapsed < best) profile.best[r.level] = Math.round(r.elapsed);
     selectedLevel = Math.min(profile.maxLevel, r.level + unlocked);
   }
-  const stash = storeLoot(r);
-  addOrbs(profile, r.orbs || []);
-  if (r.maps.length) addMaps(ensureAtlas(), r.maps);
   saveProfile();
 
   const title = !r.completed ? 'Grieta abandonada' : r.died ? 'Has caído' : r.failed ? 'La grieta se cerró' : '¡Grieta sellada!';
@@ -232,7 +376,7 @@ function endRift(r) {
     ${mapsRow(r.maps)}
     ${unlocked ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">Desbloqueada hasta la profundidad ${profile.maxLevel} (+${unlocked})</div>` : ''}
     ${!wasOpen && ancientsOpen() ? `<div style="color:#a8b8ff;font-size:18px;margin-top:6px">¡El portal del Asalto a los antiguos y el Atlas de Umbra se han abierto en el campamento!</div>` : ''}
-    ${stashNotes(stash)}
+    ${stashNotes(r)}
     <div class="results-actions">
       <button id="btn-next" class="primary">${unlocked ? `Continuar a profundidad ${selectedLevel}` : `Reintentar profundidad ${r.level}`}</button>
       <button id="btn-town">Volver al campamento</button>
@@ -240,34 +384,24 @@ function endRift(r) {
   $('results').classList.remove('hidden');
   // Seguir directamente: a la profundidad recién desbloqueada o, si no se completó, la misma.
   $('btn-next').onclick = () => { rift = null; startRift(unlocked ? selectedLevel : r.level); };
-  $('btn-town').onclick = () => {
-    rift = null;
-    $('results').classList.add('hidden');
-    $('hud').classList.add('hidden');
-    $('touch').classList.add('hidden');
-    showHub();
-  };
+  $('btn-town').onclick = leaveRun;
 }
 
-// Final del Asalto a los antiguos: no desbloquea profundidades ni da experiencia; solo oro y botín.
-function endAssault(r) {
-  profile.gold = (profile.gold || 0) + (r.gold || 0);
-  const stash = storeLoot(r);
-  addOrbs(profile, r.orbs || []);
-  const won = r.completed && !r.failed;
-  // Huevos: van al nido, y se cuenta la racha de victorias sin ninguno.
-  if (won) {
-    const ps = profile.pets || (profile.pets = newPets());
-    ps.dry = r.eggs.length ? 0 : ps.dry + 1;
-    for (const e of r.eggs) ps.eggs.push({ ...e, left: EGG.games });
-  }
-  if (won) profile.ancients = { ...(profile.ancients || {}), [r.assault]: (profile.ancients?.[r.assault] || 0) + 1 };
+// Antiguo vencido: racha sin huevos, victorias y récord de Tormento.
+function winAssault(run) {
+  const id = run.assaultId, ps = profile.pets || (profile.pets = newPets());
+  ps.dry = run.drops.some((d) => d.kind === 'egg') ? 0 : ps.dry + 1;
+  profile.ancients = { ...(profile.ancients || {}), [id]: (profile.ancients?.[id] || 0) + 1 };
   // Récord de Tormento por antiguo: el más alto vencido.
-  const prevBest = profile.tormentBest?.[r.assault] ?? -1;
-  const prevUnlocked = tormentUnlocked(profile.tormentBest);
-  const record = won && r.torment > prevBest && r.torment > 0;
-  if (won && r.torment > prevBest) profile.tormentBest = { ...(profile.tormentBest || {}), [r.assault]: r.torment };
+  const prevBest = profile.tormentBest?.[id] ?? -1, prevUnlocked = tormentUnlocked(profile.tormentBest);
+  run.sum.record = run.torment > prevBest && run.torment > 0;
+  if (run.torment > prevBest) profile.tormentBest = { ...(profile.tormentBest || {}), [id]: run.torment };
   const unlocked = tormentUnlocked(profile.tormentBest);
+  run.sum.unlocked = unlocked > prevUnlocked ? unlocked : 0;
+}
+// Resumen del Asalto a los antiguos, al caer, al abandonar o al salir por el portal tras vencer. No desbloquea
+// profundidades ni da experiencia; solo oro y botín.
+function endAssault(r) {
   saveProfile();
   const A = ANCIENTS[r.assault];
   const title = !r.completed ? 'Asalto abandonado' : r.died ? 'Has caído' : `¡${A.name} ha caído!`;
@@ -283,59 +417,40 @@ function endAssault(r) {
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${prized ? ` (${prized})` : ''}</b></div>
     ${orbsRow(r.orbs)}
     ${r.eggs.map((e) => `<div class="results-row"><span>Huevo</span><b class="orb-list" style="color:${PETS[e.sp].color}"><span><img class="icon-img small" src="${propURL(`huevo_${e.sp}`)}" alt="">${PETS[e.sp].name}</span></b></div>`).join('')}
-    ${record ? `<div class="torment-tag" style="font-size:18px;margin-top:6px">¡Nuevo récord: Tormento ${r.torment}!</div>` : ''}
-    ${unlocked > prevUnlocked ? `<div class="torment-tag" style="font-size:16px;margin-top:6px">Tormento ${unlocked} desbloqueado</div>` : ''}
-    ${stashNotes(stash)}
+    ${r.record ? `<div class="torment-tag" style="font-size:18px;margin-top:6px">¡Nuevo récord: Tormento ${r.torment}!</div>` : ''}
+    ${r.unlocked ? `<div class="torment-tag" style="font-size:16px;margin-top:6px">Tormento ${r.unlocked} desbloqueado</div>` : ''}
+    ${stashNotes(r)}
     <div class="results-actions">
       <button id="btn-next" class="primary">Repetir asalto${r.torment ? ` (Tormento ${r.torment})` : ''}</button>
       <button id="btn-town">Volver al campamento</button>
     </div>`;
   $('results').classList.remove('hidden');
   $('btn-next').onclick = () => { rift = null; startRift(assaultLevel(), r.assault, r.torment); };
-  $('btn-town').onclick = () => {
-    rift = null;
-    $('results').classList.add('hidden');
-    $('hud').classList.add('hidden');
-    $('touch').classList.add('hidden');
-    showHub();
-  };
+  $('btn-town').onclick = leaveRun;
 }
-// Guarda el botín de una partida y acerca la eclosión de los huevos. Lo que no cabe en el inventario va a la
-// alforja del Escarabajo si acompaña (en la Horda no), y si no, se pierde.
-function storeLoot(r) {
-  const ps = profile.pets, pet = activePet(profile), out = { lost: 0, bag: 0, ready: 0 };
-  const room = pet && pet.sp === 'escarabajo' && !r.horde;
-  for (const it of r.loot) {
-    if (profile.inventory.length < INV_MAX) profile.inventory.push(it);
-    else if (room && ps.bag.length < PET_NUM.bag) { ps.bag.push(it); out.bag++; } else out.lost++;
-  }
-  // Cuenta la partida terminada, no la abandonada. La Horda no tiene final: vale si duró un minuto.
-  if (ps && (r.completed || (r.horde && r.elapsed >= 60))) out.ready = warmEggs(ps);
-  return out;
-}
-function stashNotes({ lost, bag, ready }) {
+
+function stashNotes({ lost, wait, bag, ready }) {
+  const left = parked ? parked.run.drops.filter((d) => d.kind !== 'globe' && d.kind !== 'gold').length : 0;
   return `${ready ? `<div style="color:#ffd070;font-size:18px;margin-top:6px">${ready > 1 ? `¡${ready} huevos están listos` : '¡Un huevo está listo'} para abrirse en el nido del campamento!</div>` : ''}
     ${bag ? `<div class="muted">Inventario lleno: tu Escarabajo guardó ${bag} objeto${bag > 1 ? 's' : ''} en su alforja.</div>` : ''}
+    ${wait ? `<div class="muted">Inventario lleno: ${wait} objeto${wait > 1 ? 's esperan y pasarán solos' : ' espera y pasará solo'} cuando hagas sitio.</div>` : ''}
+    ${left ? `<div style="color:#8ffff0">${left > 1 ? `Quedaron ${left} objetos` : 'Quedó 1 objeto'} en el suelo: puedes volver por el portal.</div>` : ''}
+    ${parked ? `<div class="muted">El portal sigue abierto ${PORTAL.keep / 60000} minutos o hasta que empieces otra partida.</div>` : ''}
     ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
-    ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}`;
+    ${profile.inventory.length >= INV_MAX && !wait ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}`;
 }
-// Final de un nodo del Atlas. Si se derrotó al jefe, el nodo queda completado y abre los que están unidos a él.
-function endAtlas(r) {
-  const { tier, biomeId, node, used } = r.atlas, B = BIOMES[biomeId], at = ensureAtlas();
+// Jefe del nodo derrotado: el nodo queda completado y abre los que están unidos a él.
+function winAtlas(run) {
+  const at = ensureAtlas(), [x, y] = run.node.split(',').map(Number);
+  const open = () => neighbors(at.seed, x, y).filter(([a, b]) => isOpen(at, a, b)).length, before = open();
   profile.runs++;
-  const gained = addXp(profile, r.xp);
-  profile.gold = (profile.gold || 0) + (r.gold || 0);
-  const stash = storeLoot(r);
-  addOrbs(profile, r.orbs || []);
-  addMaps(at, r.maps);
-  addTablets(at, r.tablets);
-  const won = r.completed && !r.failed, [x, y] = node.split(',').map(Number);
-  let opened = 0;
-  if (won) {
-    const before = neighbors(at.seed, x, y).filter(([a, b]) => isOpen(at, a, b)).length;
-    at.nodes[node] = tier;
-    opened = neighbors(at.seed, x, y).filter(([a, b]) => isOpen(at, a, b)).length - before;
-  }
+  at.nodes[run.node] = run.tier;
+  run.sum.opened = open() - before;
+}
+// Resumen de un nodo del Atlas, al caer, al abandonar o al salir por el portal tras completarlo.
+function endAtlas(r) {
+  const { tier, biomeId, used } = r.atlas, B = BIOMES[biomeId], { gained, opened } = r;
+  const won = r.completed && !r.failed;
   saveProfile();
   const primals = r.loot.filter((i) => i.rarity === 'primigenio').length, uniq = r.loot.filter((i) => i.set).length;
   const prized = [primals ? `<span style="color:${RARITY.primigenio.color}">${primals} primigenio${primals > 1 ? 's' : ''}</span>` : '', uniq ? `<span style="color:${RARITY.unico.color}">${uniq} único${uniq > 1 ? 's' : ''}</span>` : ''].filter(Boolean).join(', ');
@@ -353,21 +468,14 @@ function endAtlas(r) {
     ${tabletsRow(r.tablets)}
     ${opened > 0 ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">${opened} nodo${opened > 1 ? 's nuevos' : ' nuevo'} en el Atlas</div>` : ''}
     ${won ? '' : `<div class="muted">El nodo sigue pendiente. ${used ? 'El mapa y las tablas se perdieron' : 'El mapa se perdió'}, pero conservas lo que recogiste.</div>`}
-    ${stashNotes(stash)}
+    ${stashNotes(r)}
     <div class="results-actions">
       <button id="btn-next" class="primary">Volver al Atlas</button>
       <button id="btn-town">Volver al campamento</button>
     </div>`;
   $('results').classList.remove('hidden');
-  const leave = () => {
-    rift = null;
-    $('results').classList.add('hidden');
-    $('hud').classList.add('hidden');
-    $('touch').classList.add('hidden');
-    showHub();
-  };
-  $('btn-town').onclick = leave;
-  $('btn-next').onclick = () => { leave(); openPanel('atlas'); };
+  $('btn-town').onclick = leaveRun;
+  $('btn-next').onclick = () => { leaveRun(); openPanel('atlas'); };
 }
 // Mapas recogidos en una partida.
 function mapsRow(list) {
@@ -386,10 +494,8 @@ function tabletsRow(list) {
 }
 // Final de la Horda: siempre se cobra lo ganado y se guarda el récord de la clase.
 function endHorde(r) {
-  const gained = addXp(profile, r.xp);
+  const gained = r.gained;
   profile.rough = (profile.rough || 0) + r.rough;
-  const stash = storeLoot(r);
-  addOrbs(profile, r.orbs || []);
   const old = profile.horde || { time: 0, kills: 0, runs: 0 }, time = Math.floor(r.elapsed);
   const record = time > old.time;
   profile.horde = { time: Math.max(old.time, time), kills: Math.max(old.kills, r.kills), runs: old.runs + 1 };
@@ -405,20 +511,14 @@ function endHorde(r) {
     <div class="results-row"><span>Gemas en bruto</span><b class="rough">+${r.rough}${roughIcon()}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}</b></div>
     ${orbsRow(r.orbs)}
-    ${stashNotes(stash)}
+    ${stashNotes(r)}
     <div class="results-actions">
       <button id="btn-next" class="primary">Otra partida</button>
       <button id="btn-town">Volver al campamento</button>
     </div>`;
   $('results').classList.remove('hidden');
   $('btn-next').onclick = () => { rift = null; startHorde(); };
-  $('btn-town').onclick = () => {
-    rift = null;
-    $('results').classList.add('hidden');
-    $('hud').classList.add('hidden');
-    $('touch').classList.add('hidden');
-    showHub();
-  };
+  $('btn-town').onclick = leaveRun;
 }
 const startHorde = () => startRift(Math.max(1, profile.maxLevel), null, 0, true);
 
@@ -492,13 +592,14 @@ function togglePause() {
   input.mouse.left = input.mouse.right = false;
 }
 $('btn-resume').onclick = togglePause;
+$('btn-portal').onclick = () => { togglePause(); if (!rift.gate) usePortal(); };
 
 // App de Android: Atrás cierra el panel o pausa, y al salir de la app la partida queda en pausa.
 const canPause = () => rift && !rift.ended && !rift.choice;
 alPulsarAtras(() => {
   if (panel) closePanel();
   else if (canPause()) togglePause();
-  else return !!rift; // en los resultados o eligiendo carta no hace nada; en el campamento sale
+  else return !!rift || resultsOpen(); // en los resultados o eligiendo carta no hace nada; en el campamento sale
   return true;
 });
 if (NATIVO) document.addEventListener('visibilitychange', () => { if (document.hidden && !paused && canPause()) togglePause(); });
@@ -524,6 +625,7 @@ function message(text, color = '#fff') {
 }
 // Aviso breve sobre el campamento.
 function toast(text) {
+  for (const old of document.querySelectorAll('.toast')) old.remove(); // solo el último, para que no se tapen
   const el = document.createElement('div');
   el.className = 'toast'; el.textContent = text;
   document.body.appendChild(el);
@@ -542,6 +644,8 @@ const clock = (s) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+// En PC, la tecla para salir se queda a la vista tras ganar.
+const exitHint = touchMode ? '' : ' · T: portal';
 function updateHud() {
   const r = rift, p = r.player;
   const t = $('hud-timer');
@@ -571,7 +675,7 @@ function updateHud() {
     if (bar.classList.contains('pillar') !== !!o) { bar.classList.toggle('pillar', !!o); bar.style.setProperty('--seg', `${100 / 3}%`); }
     bar.classList.toggle('segmented', !!o && !m);
     $('hud-progress-fill').style.width = k * 100 + '%';
-    $('hud-progress-text').textContent = o ? `${m ? 'Guardián del pilar' : `Pilar · Oleada ${Math.min(3, o.wave + 1)} de 3`} · ♥ ${r.revives}` : r.state === 'complete' ? (r.died ? 'Derrota' : 'Nodo completado') : `${r.guardian ? 'Derrota al jefe' : 'Encuentra al jefe'} · ♥ ${r.revives}`;
+    $('hud-progress-text').textContent = o ? `${m ? 'Guardián del pilar' : `Pilar · Oleada ${Math.min(3, o.wave + 1)} de 3`} · ♥ ${r.revives}` : r.state === 'complete' ? (r.died ? 'Derrota' : `Nodo completado${exitHint}`) : `${r.guardian ? 'Derrota al jefe' : 'Encuentra al jefe'} · ♥ ${r.revives}`;
     bb.classList.toggle('hidden', !r.guardian);
     if (r.guardian) {
       $('boss-fill').style.width = Math.max(0, r.guardian.hp) / r.guardian.maxHp * 100 + '%';
@@ -586,7 +690,7 @@ function updateHud() {
     const left = r.barsLeft();
     $('hud-progress-fill').style.width = (g ? Math.max(0, g.hp) / g.maxHp * 100 : 0) + '%';
     const mech = g && g.mech ? { pilares: 'Pilares', giro: 'Giro', colores: 'Resplandor', patron: 'Patrón', guia: 'Orbes', simon: 'Conos', frenesi: 'Frenesí', jaulas: 'Jaulas', faros: 'Faros', luz: 'Luz', oscuridad: 'Oscuridad', franjas: 'Franjas', espada: 'Mandoble', suelo: 'Losas' }[g.mech.kind] : '';
-    $('hud-progress-text').textContent = r.state === 'complete' ? (r.died ? 'Derrota' : 'Victoria') : `Barra ${left} de ${r.A.bars}${mech ? ` · ${mech}` : ''}`;
+    $('hud-progress-text').textContent = r.state === 'complete' ? (r.died ? 'Derrota' : `Victoria${exitHint}`) : `Barra ${left} de ${r.A.bars}${mech ? ` · ${mech}` : ''}`;
     if (r.guardian && g) {
       bb.classList.remove('hidden');
       const cur = Math.max(0, g.hp - (left - 1) * g.bar);
@@ -640,6 +744,8 @@ function updateHud() {
   if (p.buffs.fury > 0) buffs.push(`<div class="buff" style="border-color:#ff5050">${r.C.skills[4].name} ${Math.ceil(p.buffs.fury)}s</div>`);
   const ult = r.ultActive();
   if (ult) buffs.push(`<div class="buff" style="border-color:${ult.color}">${ult.name} ${Math.ceil(ult.t)}s</div>`);
+  if (r.gate) buffs.push(`<div class="buff" style="border-color:#46d8c8">Abriendo portal ${Math.max(0, PORTAL.cast - r.gate.t).toFixed(1)}s</div>`);
+  $('tportal').classList.toggle('on', !!r.gate);
   $('buffs').innerHTML = buffs.join('');
   const pendingXp = profile.xp + r.xp;
   $('xp-fill').style.width = Math.min(100, (pendingXp / xpForLevel(profile.level)) * 100) + '%';
@@ -656,8 +762,17 @@ function showHub() {
 
 const PANEL_TITLES = {
   equipo: 'Inventario y equipo', stats: 'Personaje', clase: 'Clase', opciones: 'Opciones',
-  herrero: 'Herrero', encantador: 'Encantadora', joyero: 'Joyero', grieta: 'Grieta del Velo', asalto: 'Asalto a los antiguos', horda: 'Horda sin fin', atlas: 'Atlas de Umbra', nido: 'Nido y mascotas',
+  herrero: 'Herrero', encantador: 'Encantadora', joyero: 'Joyero', grieta: 'Grieta del Velo', asalto: 'Asalto a los antiguos', horda: 'Horda sin fin', atlas: 'Atlas de Umbra', nido: 'Nido y mascotas', baul: 'Baúl',
 };
+// Partida en curso: los paneles la detienen mientras están abiertos.
+const inRun = () => !!rift && !rift.ended;
+// El equipo, los talentos y la Ascensión se pueden cambiar durante la partida.
+const refreshRun = () => { if (inRun()) rift.setStats(computeStats(profile)); };
+// Teclas I y P, y botón de inventario del celular: abren el panel desde el campamento o la partida, y lo cierran si ya estaba.
+function togglePanel(mode) {
+  if (firstRun || !(rift || camp) || (rift && rift.choice)) return;
+  if (panel === mode) closePanel(); else openPanel(mode);
+}
 function openPanel(mode) {
   panel = mode;
   if (mode === 'equipo' || mode === 'herrero' || mode === 'encantador' || mode === 'joyero') tab = mode;
@@ -666,7 +781,7 @@ function openPanel(mode) {
   selected = null;
   importState = {}; born = null;
   sellSel.clear();
-  input.keys.clear(); input.stick.x = input.stick.y = 0;
+  input.keys.clear(); input.mouse.left = input.mouse.right = false; stickEnd();
   $('hub').classList.remove('hidden');
   renderHub();
   $('hub').scrollTop = document.querySelector('#hub .modal').scrollTop = 0;
@@ -678,12 +793,15 @@ function closePanel() {
   if (firstRun && panel === 'opciones') { openPanel('clase'); return; }
   panel = null;
   $('hub').classList.add('hidden');
+  claimWaiting();
   if (camp) updateCampUI();
 }
 $('panel-close').onclick = closePanel;
 $('hub').addEventListener('click', (e) => { if (e.target === $('hub')) closePanel(); });
 for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => openPanel(b.dataset.open);
-$('camp-act').addEventListener('click', () => { if (camp && camp.near) openPanel(camp.near.id); });
+// Entrar a un lugar del campamento: abre su panel, o cruza el portal.
+const enterSpot = (id) => { if (id === 'portal') returnByPortal(); else openPanel(id); };
+$('camp-act').addEventListener('click', () => { if (camp && camp.near) enterSpot(camp.near.id); });
 
 let lastHint = '', lastPurse = '';
 function updateCampUI() {
@@ -696,7 +814,7 @@ function updateCampUI() {
   if (hint !== lastHint) { $('camp-hint').innerHTML = hint; lastHint = hint; }
   const act = $('camp-act');
   act.classList.toggle('hidden', !(touchMode && n));
-  if (n) act.textContent = n.id === 'asalto' && !ancientsOpen() ? 'Ver portal' : n.id === 'atlas' ? 'Ver Atlas' : n.id === 'nido' ? 'Ver nido' : n.id === 'grieta' || n.id === 'asalto' || n.id === 'horda' ? 'Entrar' : `Hablar: ${n.name}`;
+  if (n) act.textContent = n.id === 'asalto' && !ancientsOpen() ? 'Ver portal' : n.id === 'atlas' ? 'Ver Atlas' : n.id === 'nido' ? 'Ver nido' : n.id === 'baul' ? 'Abrir baúl' : n.id === 'portal' ? 'Volver a la partida' : n.id === 'grieta' || n.id === 'asalto' || n.id === 'horda' ? 'Entrar' : `Hablar: ${n.name}`;
 }
 
 // Icono de la gema en bruto, la moneda del Joyero.
@@ -713,10 +831,10 @@ function renderTalents() {
   return `
     <div class="tal-head">
       <span>Puntos de talento: <b>${spentPoints(profile)}/${total}</b>${free ? ` <span style="color:#ffd23a">(${free} libres)</span>` : ''}</span>
-      <button id="tal-reset" ${!spentPoints(profile) || profile.gold < cost ? 'disabled' : ''}>Reiniciar (${fmt(cost)} oro)</button>
+      <button id="tal-reset" ${inRun() || !spentPoints(profile) || profile.gold < cost ? 'disabled' : ''}>Reiniciar (${fmt(cost)} oro)</button>
     </div>
-    <div class="muted" style="margin-bottom:8px">Ganas 1 punto por rango de Ascensión (desde el 2, máximo ${TALENT_CAP}). Cada nodo pide al menos 1 punto en el anterior.</div>
-    ${fb ? `<div class="forms">${Object.entries(FORMS).map(([k, f]) => `<button class="${k === fb.id ? 'on' : ''}" data-form="${k}" ${k !== fb.id && perBranch(fb) ? 'disabled' : ''} style="--bc:${f.color}"><img class="icon-img" src="${skillIcon(`form_${k}`)}" alt=""><b>${f.name}</b></button>`).join('')}</div>
+    <div class="muted" style="margin-bottom:8px">Ganas 1 punto por rango de Ascensión (desde el 2, máximo ${TALENT_CAP}). Cada nodo pide al menos 1 punto en el anterior.${inRun() ? ' Reiniciar los talentos y cambiar de forma animal solo se puede en el campamento.' : ''}</div>
+    ${fb ? `<div class="forms">${Object.entries(FORMS).map(([k, f]) => `<button class="${k === fb.id ? 'on' : ''}" data-form="${k}" ${k !== fb.id && (inRun() || perBranch(fb)) ? 'disabled' : ''} style="--bc:${f.color}"><img class="icon-img" src="${skillIcon(`form_${k}`)}" alt=""><b>${f.name}</b></button>`).join('')}</div>
     <div class="muted" style="margin-bottom:8px">${FORMS[fb.id].text}<br>${perBranch(fb) ? 'Para cambiar de forma, reinicia los talentos.' : 'Elige tu forma animal: solo puedes tener una. Cambiarla es gratis mientras no tengas puntos en su rama.'}</div>` : ''}
     <div class="tabs tal-branches">${branches.map((br, i) => `<button class="tab ${br === b ? 'on' : ''}" data-branch="${i}" style="--bc:${br.color}">${br.name} <span class="muted">${perBranch(br)}</span></button>`).join('')}</div>
     <div class="muted" style="margin:4px 0 8px;color:${b.color}">${b.desc}</div>
@@ -783,7 +901,7 @@ function renderHub() {
   for (const el of document.querySelectorAll('[data-ctab]')) el.onclick = () => { charTab = el.dataset.ctab; renderHub(); };
   for (const el of document.querySelectorAll('[data-branch]')) el.onclick = () => { talentBranch = +el.dataset.branch; renderHub(); };
   for (const el of document.querySelectorAll('[data-learn]')) {
-    el.onclick = () => { if (learn(profile, branchesOf(profile)[talentBranch] || branchesOf(profile)[0], +el.dataset.learn)) { saveProfile(); renderHub(); updateCampUI(); } };
+    el.onclick = () => { if (learn(profile, branchesOf(profile)[talentBranch] || branchesOf(profile)[0], +el.dataset.learn)) { saveProfile(); refreshRun(); renderHub(); updateCampUI(); } };
   }
   for (const el of document.querySelectorAll('[data-form]')) el.onclick = () => { if (chooseSpec(profile, el.dataset.form)) { saveProfile(); renderHub(); } };
   const tr = $('tal-reset');
@@ -829,7 +947,7 @@ function renderHub() {
     };
   }
   for (const b of document.querySelectorAll('[data-para]')) {
-    b.onclick = () => { profile.paragon[b.dataset.para]++; profile.unspent--; saveProfile(); renderHub(); };
+    b.onclick = () => { profile.paragon[b.dataset.para]++; profile.unspent--; saveProfile(); refreshRun(); renderHub(); };
   }
   if ($('btn-first-import')) $('btn-first-import').onclick = () => openPanel('opciones');
   // Confirmación en dos clics (confirm() no está disponible en todos los entornos).
@@ -862,7 +980,7 @@ function renderHub() {
       ${touchMode ? `
       <b>Joystick</b> (mitad izquierda de la pantalla) para moverte. El ataque es automático contra el enemigo más cercano.<br>
       Botones: <b>${sk[1].name}</b>, <b>${sk[2].name}</b> (en la dirección del joystick), <b>${sk[3].name}</b>, <b>${sk[4].name}</b>, <b>${sk[5].name}</b> y <b>${sk[6].name}</b>.<br>` : `
-      <kbd>W A S D</kbd> moverse · ${sk.map((x) => `<kbd>${x.key}</kbd> ${x.name}`).join(' · ')} · <kbd>Esc</kbd> pausa<br>`}
+      <kbd>W A S D</kbd> moverse · ${sk.map((x) => `<kbd>${x.key}</kbd> ${x.name}`).join(' · ')} · <kbd>I</kbd> inventario · <kbd>P</kbd> personaje · <kbd>T</kbd> portal al campamento · <kbd>Esc</kbd> pausa<br>`}
       Ultimate, una vez por minuto: <b style="color:#ffd070">${sk[6].name}</b>. ${sk[6].text}<br>
       Los <b style="color:#b070ff">altares</b> dan potenciadores temporales. Las esencias rojas curan. Completar con más del 50% de tiempo sobrante desbloquea +3 niveles; con más del 25%, +2.
     </div>`;
@@ -873,6 +991,7 @@ function renderHub() {
   if (panel === 'horda') renderHorde();
   if (panel === 'atlas') renderAtlas();
   if (panel === 'nido') renderNest();
+  if (panel === 'baul') renderStash(st);
   if (panel === 'opciones') renderOptions();
 
   // Derecha: equipo e inventario
@@ -886,6 +1005,8 @@ function renderHub() {
     const c = RARITY[it.rarity].color;
     return `<div class="slot filled ${sel ? 'selected' : ''} ${dst ? 'marked' : ''} ${dim}" data-eq="${slot}" style="border-color:${c}" title="${it.name}"><img class="icon-img" src="${itemIconOf(it)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}${dst ? '<span class="check">→</span>' : ''}<span class="lbl">${label}</span></div>`;
   }).join('');
+  // Lo recogido en la partida en curso pasa al inventario al terminarla, pero ya se puede ver y equipar.
+  const found = tab === 'equipo' && inRun() ? rift.loot : [];
   const invCells = [];
   for (let i = 0; i < INV_MAX; i++) {
     const it = profile.inventory[i];
@@ -918,7 +1039,10 @@ function renderHub() {
       <button id="sell-pick">Marcar todo menos míticos y únicos</button>
       <button id="sell-clear" ${sellSel.size ? '' : 'disabled'}>Desmarcar</button></div>` : ''}
     <div class="inv-grid">${invCells.join('')}</div>
+    ${found.length ? `<h3>Recogido en esta partida (${found.length})</h3>
+    <div class="inv-grid">${found.map((it) => itemSlot(it, 'loot')).join('')}</div>` : ''}
     ${shop || gemming ? '' : `<h3>Susurros</h3>${orbStrip()}`}
+    ${tab === 'equipo' && inRun() && rift.horde ? '<div class="muted" style="margin-top:8px">En la Horda tu equipo no cuenta: lo que cambies valdrá en los demás modos.</div>' : ''}
     ${gemming || (tab === 'equipo' && ownedGems(profile).length) ? `<h3>Gemas sin engarzar</h3>${gemStrip()}` : ''}
     </div><div class="inv-side">
     ${shop ? `<div class="sell-box">
@@ -962,7 +1086,7 @@ function renderHub() {
       selected = profile.equipped[el.dataset.eq] ? { from: 'eq', key: el.dataset.eq } : null; renderHub();
     };
   }
-  for (const el of document.querySelectorAll('[data-inv]')) {
+  for (const el of $('hub-right').querySelectorAll('[data-inv]')) {
     el.onclick = () => {
       const id = Number(el.dataset.inv);
       if (tab === 'herrero' && smithTab === 'transferir') return pickXfer({ from: 'inv', key: id });
@@ -971,6 +1095,10 @@ function renderHub() {
       renderHub();
     };
     el.ondblclick = () => { if (tab === 'equipo') equip(Number(el.dataset.inv)); };
+  }
+  for (const el of document.querySelectorAll('[data-loot]')) {
+    el.onclick = () => { selected = { from: 'loot', key: Number(el.dataset.loot) }; renderHub(); };
+    el.ondblclick = () => equip(Number(el.dataset.loot));
   }
   const bx = $('btn-xfer'); if (bx) bx.onclick = () => {
     const src = selectedItem(), dst = xferItem(); if (!src || !dst) return;
@@ -1005,8 +1133,9 @@ function renderHub() {
     lastEnch = { id: it.id, i: unsealPrimal(it) };
     saveProfile(); renderHub();
   };
+  $('portal-note').classList.toggle('hidden', !(parked && ['grieta', 'asalto', 'horda', 'atlas'].includes(panel)));
   // Mostrar sólo la sección del panel abierto.
-  const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center', asalto: 'hub-center', horda: 'hub-center', atlas: 'hub-center', nido: 'hub-center', opciones: 'hub-options' }[panel] || 'hub-right';
+  const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center', asalto: 'hub-center', horda: 'hub-center', atlas: 'hub-center', nido: 'hub-center', baul: 'hub-center', opciones: 'hub-options' }[panel] || 'hub-right';
   for (const id of ['hub-left', 'hub-class', 'hub-center', 'hub-right', 'hub-options']) $(id).classList.toggle('hidden', id !== show);
   document.querySelector('#hub .modal').dataset.panel = panel || '';
   $('panel-title').textContent = panel === 'clase' && firstRun ? 'Elige tu clase' : PANEL_TITLES[panel] || '';
@@ -1267,6 +1396,46 @@ function renderNest() {
   if (b) $('hub').scrollTop = document.querySelector('#hub .modal').scrollTop = 0;
 }
 
+// Baúl del campamento: pestañas con ranuras a un lado, inventario debajo. Doble clic o botón para mover un objeto.
+function renderStash(st) {
+  const stash = ensureStash(profile);
+  stashTab = Math.min(stashTab, stash.tabs.length - 1);
+  const t = stash.tabs[stashTab], inv = profile.inventory, gold = profile.gold || 0;
+  const cells = (list, max, from) => list.map((it) => itemSlot(it, from)).join('') + '<div class="slot"></div>'.repeat(Math.max(0, max - list.length));
+  const sel = selectedItem(), stored = sel && selected.from === 'baul';
+  const full = stored ? inv.length >= INV_MAX : t.items.length >= t.slots;
+  const more = t.slots < STASH.maxSlots, cost = slotCost(stash), tCost = tabCost(stash);
+  $('hub-center').innerHTML = `
+    <div class="tabs">
+      ${stash.tabs.map((x, i) => `<button class="tab ${i === stashTab ? 'on' : ''}" data-stash="${i}">${i + 1} <span class="muted">${x.items.length}/${x.slots}</span></button>`).join('')}
+      ${stash.tabs.length < STASH.maxTabs ? `<button id="stash-tab" class="smith" ${gold < tCost ? 'disabled' : ''}>+ Pestaña · ${fmt(tCost)} oro</button>` : ''}
+      <span class="gold">${fmt(gold)} oro</span></div>
+    <div class="inv-layout"><div class="inv-main">
+    <div class="stash-head"><h3>Baúl (${t.items.length}/${t.slots})</h3>
+      ${more ? `<button id="stash-slots" class="smith" ${gold < cost ? 'disabled' : ''}>+${STASH.step} ranuras · ${fmt(cost)} oro</button>` : '<span class="muted">Pestaña al máximo</span>'}</div>
+    <div class="inv-grid">${cells(t.items, t.slots, 'baul')}</div>
+    <div class="stash-head"><h3>Inventario (${inv.length}/${INV_MAX})</h3>
+      <button id="stash-all" ${inv.length && t.items.length < t.slots ? '' : 'disabled'}>Guardar todo</button></div>
+    <div class="inv-grid">${cells(inv, INV_MAX, 'inv')}</div>
+    </div><div class="inv-side">${sel ? compareCard(sel, st, `<div class="actions"><button id="stash-move" ${full ? 'disabled' : ''}>${full ? (stored ? 'Inventario lleno' : 'Pestaña llena') : stored ? 'Pasar al inventario' : 'Guardar en el baúl'}</button></div>`)
+    : `<div class="muted" style="margin-top:10px">Toca un objeto para ver detalles. ${touchMode ? 'Tócalo dos veces' : 'Haz doble clic'} para pasarlo de un lado a otro.</div>`}</div></div>`;
+  const move = (from, id) => {
+    const ok = from === 'baul' ? moveItem(t.items, inv, INV_MAX, id) : moveItem(inv, t.items, t.slots, id);
+    if (!ok) return;
+    selected = null; saveProfile(); renderHub();
+  };
+  for (const from of ['baul', 'inv']) for (const el of $('hub-center').querySelectorAll(`[data-${from}]`)) {
+    const id = Number(el.dataset[from]);
+    el.onclick = () => { selected = { from, key: id }; renderHub(); };
+    el.ondblclick = () => move(from, id);
+  }
+  for (const el of document.querySelectorAll('[data-stash]')) el.onclick = () => { stashTab = +el.dataset.stash; selected = null; renderHub(); };
+  if ($('stash-move')) $('stash-move').onclick = () => move(selected.from, selected.key);
+  $('stash-all').onclick = () => { while (inv.length && moveItem(inv, t.items, t.slots, inv[0].id)); selected = null; saveProfile(); renderHub(); };
+  if ($('stash-slots')) $('stash-slots').onclick = () => { if (buySlots(profile, stashTab)) saveProfile(); renderHub(); };
+  if ($('stash-tab')) $('stash-tab').onclick = () => { if (buyTab(profile)) { stashTab = stash.tabs.length - 1; selected = null; saveProfile(); } renderHub(); };
+}
+
 // Portal del Asalto a los antiguos: elegir antiguo. Cada uno suelta una ranura; los que faltan, "Próximamente".
 function renderAssault() {
   if (!ancientsOpen()) { renderAssaultLocked(); return; }
@@ -1423,7 +1592,14 @@ function xferItem() {
 
 function selectedItem() {
   if (!selected) return null;
-  return selected.from === 'eq' ? profile.equipped[selected.key] : profile.inventory.find((i) => i.id === selected.key);
+  if (selected.from === 'eq') return profile.equipped[selected.key];
+  const list = selected.from === 'loot' ? (inRun() ? rift.loot : []) : selected.from === 'baul' ? ensureStash(profile).tabs[stashTab].items : profile.inventory;
+  return list.find((i) => i.id === selected.key);
+}
+// Casilla de un objeto que se puede tocar; from: 'inv', 'loot' o 'baul'.
+function itemSlot(it, from) {
+  const on = selected && selected.from === from && selected.key === it.id;
+  return `<div class="slot filled ${on ? 'selected' : ''}" data-${from}="${it.id}" style="border-color:${RARITY[it.rarity].color}" title="${it.name}"><img class="icon-img" src="${itemIconOf(it)}" alt="">${it.up ? `<span class="upb">+${it.up}</span>` : ''}</div>`;
 }
 
 // Un set con sus tres escalones: encendidos los que ya se tienen con `counts`.
@@ -1495,8 +1671,12 @@ function renderSelected(st) {
     const it = profile.equipped[selected.key];
     return it ? itemCard(it, '<div class="muted">Equipado</div>') : '';
   }
-  const it = profile.inventory.find((i) => i.id === selected.key);
-  if (!it) return '';
+  const full = selected.from === 'loot' && !canEquipFound(sel);
+  return compareCard(sel, st, `<div class="actions"><button id="btn-equip" ${full ? 'disabled' : ''}>Equipar</button></div>
+    <div class="muted" style="margin-top:6px">${full ? 'Tu inventario está lleno: no hay sitio para lo que llevas puesto.' : 'Para vender objetos, visita la tienda del herrero.'}</div>`);
+}
+// Un objeto sin equipar, comparado con el que se lleva puesto en su ranura.
+function compareCard(it, st, extra) {
   const eq = { ...profile.equipped, [it.slot]: it };
   const st2 = computeStats(profile, eq);
   const delta = (a, b, label) => {
@@ -1506,20 +1686,26 @@ function renderSelected(st) {
   };
   const cmp = `<div style="margin-top:8px">${delta(st.dps, st2.dps, 'daño por segundo')}${delta(st.maxHp, st2.maxHp, 'vida')}${delta(st.armor, st2.armor, 'armadura')}${setDelta(st.sets, st2.sets)}</div>`;
   const cur = profile.equipped[it.slot];
-  return itemCard(it, cmp + `<div class="actions"><button id="btn-equip">Equipar</button></div><div class="muted" style="margin-top:6px">Para vender objetos, visita la tienda del herrero.</div>`)
+  return itemCard(it, cmp + extra)
     + (cur ? `<div class="muted" style="margin-top:8px">Equipado actualmente:</div>${itemCard(cur)}` : '');
 }
 
+// Al equipar algo recogido en la partida, lo que se lleva puesto va al inventario (que ya está guardado) y no al
+// botín pendiente: si se cierra el juego a mitad de la partida, ese botín se pierde.
+const canEquipFound = (it) => !profile.equipped[it.slot] || profile.inventory.length < INV_MAX;
 function equip(id) {
-  const idx = profile.inventory.findIndex((i) => i.id === id);
+  const inv = profile.inventory, has = (i) => i.id === id;
+  const list = inv.some(has) ? inv : inRun() ? rift.loot : [];
+  const idx = list.findIndex(has);
   if (idx < 0) return;
-  const it = profile.inventory[idx];
-  const cur = profile.equipped[it.slot];
+  const it = list[idx], cur = profile.equipped[it.slot];
+  if (list !== inv && !canEquipFound(it)) return;
   profile.equipped[it.slot] = it;
-  profile.inventory.splice(idx, 1);
-  if (cur) profile.inventory.splice(idx, 0, cur);
+  list.splice(idx, 1);
+  if (cur) inv.splice(list === inv ? idx : inv.length, 0, cur);
   selected = { from: 'eq', key: it.slot };
   saveProfile();
+  refreshRun();
   renderHub();
 }
 
@@ -1533,19 +1719,23 @@ function frame(now) {
       input.world.x = input.mouse.x / zoom + rift.cam.x;
       input.world.y = input.mouse.y / zoom + rift.cam.y;
     }
-    if (!paused && !rift.ended) rift.update(dt);
+    if (!paused && !panel && !rift.ended) rift.update(dt);
+    if (rift.gateOpen) leaveByPortal();
+  }
+  if (rift) {
     syncChoice();
     const k = dpr * zoom;
     rift.render(ctx, canvas.width / k, canvas.height / k, minimap, k);
     updateHud();
   } else if (camp) {
-    if (!panel) {
+    syncGate();
+    if (!panel && !resultsOpen()) {
       camp.update(dt, input);
       const n = camp.near;
-      if (n && (input.pressed.has('e') || input.pressed.has('enter') || input.pressed.has(' '))) openPanel(n.id);
+      if (n && (input.pressed.has('e') || input.pressed.has('enter') || input.pressed.has(' '))) enterSpot(n.id);
       else if (input.pressed.has('click0') && camp.cam) {
         const s = camp.spotAt(input.mouse.x / (zoom) + camp.cam.x, input.mouse.y / (zoom) + camp.cam.y);
-        if (s && n && s.id === n.id) openPanel(s.id);
+        if (s && n && s.id === n.id) enterSpot(s.id);
       }
       updateCampUI();
     }
@@ -1573,6 +1763,7 @@ function drawTitleBackdrop(t) {
 
 // Acceso de depuración desde la consola.
 window.__game = {
+  get parked() { return parked; }, usePortal, returnByPortal,
   get rift() { return rift; }, get profile() { return profile; }, get camp() { return camp; }, startRift, renderHub, openPanel, closePanel, startHorde,
   // Entra a un nodo del Atlas sin gastar mapa; si se gana, cuenta para el nodo inicial: startNode('bosque', 3, ['horda']).
   startNode: (biomeId = 'necropolis', tier = 1, tablets = []) => startRift(mapLevel(tier), null, 0, false, { tier, biomeId, node: '0,0', tablets }),
@@ -1588,9 +1779,9 @@ canvas.addEventListener('contextrestored', () => {
   initSprites();
   loadArt(); loadItemArt();
   if (camp) camp.vig = null;
-  if (rift) {
-    rift.vignette = rift.minimapBase = null;
-    rift.newlyExplored = [...rift.explored.keys()].filter((i) => rift.explored[i]);
+  for (const r of [rift, parked && parked.run]) if (r) {
+    r.vignette = r.minimapBase = null;
+    r.newlyExplored = [...r.explored.keys()].filter((i) => r.explored[i]);
   }
 });
 // El campamento espera al arte generado para no mostrar un instante los sprites dibujados en código.

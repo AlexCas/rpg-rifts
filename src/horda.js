@@ -208,6 +208,7 @@ export class Horde extends Rift {
   }
 
   // ---------- Bucle ----------
+  setStats() {} // las estadísticas salen de las cartas, no del equipo
   update(dt) {
     if (this.choice) return; // en pausa hasta que se elija
     this.input.pressed.clear();
