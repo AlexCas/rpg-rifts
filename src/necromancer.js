@@ -102,11 +102,16 @@ export const necromancer = {
   summonBones(x, y, n = NC.perCast) {
     for (let k = 0; k < n; k++) {
       // Con el grupo completo, el más viejo se deshace y deja su sitio.
-      if (this.minions.length >= NC.max) this.crumble(this.minions.shift());
-      const s = { minion: true, x: x + (n > 1 ? (k ? 20 : -20) : 0), y: y + (k % 2) * 6, r: 11, t: NC.life, rise: 0.45, swing: 0, atkT: 0, think: 0, target: null, flip: k % 2 === 1, seed: Math.random() * 10, slot: this.boneN = ((this.boneN || 0) + 1) % NC.max };
-      this.collide(s);
-      this.minions.push(s);
+      const own = this.minions.filter((s) => !s.night);
+      if (own.length >= NC.max) { this.crumble(own[0]); this.minions.splice(this.minions.indexOf(own[0]), 1); }
+      this.addBone(x + (n > 1 ? (k ? 20 : -20) : 0), y + (k % 2) * 6, { flip: k % 2 === 1 });
     }
+  },
+  // extra.night: esqueleto de la Noche de los Muertos (ultimates.js).
+  addBone(x, y, extra = {}) {
+    const s = { minion: true, x, y, r: 11, t: NC.life, rise: 0.45, swing: 0, atkT: 0, think: 0, target: null, flip: false, seed: Math.random() * 10, slot: this.boneN = ((this.boneN || 0) + 1) % NC.max, ...extra };
+    this.collide(s);
+    this.minions.push(s);
   },
   crumble(s) { this.effects.push({ kind: 'poof', puff: 'puff_green', x: s.x, y: s.y, t: 0.4, max: 0.4, color: GREEN }); },
 
@@ -120,7 +125,7 @@ export const necromancer = {
       this.playerBlast(s.x, s.y, NC.burstR, coef, GREEN, true, 0, 'boneburst', { alpha: 0.7 });
       for (let k = 0; k < 3; k++) this.effects.push({ kind: 'lifemote', x: s.x + (k - 1) * 12, y: s.y - 14, t: 0.5 + k * 0.08, max: 0.5 + k * 0.08, bend: (k - 1) * 50 });
     }
-    const healed = this.necroHeal((NC.heal + 0.01 * this.tal('c5')) * n * (eternal ? 2 : 1));
+    const healed = this.necroHeal((NC.heal + 0.01 * this.tal('c5')) * Math.min(NC.max, n) * (eternal ? 2 : 1));
     this.text(p.x, p.y - 34, `+${Math.round(healed)}`, '#50ff70', 18);
     this.shake = Math.max(this.shake, 4 + n);
     // Sin duración propia: solo cuenta tiempo para el poder mítico y para los espectros del Ópalo.

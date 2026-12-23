@@ -102,7 +102,7 @@ export const PYLONS = {
 
 // Clases jugables. Las habilidades van por ranuras:
 // 0 básica (clic izq. / automática), 1 secundaria (clic der.), 2 movilidad (Espacio),
-// 3 control (Q), 4 potenciador (E), 5 tónico (R).
+// 3 control (Q), 4 potenciador (E), 5 tónico (R), 6 ultimate (F, ver ultimates.js).
 export const CLASSES = {
   arcanista: {
     name: 'Arcanista', role: 'A distancia',
@@ -115,6 +115,7 @@ export const CLASSES = {
       { id: 'nova', key: 'Q', name: 'Anillo Gélido', cd: 8 },
       { id: 'fury', key: 'E', name: 'Frenesí', cd: 20 },
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+      { id: 'astro', key: 'F', name: 'Caída del Astro', cd: 60, text: 'Un astro enorme cae donde apuntas tras 1.5 s: gran daño en casi toda la pantalla y suelo ardiendo 5 s.' },
     ],
   },
   centinela: {
@@ -128,6 +129,7 @@ export const CLASSES = {
       { id: 'shout', key: 'Q', name: 'Clamor', cd: 9 },
       { id: 'oath', key: 'E', name: 'Juramento', cd: 18 },
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+      { id: 'espada', key: 'F', name: 'Espada del Juramento', cd: 60, text: 'Clavas un mandoble gigante que daña y aturde. Durante 8 s, dentro de su círculo recibes un 40% menos de daño y cada Tajo lanza una onda de acero.' },
     ],
   },
   gunner: {
@@ -141,6 +143,7 @@ export const CLASSES = {
       { id: 'barrage', key: 'Q', name: 'Lluvia de balas', cd: 8 },
       { id: 'overdrive', key: 'E', name: 'Sobrecarga', cd: 15 },
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+      { id: 'torreta', key: 'F', name: 'Torreta Umbra', cd: 60, text: 'Despliegas un cañón que dispara solo durante 12 s y lanza un cohete explosivo cada 3 s.' },
     ],
   },
   monje: {
@@ -154,6 +157,7 @@ export const CLASSES = {
       { id: 'bell', key: 'Q', name: 'Campana Sagrada', cd: 8 },
       { id: 'mantra', key: 'E', name: 'Mantra', cd: 18 },
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+      { id: 'avatar', key: 'F', name: 'Avatar de Luz', cd: 60, text: 'Durante 10 s un gigante de luz repite cada Puño Radiante con más alcance y tu Fervor no se gasta.' },
     ],
   },
   necromancer: {
@@ -167,6 +171,7 @@ export const CLASSES = {
       { id: 'raise', key: 'Q', name: 'Alzar Esqueletos', cd: 4.5 },
       { id: 'detonate', key: 'E', name: 'Estallido de Huesos', cd: 9 },
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+      { id: 'noche', key: 'F', name: 'Noche de los Muertos', cd: 60, text: 'Durante 10 s cada criatura que muere se levanta como esqueleto, sin contar para el máximo de 6. Contra un jefe brota uno por segundo.' },
     ],
   },
   // El Druida pelea a distancia como humano y cuerpo a cuerpo como animal (ver druida.js y FORMS en talents.js).
@@ -181,6 +186,7 @@ export const CLASSES = {
       { id: 'grove', key: 'Q', name: 'Pozo del Bosque', cd: 8 },
       { id: 'shift', key: 'E', name: 'Cambio de Forma', cd: 5 },
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+      { id: 'arbol', key: 'F', name: 'Ira del Bosque', cd: 60, text: 'Un árbol ancestral brota 10 s: golpea con sus raíces a lo que tiene cerca y te cura si estás a su lado.' },
     ],
   },
 };

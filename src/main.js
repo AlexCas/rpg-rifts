@@ -99,12 +99,12 @@ resize();
 
 // ---------- Controles táctiles ----------
 // Ranuras con botón táctil: secundaria, movilidad, control y tónico (la básica es automática).
-let TOUCH_SLOTS = [1, 2, 3, 4, 5]; // ranuras con botón en celular (la 0 es automática)
+let TOUCH_SLOTS = [1, 2, 3, 4, 5, 6]; // ranuras con botón en celular (la 0 es automática)
 const skillsOf = () => CLASSES[profile.cls].skills;
 function buildTouch() {
   $('touch-btns').innerHTML = TOUCH_SLOTS.map((i) => {
     const s = skillsOf()[i];
-    return `<div class="skill tbtn tb-s${i}" data-skill="${s.id}" data-act="s${i}">
+    return `<div class="skill tbtn tb-s${i}${i === 6 ? ' ult' : ''}" data-skill="${s.id}" data-act="s${i}">
       <img class="icon icon-img" src="${skillIcon(s.id)}" alt="">
       <div class="cd"></div><div class="cdt"></div><div class="key">${s.name}</div></div>`;
   }).join('');
@@ -161,7 +161,7 @@ function startRift(level, ancient = null, torment = 0, horde = false, node = nul
   $('messages').innerHTML = '';
   $('loot-feed').innerHTML = '';
   // En la Horda las armas atacan solas: solo queda el botón de movilidad.
-  TOUCH_SLOTS = horde ? [2] : [1, 2, 3, 4, 5];
+  TOUCH_SLOTS = horde ? [2] : [1, 2, 3, 4, 5, 6];
   document.body.classList.toggle('horde', horde);
   $('horde-build').classList.toggle('hidden', !horde);
   $('choice').classList.add('hidden');
@@ -511,7 +511,7 @@ $('btn-abandon').onclick = () => {
 // ---------- HUD ----------
 function buildSkillbar(horde = false) {
   $('skillbar').innerHTML = skillsOf().filter((s, i) => !horde || i === 2).map((s) => `
-    <div class="skill" data-skill="${s.id}">
+    <div class="skill${s.text ? ' ult' : ''}" data-skill="${s.id}" title="${s.name}">
       <img class="icon icon-img" src="${skillIcon(s.id)}" alt="">
       <div class="cd"></div><div class="cdt"></div><div class="key">${s.key}</div>
     </div>`).join('');
@@ -625,6 +625,7 @@ function updateHud() {
     }
     // Necromancer: cuántos esqueletos hay en pie; sin ellos, Estallido de Huesos se ve apagado.
     if (id === 'raise') { if (el.dataset.n !== String(r.minions.length)) el.dataset.n = r.minions.length; }
+    if (max >= 60) el.classList.toggle('ready', !(left > 0) && !p.dead);
     if (id === 'detonate') el.classList.toggle('idle', !r.minions.length);
   }
   const buffs = [];
@@ -634,6 +635,8 @@ function updateHud() {
   if (p.sunT > 0) buffs.push(`<div class="buff" style="border-color:${GEMS.citrino.color}">${GEMS.citrino.name} ${Math.ceil(p.sunT)}s</div>`);
   if (p.windT > 0) buffs.push(`<div class="buff" style="border-color:${SETS.viento.color}">${SETS.viento.name} ${Math.ceil(p.windT)}s</div>`);
   if (p.buffs.fury > 0) buffs.push(`<div class="buff" style="border-color:#ff5050">${r.C.skills[4].name} ${Math.ceil(p.buffs.fury)}s</div>`);
+  const ult = r.ultActive();
+  if (ult) buffs.push(`<div class="buff" style="border-color:${ult.color}">${ult.name} ${Math.ceil(ult.t)}s</div>`);
   $('buffs').innerHTML = buffs.join('');
   const pendingXp = profile.xp + r.xp;
   $('xp-fill').style.width = Math.min(100, (pendingXp / xpForLevel(profile.level)) * 100) + '%';
@@ -855,8 +858,9 @@ function renderHub() {
     <div class="keys">
       ${touchMode ? `
       <b>Joystick</b> (mitad izquierda de la pantalla) para moverte. El ataque es automático contra el enemigo más cercano.<br>
-      Botones: <b>${sk[1].name}</b>, <b>${sk[2].name}</b> (en la dirección del joystick), <b>${sk[3].name}</b>, <b>${sk[4].name}</b> y <b>${sk[5].name}</b>.<br>` : `
+      Botones: <b>${sk[1].name}</b>, <b>${sk[2].name}</b> (en la dirección del joystick), <b>${sk[3].name}</b>, <b>${sk[4].name}</b>, <b>${sk[5].name}</b> y <b>${sk[6].name}</b>.<br>` : `
       <kbd>W A S D</kbd> moverse · ${sk.map((x) => `<kbd>${x.key}</kbd> ${x.name}`).join(' · ')} · <kbd>Esc</kbd> pausa<br>`}
+      Ultimate, una vez por minuto: <b style="color:#ffd070">${sk[6].name}</b>. ${sk[6].text}<br>
       Los <b style="color:#b070ff">altares</b> dan potenciadores temporales. Las esencias rojas curan. Completar con más del 50% de tiempo sobrante desbloquea +3 niveles; con más del 25%, +2.
     </div>`;
   $('gr-down').onclick = () => { selectedLevel = Math.max(1, L - 1); renderHub(); };
