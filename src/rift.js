@@ -10,6 +10,7 @@ import { gemValue } from './gemas.js';
 import { necromancer } from './necromancer.js';
 import { druida } from './druida.js';
 import { setFx, SC, SETS } from './sets.js';
+import { PETS, PET_NUM } from './mascotas.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -45,6 +46,9 @@ export class Rift {
     this.loot = [];
     this.orbs = []; // Susurros recogidos (calidades)
     this.maps = []; // mapas del Atlas recogidos (dificultades)
+    this.eggs = []; // huevos de mascota recogidos: { sp, rar }
+    this.pet = null; // mascota que acompaña (Companion)
+    this.petT = 3; // hasta la próxima vez que actúa su habilidad
     this.tablets = []; // tablas de modificador recogidas
     this.mapChance = 0; // probabilidad de que el Heraldo suelte un mapa T1
     this.monsters = [];
@@ -341,6 +345,7 @@ export class Rift {
     this.updateProjectiles(dt);
     this.updateHazards(dt);
     this.updateDrops(dt);
+    if (this.pet) this.updatePet(dt);
     for (const t of this.texts) { t.life -= dt; t.y += t.vy * dt; t.x += t.vx * dt; t.vy += 90 * dt; }
     this.texts = this.texts.filter((t) => t.life > 0);
     for (const e of this.effects) e.t -= dt;
@@ -1177,11 +1182,12 @@ export class Rift {
       else if (d.kind === 'orb') this.orbs.push(d.q);
       else if (d.kind === 'map') this.maps.push(d.t);
       else if (d.kind === 'tablet') this.tablets.push(d.id);
+      else if (d.kind === 'egg') this.eggs.push(d.egg);
     }
     this.drops = [];
     this.onEnd({
       completed, failed: this.failed, died: !!this.died, level: this.L, elapsed: this.elapsed, timeLeft: Math.max(0, this.time),
-      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold, orbs: this.orbs, maps: this.maps, tablets: this.tablets,
+      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold, orbs: this.orbs, maps: this.maps, tablets: this.tablets, eggs: this.eggs,
       assault: this.assaultId || null, torment: this.torment || 0,
     });
   }
@@ -1725,35 +1731,105 @@ export class Rift {
     if (p.dead) return;
     for (const d of this.drops) {
       d.bob += dt * 4;
-      const r = d.kind === 'item' ? 45 : d.kind === 'gold' || d.kind === 'orb' || d.kind === 'rough' || d.kind === 'map' || d.kind === 'tablet' ? 80 : 55;
-      if (dist2(p.x, p.y, d.x, d.y) < r * r) {
-        d.taken = true;
-        if (d.kind === 'gold') {
-          this.gold += d.amount;
-          this.text(p.x + rand(-10, 10), p.y - 34, `+${fmt(d.amount)} oro`, '#ffd23a', 12);
-        } else if (d.kind === 'rough') {
-          this.rough += d.amount;
-          this.text(p.x + rand(-10, 10), p.y - 34, `+${d.amount} gema${d.amount > 1 ? 's' : ''}`, '#90d0ff', 13);
-        } else if (d.kind === 'orb') {
-          this.orbs.push(d.q);
-          this.text(p.x + rand(-10, 10), p.y - 40, `+1 ${ORBS[d.q].name}`, ORBS[d.q].color, 13);
-        } else if (d.kind === 'map') {
-          this.maps.push(d.t);
-          this.onMessage(`Mapa del Atlas · T${d.t}`, '#e0b8ff');
-        } else if (d.kind === 'tablet') {
-          this.tablets.push(d.id);
-          this.onMessage(d.name, d.color);
-        } else if (d.kind === 'globe') {
-          const heal = p.maxHp * 0.25;
-          p.hp = Math.min(p.maxHp, p.hp + heal);
-          this.text(p.x, p.y - 30, `+${fmt(heal)}`, '#50ff70', 15);
-        } else {
-          this.loot.push(d.item);
-          this.onLoot(d.item);
-        }
-      }
+      const r = d.kind === 'item' ? 45 : d.kind === 'gold' || d.kind === 'orb' || d.kind === 'rough' || d.kind === 'map' || d.kind === 'tablet' || d.kind === 'egg' ? 80 : 55;
+      if (dist2(p.x, p.y, d.x, d.y) < r * r) this.collect(d);
     }
     this.drops = this.drops.filter((d) => !d.taken);
+  }
+  collect(d) {
+    const p = this.player;
+    d.taken = true;
+    if (d.kind === 'gold') {
+      this.gold += d.amount;
+      this.text(p.x + rand(-10, 10), p.y - 34, `+${fmt(d.amount)} oro`, '#ffd23a', 12);
+    } else if (d.kind === 'rough') {
+      this.rough += d.amount;
+      this.text(p.x + rand(-10, 10), p.y - 34, `+${d.amount} gema${d.amount > 1 ? 's' : ''}`, '#90d0ff', 13);
+    } else if (d.kind === 'orb') {
+      this.orbs.push(d.q);
+      this.text(p.x + rand(-10, 10), p.y - 40, `+1 ${ORBS[d.q].name}`, ORBS[d.q].color, 13);
+    } else if (d.kind === 'map') {
+      this.maps.push(d.t);
+      this.onMessage(`Mapa del Atlas · T${d.t}`, '#e0b8ff');
+    } else if (d.kind === 'egg') {
+      this.eggs.push(d.egg);
+      this.onMessage(`¡Huevo de ${PETS[d.egg.sp].name}!`, PETS[d.egg.sp].color);
+    } else if (d.kind === 'tablet') {
+      this.tablets.push(d.id);
+      this.onMessage(d.name, d.color);
+    } else if (d.kind === 'globe') {
+      const heal = p.maxHp * 0.25 * (this.petIs('wisp') ? PET_NUM.globe : 1);
+      p.hp = Math.min(p.maxHp, p.hp + heal);
+      this.text(p.x, p.y - 30, `+${fmt(heal)}`, '#50ff70', 15);
+    } else {
+      this.loot.push(d.item);
+      this.onLoot(d.item);
+    }
+  }
+
+  // ---------- Mascota ----------
+  // ¿Acompaña esta especie con su habilidad? En la Horda solo hace compañía.
+  petIs(sp) { return !!this.pet && this.pet.sp === sp && !this.horde; }
+  updatePet(dt) {
+    const p = this.player, P = PET_NUM;
+    let goal = null;
+    this.petT -= dt;
+    if (this.petIs('cuervo') && !p.dead && this.pet.x !== null) {
+      // El Cuervo vuela al oro o a la esencia más cercana (esencias, solo si falta vida).
+      let bd = P.fetch * P.fetch;
+      for (const d of this.drops) {
+        if (d.kind !== 'gold' && !(d.kind === 'globe' && p.hp < p.maxHp * 0.95)) continue;
+        if (dist2(d.x, d.y, p.x, p.y) > P.fetch * P.fetch) continue;
+        const q = dist2(d.x, d.y, this.pet.x, this.pet.y);
+        if (q < bd) { bd = q; goal = d; }
+      }
+      if (goal && bd < 30 * 30) { this.collect(goal); this.drops = this.drops.filter((d) => !d.taken); goal = null; }
+    } else if (this.petIs('gargola') && !p.dead && this.petT <= 0 && this.state !== 'complete') {
+      this.petT = P.shieldEvery;
+      p.shield = Math.max(p.shield, p.maxHp * P.shield); p.shieldT = Math.max(p.shieldT, P.shieldTime);
+      this.effects.push({ kind: 'ring', x: p.x, y: p.y, r: 46, t: 0.4, max: 0.4, color: PETS.gargola.color });
+    } else if (this.petIs('lince') && this.petT <= 0) { this.petT = 0.6; this.trail = this.trailTo(this.guardian || this.boss); }
+    this.pet.update(dt, p, goal);
+  }
+  // Primeras casillas del camino más corto del jugador a un jefe.
+  trailTo(g) {
+    const p = this.player;
+    if (!g || g.hp <= 0 || p.dead || dist2(g.x, g.y, p.x, p.y) < (TILE * 6) ** 2) return [];
+    const at = (o) => Math.floor(o.y / TILE) * MAP_W + Math.floor(o.x / TILE), from = at(p), G = this.map.grid;
+    const d = new Int32Array(G.length).fill(-1), q = [at(g)];
+    d[q[0]] = 0;
+    for (let h = 0; h < q.length && d[from] < 0; h++) for (const n of [q[h] - 1, q[h] + 1, q[h] - MAP_W, q[h] + MAP_W]) if (n >= 0 && n < G.length && !G[n] && d[n] < 0) { d[n] = d[q[h]] + 1; q.push(n); }
+    if (d[from] < 0) return [];
+    const out = [];
+    for (let c = from; out.length < 12 && d[c] > 0;) {
+      // En diagonal si las dos casillas de al lado están libres; si no, recto.
+      let best = c;
+      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const n = c + dx + dy * MAP_W;
+        if (d[n] >= 0 && d[n] < d[best] && !G[c + dx] && !G[c + dy * MAP_W]) best = n;
+      }
+      if (best === c) break;
+      c = best;
+      out.push({ x: (c % MAP_W + 0.5) * TILE, y: (Math.floor(c / MAP_W) + 0.5) * TILE });
+    }
+    return out;
+  }
+  // Huellas de luz del Lince: se encienden una tras otra hacia el jefe.
+  renderTrail(ctx, now) {
+    if (!this.trail || !this.petIs('lince') || this.state === 'complete') return;
+    ctx.save();
+    ctx.fillStyle = PETS.lince.color;
+    this.trail.forEach((o, i) => {
+      const q = this.trail[i + 1] || o, r = this.trail[i - 1] || this.player, a = Math.atan2(q.y - r.y, q.x - r.x), s = i % 2 ? 6 : -6;
+      if (!i) return;
+      ctx.globalAlpha = (0.25 + 0.55 * Math.max(0, Math.sin(now * 5 - i * 0.8))) * (1 - i / 14);
+      ctx.save();
+      ctx.translate(Math.round(o.x - Math.sin(a) * s), Math.round(o.y + Math.cos(a) * s)); ctx.rotate(a);
+      ctx.fillRect(-6, -4, 8, 8);
+      for (const y of [-7, -2, 3]) ctx.fillRect(4, y, 4, 4);
+      ctx.restore();
+    });
+    ctx.restore();
   }
 
   text(x, y, text, color, size) {
@@ -1763,7 +1839,7 @@ export class Rift {
 
   reveal() {
     const p = this.player;
-    const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE), R = 9;
+    const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE), R = this.petIs('cuervo') ? PET_NUM.reveal : 9;
     for (let y = ty - R; y <= ty + R; y++) for (let x = tx - R; x <= tx + R; x++) {
       if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) continue;
       if ((x - tx) ** 2 + (y - ty) ** 2 > R * R) continue;
@@ -1886,6 +1962,7 @@ export class Rift {
 
     const torches = this.renderFloor(ctx, camX, camY, W, H, now);
     this.renderUnder(ctx, now);
+    this.renderTrail(ctx, now);
     if (!this.arena) for (const [x, y] of torches) this.drawSprite(ctx, SPR.torch, 0, x, y + 6, 3, false);
 
     // Peligros en el suelo
@@ -2008,9 +2085,10 @@ export class Rift {
         ctx.restore();
         if (SPR.hd && SPR.hd.gema) this.drawSprite(ctx, SPR.hd.gema, 0, d.x, y, big ? 4 : 3, false);
         else { ctx.fillStyle = '#3a7ae0'; ctx.fillRect(d.x - 6, y - 12, 12, 12); }
-      } else if (d.kind === 'map' || d.kind === 'tablet') {
-        // Mapa o tabla del Atlas: flota bajo un haz de su color.
-        const isMap = d.kind === 'map', col = isMap ? '#a050ff' : d.color, tag = isMap ? `Mapa T${d.t}` : d.name, art = SPR.cp && SPR.cp[isMap ? 'mapa' : `tabla_${d.id}`];
+      } else if (d.kind === 'map' || d.kind === 'tablet' || d.kind === 'egg') {
+        // Mapa o tabla del Atlas, o huevo: flota bajo un haz de su color.
+        const isMap = d.kind === 'map', egg = d.kind === 'egg' && PETS[d.egg.sp], col = isMap ? '#a050ff' : egg ? egg.color : d.color;
+        const tag = isMap ? `Mapa T${d.t}` : egg ? `Huevo de ${egg.name}` : d.name, art = SPR.cp && SPR.cp[isMap ? 'mapa' : egg ? `huevo_${d.egg.sp}` : `tabla_${d.id}`];
         const grd = ctx.createLinearGradient(d.x, d.y - 160, d.x, d.y);
         grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, `${col}aa`);
         ctx.fillStyle = grd; ctx.fillRect(d.x - 6, d.y - 160, 12, 160);
@@ -2079,6 +2157,7 @@ export class Rift {
     for (const s of this.minions) ents.push(s);
     for (const h of this.hazards) if ((h.kind === 'grasp' || h.druid === 'rock') && h.t <= 0) ents.push(h);
     ents.push(p);
+    if (this.pet && this.pet.x !== null) ents.push(this.pet);
     ents.sort((a, b) => a.y - b.y);
 
     // Cadáveres debajo de los vivos
@@ -2094,6 +2173,7 @@ export class Rift {
 
     for (const e of ents) {
       if (e === p) { this.renderPlayer(ctx, now); continue; }
+      if (e.isPet) { e.render(ctx); continue; }
       if (e.prop) { this.renderProp(ctx, e); continue; }
       if (e.minion) { this.renderMinion(ctx, e, now); continue; }
       if (e.kind === 'grasp') { this.renderHand(ctx, e); continue; }
@@ -2499,7 +2579,7 @@ export class Rift {
     ctx.drawImage(this.minimapBase, 0, 0);
     const k = s / TILE;
     for (const py of this.pylons) {
-      if (!this.explored[Math.floor(py.y / TILE) * MAP_W + Math.floor(py.x / TILE)] || py.used) continue;
+      if (py.used || !(this.petIs('basilisco') || this.explored[Math.floor(py.y / TILE) * MAP_W + Math.floor(py.x / TILE)])) continue;
       ctx.fillStyle = PYLONS[py.type].color; ctx.fillRect(py.x * k - 2, py.y * k - 2, 5, 5);
     }
     for (const m of this.monsters) {

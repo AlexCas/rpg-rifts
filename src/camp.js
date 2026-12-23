@@ -1,4 +1,6 @@
 // El campamento: un mapa pequeño donde el jugador camina hasta el herrero, la encantadora, el joyero y la grieta.
+import { activePet } from './mascotas.js';
+import { Companion } from './mascotavista.js';
 import { SPR, drawSpr, sprName, CLASS_SCALE, ctx2d, makeCanvas } from './sprites.js';
 
 const T = 40;
@@ -17,6 +19,7 @@ const FX = 13 * T, FY = (12.6 + N) * T; // fogata
 
 const UX = 15.8 * T, UY = (4.3 + N) * T; // Umbral de la Horda
 const AX = 5.2 * T, AY = (4.9 + N) * T; // Mesa del Atlas, a la izquierda del arco del Asalto
+const NX = 18 * T, NY = (14.1 + N) * T; // Nido de las mascotas, junto a la fogata
 const JX = 12 * T, JY = 4.3 * T; // Joyero, detrás de su mostrador
 
 // Lugares con los que se puede interactuar.
@@ -27,6 +30,7 @@ const SPOTS = [
   { id: 'grieta', name: 'Grieta del Velo', hint: 'Elegir profundidad', x: GX, y: GY, r: 95 },
   { id: 'asalto', name: 'Asalto a los antiguos', hint: 'Elegir antiguo', x: PX, y: PY + 10, r: 85 },
   { id: 'horda', name: 'Horda sin fin', hint: 'Sobrevivir a oleadas infinitas', x: UX, y: UY + 10, r: 75 },
+  { id: 'nido', name: 'Nido', hint: 'Huevos y mascotas', x: NX, y: NY, r: 80 },
   { id: 'atlas', name: 'Atlas de Umbra', hint: 'Elegir un nodo', x: AX, y: AY + 10, r: 80 },
 ];
 
@@ -41,7 +45,7 @@ const PROPS = [...[
   ['caja', 21.8 * T, 11.6 * T, 14], ['caja', 22.3 * T, 12.2 * T, 14],
   ['tronco', 11.2 * T, 12.4 * T, 20], ['tronco', 14.4 * T, 13.4 * T, 20], ['olla', 14.9 * T, 12.2 * T, 10], ['barril', 15.8 * T, 12.6 * T, 12],
   ['farol', 9.8 * T, 12.6 * T, 6], ['caja', 6.6 * T, 13.4 * T, 14], ['caja', 7.1 * T, 14.1 * T, 14],
-  ['roca', 15.5 * T, 14.4 * T, 10], ['roca', 3.4 * T, 13.4 * T, 10], ['arbusto', 19.5 * T, 13.6 * T, 0], ['arbusto', 2.9 * T, 3.6 * T, 0],
+  ['roca', 15.5 * T, 14.4 * T, 10], ['roca', 3.4 * T, 13.4 * T, 10], ['arbusto', 20.6 * T, 13.4 * T, 0], ['arbusto', 2.9 * T, 3.6 * T, 0],
   ['mesa_atlas', 5.2 * T, 4.9 * T, 0],
 ].map(([k, x, y, r]) => [k, x, y + N * T, r]),
   // Claro del Joyero
@@ -73,8 +77,11 @@ function groundAt(tx, ty) {
 }
 
 export class Camp {
-  constructor(cls) {
+  // getProfile: personaje activo, para dibujar su mascota y sus huevos.
+  constructor(cls, getProfile) {
     this.cls = cls;
+    this.getProfile = getProfile;
+    this.pet = null;
     this.p = { x: 11.5 * T, y: (14 + N) * T, r: 12, facing: -Math.PI / 2, animT: 0, moving: false };
     this.camX = this.p.x; this.camY = this.p.y;
     this.near = null;
@@ -88,6 +95,7 @@ export class Camp {
     for (const dx of [-44, -22, 0, 22, 44]) this.solids.push({ x: JX + dx, y: JY + 14, r: 16 }); // mostrador
     for (const dx of [-36, -12, 12, 36]) this.solids.push({ x: AX + dx, y: AY - 12, r: 15 }); // mesa del Atlas
     for (const dx of [-66, 66]) this.solids.push({ x: JX + dx, y: JY - 10, r: 10 }); // postes del toldo
+    for (const dx of [-28, 0, 28]) this.solids.push({ x: NX + dx, y: NY - 12, r: 15 }); // nido
     this.solids.push({ x: HX - 14, y: HY - 6, r: 14 }, { x: HX + 34, y: HY - 6, r: 16 }, { x: EX, y: EY - 6, r: 14 }); // NPC y yunque
   }
 
@@ -116,6 +124,8 @@ export class Camp {
         if (d < m && d > 0) { p.x = s.x + (dx / d) * m; p.y = s.y + (dy / d) * m; }
       }
     }
+    this.syncPet();
+    if (this.pet) this.pet.update(dt, p);
     let best = null, bd = Infinity;
     for (const s of SPOTS) {
       const d = Math.hypot(p.x - s.x, p.y - s.y);
@@ -126,6 +136,11 @@ export class Camp {
     this.camX += (p.x - this.camX) * f; this.camY += (p.y - this.camY) * f;
   }
 
+  syncPet() {
+    const a = activePet(this.getProfile());
+    if (!a) this.pet = null;
+    else if (!this.pet || this.pet.sp !== a.sp || this.pet.rar !== a.rar) { this.pet = new Companion(a.sp, a.rar); this.pet.update(0, this.p); }
+  }
   // Lugar bajo un punto del mundo (para tocar o hacer clic sobre un NPC).
   spotAt(wx, wy) {
     return SPOTS.find((s) => Math.hypot(wx - s.x, wy - s.y) < 60) || null;
@@ -190,6 +205,9 @@ export class Camp {
     draw.push({ y: GY + 20, f: () => this.renderRift(ctx, GX, GY) });
     draw.push({ y: PY, f: () => this.renderPortal(ctx) });
     draw.push({ y: UY, f: () => this.renderUmbral(ctx) });
+    draw.push({ y: NY - 4, f: () => this.renderNest(ctx) });
+    this.syncPet();
+    if (this.pet) draw.push({ y: this.pet.y, f: () => this.pet.render(ctx) });
     const p = this.p;
     draw.push({ y: p.y, f: () => this.renderPlayer(ctx) });
     draw.sort((a, b) => a.y - b.y);
@@ -276,6 +294,19 @@ export class Camp {
         ctx.fillRect(Math.round(gx + Math.cos(a) * R) - sz / 2, Math.round(gy + Math.sin(a) * R * 0.75) - sz / 2, sz, sz);
       }
     }
+  }
+
+  // Nido con hasta tres huevos. Los que ya se pueden abrir tiemblan y brillan.
+  renderNest(ctx) {
+    const C = SPR.cp, pets = this.getProfile().pets, eggs = pets ? [...pets.eggs].sort((a, b) => a.left - b.left).slice(0, 3) : [];
+    if (!C || !C.nido) { ctx.fillStyle = '#5a3a1c'; ctx.fillRect(NX - 40, NY - 20, 80, 22); return; }
+    this.shadow(ctx, NX, NY - 4, 60);
+    drawSpr(ctx, C.nido, 0, NX, NY + 4, 2);
+    eggs.forEach((e, i) => {
+      const x = NX + (i - (eggs.length - 1) / 2) * 38, ready = !e.left, a = ready ? Math.sin(this.t * 18 + i) * 0.09 * Math.max(0, Math.sin(this.t * 2.5 + i)) : 0;
+      if (ready) { ctx.save(); ctx.globalAlpha = 0.35 + 0.2 * Math.sin(this.t * 4); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(SPR.glow, x - 45, NY - 75, 90, 90); ctx.restore(); }
+      drawSpr(ctx, C[`huevo_${e.sp}`], 0, x, NY - 12, 1.5, false, 1, 1, a);
+    });
   }
 
   // Umbral de la Horda: el mismo arco con un velo carmesí y brasas que suben.

@@ -28,6 +28,7 @@ ARPG web de descensos contra reloj: entrar a una grieta de la profundidad elegid
 | Criaturas (Necrópolis de Ceniza) | Excavador de Tumbas, Ghoul de Ceniza, Espectro de Linterna; jefe: Osgrim |
 | Criaturas (Bosque de Espinas y Ánimas) | Reptador de Zarzas, Feral Enraizado, Ánima Corrupta; jefe: Sylvanor |
 | Criaturas (Abismo Helado y Ruinas) | Caminante Helado, Acechador Glacial, Gólem de Escarcha; jefe: Yrmir |
+| Mascotas | Cuervo de Ceniza, Basilisco de Hueso, Gárgola de Cantera, Escarabajo de Cripta, Wisp de Ánima, Lince de Espinas |
 | Habilidades | Saeta de Umbra, Lluvia de Ascuas, Paso del Velo, Anillo Gélido, Frenesí, Tónico |
 | Curación en el suelo | Esencias de vida |
 
@@ -73,6 +74,10 @@ En táctil se quita todo lo que exige precisión con el ratón: la Saeta de Umbr
 Modo de mapas sin final. Los nodos salen de una semilla por personaje, así que el mapa crece en cualquier dirección sin guardar más que lo visitado. El generador coloca salas entre un inicio y un final y comprueba que haya al menos dos caminos: en 900 mazmorras de prueba ninguna quedó cortada ni con un solo camino.
 
 Los mapas se sostienen con una mezcla de botín y grietas. En una simulación de rachas de hasta 20 nodos que empiezan con un solo mapa T1, haciendo todos los pilares y sin tablas, el 85% llegó a 20 y la media fue de 17.3. Sin hacer pilares, los mapas se acaban enseguida. Un nodo T1 equivale a una grieta de profundidad 50; su jefe tiene 2.4 veces la vida del Heraldo y el mismo daño por golpe. Bajo la mitad de la vida, ataca más rápido.
+
+## Mascotas
+
+Un empujón pequeño y una comodidad, no poder obligatorio: el bono crece con la rareza y la habilidad es igual en todas. El daño multiplica al final para que valga lo mismo con cualquier equipo. El escudo de la Gárgola dura 8 s y no los 30 enteros, porque con 6 piezas de Vigilia de los Velados tener escudo da +80% de daño.
 
 ## Horda sin fin
 
@@ -185,6 +190,8 @@ src/rift.js     simulación y render de la grieta (jugador, IA, Heraldo, peligro
 src/atlasmapa.js  Atlas: reglas, biomas, nodos sin fin y generador de mazmorras
 src/atlas.js    Atlas: combate en los nodos, jefes de bioma y render
 src/atlasvista.js  Atlas: mapa de nodos del campamento
+src/mascotas.js  mascotas: especies, huevos, rarezas y fusión
+src/mascotavista.js  la mascota que sigue al jugador
 src/sets.js     sets de los objetos Únicos y sus efectos en combate
 src/sprites.js  pixel art: sprites, iconos y texturas
 src/save.js     perfil y experiencia en localStorage

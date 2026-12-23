@@ -513,7 +513,7 @@ export class AtlasNode extends Rift {
   renderMinimap(mm) {
     super.renderMinimap(mm);
     const ctx = mm.getContext('2d'), k = mm.width / MAP_W / TILE;
-    const seen = (c) => this.explored[Math.floor(c.y / TILE) * MAP_W + Math.floor(c.x / TILE)];
+    const seen = (c) => this.petIs('basilisco') || this.explored[Math.floor(c.y / TILE) * MAP_W + Math.floor(c.x / TILE)];
     ctx.fillStyle = '#e070ff';
     for (const o of this.pillars) if (o.state < 3 && seen(o)) ctx.fillRect(o.x * k - 2, o.y * k - 5, 5, 9);
     ctx.fillStyle = '#ffd060';

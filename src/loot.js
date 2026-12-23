@@ -2,6 +2,7 @@
 import { scale, CLASSES } from './config.js';
 import { tr, specOf } from './talents.js';
 import { rollSocket, activeGems, validGem } from './gemas.js';
+import { activePet, petBonus, PETS } from './mascotas.js';
 import { SETS, SC, setCounts, validSet } from './sets.js';
 
 export const SLOTS = {
@@ -378,6 +379,12 @@ export function computeStats(profile, equipped = profile.equipped) {
   st.crit += Math.min(p.crit, PARAGON.crit.cap) * PARAGON.crit.per;
   st.critDmg += p.critDmg * PARAGON.critDmg.per;
   st.maxHp = Math.round(C.lifeMult * (100 + st.life) * (1 + (p.life * PARAGON.life.per + 6 * tr(T, 'b2')) / 100) * (pair('vigilia') ? 1 + SC.life / 100 : 1) * (1 + 0.04 * (profile.level - 1)));
+  // Mascota activa: el daño multiplica, para que valga lo mismo con cualquier equipo.
+  const pet = activePet(profile);
+  if (pet) {
+    const v = petBonus(pet.sp, pet.rar), k = PETS[pet.sp].bonus;
+    if (k === 'dmg') st.dmgMult *= 1 + v / 100; else if (k === 'ms') st.ms += v; else st.maxHp = Math.round(st.maxHp * (1 + v / 100));
+  }
   st.crit = Math.min(st.crit, 75);
   st.cdr = Math.min(st.cdr, 50);
   st.dodge = Math.min(st.dodge, 30);
