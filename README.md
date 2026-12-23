@@ -26,6 +26,14 @@ GitHub Pages en repositorios privados necesita un plan de pago (Pro, Team o Ente
 
 Al publicar cambios, sube `VERSION` en `sw.js` para que los jugadores reciban los archivos nuevos.
 
+## App de Android
+
+`movil/` mete este mismo juego en una app con [Capacitor](https://capacitorjs.com). El código del juego es uno solo: lo que cambia dentro de la app está en `src/nativo.js` (guardado en el almacenamiento de la app, botón Atrás, pausa al salir y exportar con el menú de compartir), que en el navegador no hace nada.
+
+- **APK de prueba**: el flujo `APK de prueba` de GitHub Actions (`.github/workflows/apk.yml`) lo compila y lo deja como artefacto `umbra-prueba`. Se ejecuta al cambiar `movil/` o a mano desde la pestaña Actions.
+- **En local**: con Node 24, JDK 21 y Android Studio, `cd movil && npm ci && npm run android` y después `cd android && ./gradlew assembleDebug`.
+- El APK de prueba se instala como `io.github.alexcas.umbra.prueba` y se firma con una clave pública (`movil/android/app/pruebas.keystore`). La versión para la tienda necesita su propia clave, que no debe subirse al repositorio.
+
 ## Controles
 
 | Tecla | Acción |

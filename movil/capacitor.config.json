@@ -1,0 +1,10 @@
+{
+  "appId": "io.github.alexcas.umbra",
+  "appName": "Grietas de Umbra",
+  "webDir": "www",
+  "backgroundColor": "#07060a",
+  "android": { "zoomEnabled": false },
+  "plugins": {
+    "SystemBars": { "style": "DARK", "hidden": true }
+  }
+}
