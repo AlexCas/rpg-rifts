@@ -472,6 +472,10 @@ function choiceKey(k) {
 
 // El Asalto a los antiguos se abre al desbloquear la profundidad ANCIENT_UNLOCK de la grieta.
 const ancientsOpen = () => (profile.maxLevel || 1) >= ANCIENT_UNLOCK;
+// TEMPORAL, para pruebas: lo activa movil/arranque.js en el APK. Abre el Atlas a cualquier profundidad y deja
+// entrar a los nodos sin tener ni gastar mapas, en estas dificultades y en las de los mapas que se tengan.
+const MAPAS_LIBRES = window.UMBRA_MAPAS_LIBRES ? [1, 5, 10, 15, 20] : null;
+const atlasOpen = () => !!MAPAS_LIBRES || ancientsOpen();
 
 // El Atlas se abre a la vez que el Asalto. La primera vez trae un mapa T1 de regalo.
 const ensureAtlas = () => profile.atlas || (profile.atlas = newAtlas());
@@ -681,7 +685,7 @@ function updateCampUI() {
   if (purse !== lastPurse) { $('camp-gold').innerHTML = purse; lastPurse = purse; }
   $('btn-stats').classList.toggle('badge', profile.unspent > 0 || freeTalents() > 0);
   const n = camp && camp.near;
-  const nHint = n && (n.id === 'asalto' || n.id === 'atlas') && !ancientsOpen() ? `Sellado hasta la profundidad ${ANCIENT_UNLOCK}` : n && n.hint;
+  const nHint = n && ((n.id === 'asalto' && !ancientsOpen()) || (n.id === 'atlas' && !atlasOpen())) ? `Sellado hasta la profundidad ${ANCIENT_UNLOCK}` : n && n.hint;
   const hint = n ? (touchMode ? '' : `<kbd>E</kbd> ${n.name}: ${nHint}`) : (touchMode ? 'Usa el joystick para caminar hasta un personaje o la grieta' : '<kbd>W A S D</kbd> para caminar · acércate a un personaje o a la grieta');
   if (hint !== lastHint) { $('camp-hint').innerHTML = hint; lastHint = hint; }
   const act = $('camp-act');
@@ -1122,7 +1126,7 @@ function renderHorde() {
 let atlasView = null, atlasState = null, atlasTier = 0, atlasTabs = []; // atlasTabs: tablas elegidas para el próximo nodo
 function renderAtlas() {
   atlasView = null;
-  if (!ancientsOpen()) {
+  if (!atlasOpen()) {
     const D = profile.maxLevel || 1;
     $('hub-center').innerHTML = `
       <div class="gr-info center">Las líneas del mapa están en blanco. El Atlas se dibuja para quien ha descendido hasta la <b>profundidad ${ANCIENT_UNLOCK}</b> de la Grieta del Velo.</div>
@@ -1163,8 +1167,8 @@ function renderAtlas() {
 function atlasSide(x, y) {
   const at = profile.atlas, done = isDone(at, x, y), open = isOpen(at, x, y), seen = isSeen(at, x, y), B = BIOMES[biomeAt(at.seed, x, y)];
   if (atlasView) Object.assign(atlasState, atlasView.state(), { sel: [x, y] });
-  const maps = ownedMaps(at);
-  if (!mapCount(at, atlasTier)) atlasTier = maps[0] || 0;
+  const own = ownedMaps(at), maps = MAPAS_LIBRES ? [...new Set([...own, ...MAPAS_LIBRES])].sort((a, b) => b - a) : own;
+  if (!maps.includes(atlasTier)) atlasTier = MAPAS_LIBRES ? 1 : maps[0] || 0;
   atlasTabs = ownedTablets(at, atlasTabs);
   const mods = tabletMods(atlasTabs), revives = revivesWith(atlasTabs.length);
   const T = atlasTier, known = done || seen, pct = (v) => `${Math.round(v * 100)}%`;
@@ -1179,9 +1183,9 @@ function atlasSide(x, y) {
       ${tabletSlots()}
       <button id="atlas-go" class="primary">Abrir con mapa T${T}</button>` : `<div class="atlas-note">No te quedan mapas. Al sellar una grieta de profundidad ${ANCIENT_UNLOCK} o más tienes un ${pct(ATLAS.riftMap)} de encontrar uno T1.</div>`}`}
     <h3>Tus mapas</h3>
-    ${maps.length ? `<div class="atlas-maps">${maps.map((t) => `<div class="atlas-row"><button class="atlas-tier ${t === T ? 'on' : ''}" data-tier="${t}"><img class="icon-img" src="${propURL('mapa')}" alt=""><b>T${t}</b><span>nivel ${mapLevel(t)}</span><i>×${mapCount(at, t)}</i></button>
+    ${maps.length ? `<div class="atlas-maps">${maps.map((t) => `<div class="atlas-row"><button class="atlas-tier ${t === T ? 'on' : ''}" data-tier="${t}"><img class="icon-img" src="${propURL('mapa')}" alt=""><b>T${t}</b><span>nivel ${mapLevel(t)}</span><i>${MAPAS_LIBRES ? '∞' : `×${mapCount(at, t)}`}</i></button>
       <button data-merge="${t}" ${mapCount(at, t) < ATLAS.merge ? 'disabled' : ''} title="${ATLAS.merge} mapas T${t} se unen en uno T${t + 1}">Unir ${ATLAS.merge}</button></div>`).join('')}</div>
-      <div class="muted">${ATLAS.merge} mapas iguales se unen en uno de la dificultad siguiente.</div>` : '<div class="muted">Ninguno por ahora.</div>'}
+      <div class="muted">${MAPAS_LIBRES ? 'Modo de prueba: entrar no gasta mapas.' : `${ATLAS.merge} mapas iguales se unen en uno de la dificultad siguiente.`}</div>` : '<div class="muted">Ninguno por ahora.</div>'}
     ${tabletList(at, open && T)}`;
   for (const b of document.querySelectorAll('[data-tab]')) b.onclick = () => { if (atlasTabs.length < ATLAS.maxTablets) atlasTabs.push(b.dataset.tab); atlasSide(x, y); };
   for (const b of document.querySelectorAll('[data-slot]')) b.onclick = () => { atlasTabs.splice(+b.dataset.slot, 1); atlasSide(x, y); };
@@ -1208,7 +1212,7 @@ function tabletList(at, usable) {
 // Entrar gasta el mapa y las tablas, y descubre el bioma, se complete o no.
 function openNode(x, y, tier) {
   const at = ensureAtlas(), node = nodeKey(x, y);
-  if (!ancientsOpen() || !isOpen(at, x, y) || !spendMap(at, tier)) return;
+  if (!atlasOpen() || !isOpen(at, x, y) || !(MAPAS_LIBRES || spendMap(at, tier))) return;
   const tablets = ownedTablets(at, atlasTabs);
   spendTablets(at, tablets);
   atlasTabs = [];
