@@ -535,10 +535,12 @@ export function gemIcon(g) {
   return f.url || (f.url = toURL(f));
 }
 
+// Primer cuadro de un objeto pintado con Codixel (cp_) como data URL; '' si el arte no cargó.
+export const propURL = (name) => (SPR.cp && SPR.cp[name] ? iconCache[`cp_${name}`] || (iconCache[`cp_${name}`] = toURL(SPR.cp[name].frames[0])) : '');
 // Primer fotograma de un sprite como data URL (vista previa de clase).
-// Las clases y los antiguos con arte de Codixel usan su primer cuadro de reposo, recortado al personaje.
+// Las clases, los jefes y los antiguos con arte de Codixel usan su primer cuadro de reposo, recortado al personaje.
 export function spriteURL(name) {
-  const A = (SPR.anim && SPR.anim[name]) || (SPR.banim && SPR.banim[name]);
+  const A = (SPR.manim && SPR.manim[name]) || (SPR.anim && SPR.anim[name]) || (SPR.banim && SPR.banim[name]);
   if (A) {
     const f = A.idle.frames[0], d = f.getContext('2d').getImageData(0, 0, f.width, f.height).data;
     let x0 = f.width, y0 = f.height, x1 = -1, y1 = -1;
@@ -707,7 +709,7 @@ function makeTiles() {
   }
   return { floor, face, top };
 }
-function makeGlow(r, rgb) {
+export function makeGlow(r, rgb) {
   const c = makeCanvas(r * 2, r * 2);
   const x = ctx2d(c);
   const g = x.createRadialGradient(r, r, 0, r, r, r);

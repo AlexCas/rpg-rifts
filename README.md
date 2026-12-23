@@ -120,6 +120,25 @@ Para probar desde la consola: `__game.startAssault('demonio' | 'sucubo' | 'necro
 
 Todos los efectos de los antiguos (explosiones, tajos, rayos, proyectiles, ondas, humo, veneno, runas de color, láseres y el ojo del miedo) son sprites animados generados con Codixel en `tools/build-art.mjs` (los `fx_` de la sección «Efectos de los antiguos»). Los avisos de las áreas (zonas rojas punteadas, conos y la luz) siguen siendo formas, para que se lean bien.
 
+## Atlas de Umbra
+
+Mesa del campamento con un mapa de nodos que no se acaba. Se abre en la profundidad 50 y regala el primer mapa T1. Cada personaje tiene el suyo (`profile.atlas`: semilla, nodos y mapas).
+
+- **Nodos**: se elige uno unido a otro ya completado y se gasta un mapa. El bioma y el jefe no se muestran hasta entrar por primera vez. Salen de la semilla, así que solo se guardan los nodos visitados.
+- **Mazmorra**: un inicio, un final y al menos dos caminos distintos entre ambos, con cofres. No hay límite de tiempo; el nodo termina al derrotar al jefe gigante del bioma.
+- **Dificultad**: T1, T2, T3… sin tope. El nivel es 48 + 2 por dificultad (`mapLevel`).
+- **Muerte**: 3 resurrecciones por nodo. Al agotarlas o al abandonar se pierde el mapa, se conserva lo recogido y el nodo sigue pendiente.
+- **Mapas**: el jefe de una grieta sellada a tiempo desde la profundidad 50 suelta un T1 con un 30%. El jefe de un nodo hace 3 tiradas: 35% de un mapa de la misma dificultad y 15% de uno de la siguiente. Tres mapas iguales se unen en uno de la siguiente.
+- **Botín del jefe**: Único 20%, +2% por dificultad (máximo 60%); Primigenio 12%, +3% por dificultad (máximo 70%).
+
+| Bioma | Criaturas | Jefe |
+|---|---|---|
+| Necrópolis de Ceniza | Excavador de Tumbas, Ghoul de Ceniza, Espectro de Linterna | Osgrim, el Titán de Hueso y Ceniza |
+| Bosque de Espinas y Ánimas | Reptador de Zarzas, Feral Enraizado, Ánima Corrupta | Sylvanor, el Coloso de Espinas |
+| Abismo Helado y Ruinas | Caminante Helado, Acechador Glacial, Gólem de Escarcha | Yrmir, el Coloso del Abismo Helado |
+
+Las reglas, los biomas y el generador están en `src/atlasmapa.js`; el combate, en `src/atlas.js`; el mapa del campamento, en `src/atlasvista.js`. El arte se pinta con Codixel en `tools/mobs/` (`necropolis`, `bosque`, `helado` y `biomas`). Para probar desde la consola: `__game.startNode('necropolis' | 'bosque' | 'helado', dificultad)`.
+
 ## Horda sin fin
 
 Tercer portal del campamento (arco carmesí, arriba a la derecha): un modo roguelike de oleadas infinitas al estilo de los *survivors*. Su código está en `src/horda.js`.
@@ -167,7 +186,7 @@ Calidad entre el Mítico y el Primigenio: 5 atributos, sin poder mítico, y cada
 | **Viento del Umbral** | +10% velocidad de movimiento | Tras la habilidad de movilidad: +50% velocidad de ataque y 15% menos de daño recibido, 3 s | La movilidad deja una sombra 4 s que dispara: 120% del daño del arma cada 0.4 s |
 | **Coro de las Grietas** | +20% daño de área | Cada muerte reduce 0.3 s los enfriamientos (máximo 1.5 s por segundo); contra jefes, cada 8 golpes | Cada habilidad con enfriamiento lanza una onda sobre la criatura más cercana: 125% del daño del arma |
 
-- **Dónde caen**: solo de los antiguos, en cualquier ranura y al nivel del resto de su botín. Cada victoria da uno con un 12% de probabilidad, +2% por nivel de Tormento (`UNIQUE_CHANCE`).
+- **Dónde caen**: de los jefes del Atlas y de los antiguos, en cualquier ranura y al nivel del resto de su botín. Cada victoria sobre un antiguo da uno con un 12% de probabilidad, +2% por nivel de Tormento (`UNIQUE_CHANCE`).
 - **Susurro único**: 30% de cada antiguo vencido, con cualquier Tormento. La encantadora lo gasta para cambiar un atributo de un Único o para cambiar su set por otro al azar.
 - En la Horda sin fin los sets no cuentan. Los iconos son los de los míticos con el color del set (`recolor` en `src/sprites.js`).
 

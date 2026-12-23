@@ -25,6 +25,9 @@ ARPG web de descensos contra reloj: entrar a una grieta de la profundidad elegid
 | Criaturas (Osario) | Gnarlo, Larva del pozo, Osario tirador, Cornúpeta |
 | Criaturas (Colmena de Ceniza) | Obrera de ceniza, Chispa alada, Escupidor, Mantis carapacho; jefa: Reina de la Colmena |
 | Criaturas (Abismo Ahogado) | Ahogado, Sanguijuela, Sirena de la marea, Cangrejo de roca; jefe: Leviatán de la Marea |
+| Criaturas (Necrópolis de Ceniza) | Excavador de Tumbas, Ghoul de Ceniza, Espectro de Linterna; jefe: Osgrim |
+| Criaturas (Bosque de Espinas y Ánimas) | Reptador de Zarzas, Feral Enraizado, Ánima Corrupta; jefe: Sylvanor |
+| Criaturas (Abismo Helado y Ruinas) | Caminante Helado, Acechador Glacial, Gólem de Escarcha; jefe: Yrmir |
 | Habilidades | Saeta de Umbra, Lluvia de Ascuas, Paso del Velo, Anillo Gélido, Frenesí, Tónico |
 | Curación en el suelo | Esencias de vida |
 
@@ -64,6 +67,12 @@ Poderes míticos incluidos, que cambian cómo se juega: torrente (3 proyectiles)
 ## Versión para celular
 
 En táctil se quita todo lo que exige precisión con el ratón: la Saeta de Umbra dispara sola a la criatura visible más cercana, la Lluvia de Ascuas cae sobre ese mismo objetivo y el Paso del Velo sigue al joystick para esquivar. Frenesí se elimina para dejar solo cuatro botones. El jugador decide únicamente dónde moverse y cuándo usar habilidades, como en la mayoría de los ARPG móviles.
+
+## Atlas de Umbra
+
+Modo de mapas sin final. Los nodos salen de una semilla por personaje, así que el mapa crece en cualquier dirección sin guardar más que lo visitado. El generador coloca salas entre un inicio y un final y comprueba que haya al menos dos caminos: en 900 mazmorras de prueba ninguna quedó cortada ni con un solo camino.
+
+Los mapas se sostienen con una mezcla de botín y grietas: en una simulación de rachas de hasta 20 nodos que empiezan con un solo mapa T1, el 76% llegó a 20 y la media fue de 15.7. Un nodo T1 equivale a una grieta de profundidad 50; su jefe tiene 2.4 veces la vida del Heraldo y el mismo daño por golpe. Bajo la mitad de la vida, ataca más rápido.
 
 ## Horda sin fin
 
@@ -173,6 +182,9 @@ src/config.js   constantes, escalado, monstruos, afijos, altares, habilidades
 src/map.js      generación de cuevas
 src/loot.js     objetos, afijos, poderes, cálculo de estadísticas
 src/rift.js     simulación y render de la grieta (jugador, IA, Heraldo, peligros)
+src/atlasmapa.js  Atlas: reglas, biomas, nodos sin fin y generador de mazmorras
+src/atlas.js    Atlas: combate en los nodos, jefes de bioma y render
+src/atlasvista.js  Atlas: mapa de nodos del campamento
 src/sets.js     sets de los objetos Únicos y sus efectos en combate
 src/sprites.js  pixel art: sprites, iconos y texturas
 src/save.js     perfil y experiencia en localStorage

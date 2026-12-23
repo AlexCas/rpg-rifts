@@ -16,12 +16,15 @@ const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 const dist2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+// Golpes de jefe con el cuerpo: usan la animación de ataque; los demás, la de conjurar.
+const STRIKES = new Set(['slam', 'charge', 'fosa', 'barrido', 'escarcha']);
+
 export class Rift {
-  constructor({ level, stats, cls = 'arcanista', bestiary, input, onEnd, onLoot, onMessage }) {
+  constructor({ level, stats, cls = 'arcanista', bestiary, biome = null, input, onEnd, onLoot, onMessage }) {
     this.L = level;
     // Bestiario de esta grieta: solo cambia el aspecto y la forma de atacar, no la dificultad.
     this.bestiaryId = BESTIARIES[bestiary] ? bestiary : pick(Object.keys(BESTIARIES));
-    this.bestiary = BESTIARIES[this.bestiaryId];
+    this.bestiary = biome || BESTIARIES[this.bestiaryId]; // biome: bioma del Atlas, con la misma forma
     this.cls = cls;
     this.C = CLASSES[cls];
     this.st = stats;
@@ -41,6 +44,8 @@ export class Rift {
     this.gold = 0;
     this.loot = [];
     this.orbs = []; // Susurros recogidos (calidades)
+    this.maps = []; // mapas del Atlas recogidos (dificultades)
+    this.mapChance = 0; // probabilidad de que el Heraldo suelte un mapa T1
     this.monsters = [];
     this.projectiles = [];
     this.hazards = [];
@@ -97,6 +102,9 @@ export class Rift {
   }
   // Si el jugador puede dañar a la criatura (el apuntado automático ignora las que no).
   targetable(m) { return !m.invuln; }
+  // Freno al movimiento del jugador (frío, raíces); 1 = sin freno.
+  playerSlow() { return 1; }
+  renderPool() {}
   renderUnder() {}
   renderOver() {}
   renderTop() {}
@@ -238,10 +246,12 @@ export class Rift {
     }
     return prog;
   }
+  // Papeles que pueden ser élite.
+  eliteBases() { return ['grunt', 'archer', 'brute']; }
   spawnElitePack(c, kind) {
     const nAff = this.L >= 20 ? 3 : this.L >= 8 ? 2 : 1;
     const aff = Object.keys(ELITE_AFFIXES).sort(() => Math.random() - 0.5).slice(0, nAff);
-    const base = pick(['grunt', 'archer', 'brute']);
+    const base = pick(this.eliteBases());
     let prog = 0;
     if (kind === 'champion') {
       for (let i = 0; i < 4 * MOB_DENSITY; i++) {
@@ -267,8 +277,8 @@ export class Rift {
     return m;
   }
   spawnMonster(type, pos, opts = {}) {
-    const d = MONSTERS[type];
     const look = this.bestiary.mobs[type];
+    const d = look.def || MONSTERS[type]; // las criaturas del Atlas traen sus propias estadísticas
     const L = this.L;
     let hp = d.hp * scale.hp(L), dmg = d.dmg * scale.dmg(L) * this.enemyDmgMult(), speed = d.speed, r = d.radius;
     let progress = d.progress, xp = d.xp, atkCd = d.atkCd;
@@ -442,7 +452,7 @@ export class Rift {
     p.moving = !!(mx || my);
     if (p.moving) {
       const slow = this.cls === 'centinela' && p.swingT > 0 ? 0.75 : 1;
-      const speed = 230 * (1 + st.ms / 100) * (p.buffs.viento > 0 ? 1.8 : 1) * slow * this.formSpeed();
+      const speed = 230 * (1 + st.ms / 100) * (p.buffs.viento > 0 ? 1.8 : 1) * slow * this.formSpeed() * this.playerSlow();
       this.move(p, mx * speed * dt, my * speed * dt);
       p.moveDir = Math.atan2(my, mx);
       p.animT += dt * Math.hypot(mx, my);
@@ -1093,6 +1103,7 @@ export class Rift {
       for (let i = 0; i < 6; i++) this.dropItem(m.x + rand(-60, 60), m.y + rand(-60, 60), 0.15);
       for (let i = 0; i < 5; i++) this.dropGold(m.x + rand(-50, 50), m.y + rand(-50, 50), 8);
       for (let i = 0; i < 2; i++) this.dropOrb(m.x + rand(-50, 50), m.y + rand(-50, 50), rollOrbWeighted());
+      if (!this.failed && Math.random() < this.mapChance) this.dropMap(m.x, m.y, 1);
       this.completeRift();
       return;
     }
@@ -1116,11 +1127,18 @@ export class Rift {
     if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
     this.drops.push({ kind: 'orb', q, x, y, bob: Math.random() * 6 });
   }
+  // Mapa del Atlas de dificultad t.
+  dropMap(x, y, t) {
+    x += rand(-50, 50); y += rand(-50, 50);
+    if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
+    this.drops.push({ kind: 'map', t, x, y, bob: Math.random() * 6 });
+  }
   dropItem(x, y, bonus) {
     const it = rollItem(this.L, bonus, this.cls);
     if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
     this.drops.push({ kind: 'item', item: it, x, y, bob: Math.random() * 6 });
   }
+  winText() { return '¡Grieta sellada!'; }
   completeRift() {
     this.state = 'complete';
     this.guardian = null;
@@ -1128,7 +1146,7 @@ export class Rift {
     this.hazards = [];
     this.projectiles = [];
     this.shake = 15;
-    this.onMessage(this.failed ? 'Jefe derrotado (fuera de tiempo)' : '¡Grieta sellada!', this.failed ? '#ffb070' : '#ffd23a');
+    this.onMessage(this.failed ? 'Jefe derrotado (fuera de tiempo)' : this.winText(), this.failed ? '#ffb070' : '#ffd23a');
     this.endTimer = 3.0;
   }
   // Se acabó el tiempo: la grieta se cierra, las criaturas desaparecen y el jugador sale con lo recogido.
@@ -1155,11 +1173,12 @@ export class Rift {
       else if (d.kind === 'gold') this.gold += d.amount;
       else if (d.kind === 'rough') this.rough += d.amount;
       else if (d.kind === 'orb') this.orbs.push(d.q);
+      else if (d.kind === 'map') this.maps.push(d.t);
     }
     this.drops = [];
     this.onEnd({
       completed, failed: this.failed, died: !!this.died, level: this.L, elapsed: this.elapsed, timeLeft: Math.max(0, this.time),
-      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold, orbs: this.orbs,
+      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold, orbs: this.orbs, maps: this.maps,
       assault: this.assaultId || null, torment: this.torment || 0,
     });
   }
@@ -1222,6 +1241,7 @@ export class Rift {
   }
 
   // Morir expulsa de la grieta: se sale con lo recogido hasta ahora.
+  deathText() { return 'Has caído. La grieta te expulsa…'; }
   playerDies() {
     const p = this.player;
     p.hp = 0; p.dead = true; p.deaths++;
@@ -1234,7 +1254,7 @@ export class Rift {
     this.monsters = [];
     this.hazards = [];
     this.projectiles = [];
-    this.onMessage('Has caído. La grieta te expulsa…', '#ff4040');
+    this.onMessage(this.deathText(), '#ff4040');
     this.shake = 8;
     this.endTimer = 2.5;
   }
@@ -1702,7 +1722,7 @@ export class Rift {
     if (p.dead) return;
     for (const d of this.drops) {
       d.bob += dt * 4;
-      const r = d.kind === 'item' ? 45 : d.kind === 'gold' || d.kind === 'orb' || d.kind === 'rough' ? 80 : 55;
+      const r = d.kind === 'item' ? 45 : d.kind === 'gold' || d.kind === 'orb' || d.kind === 'rough' || d.kind === 'map' ? 80 : 55;
       if (dist2(p.x, p.y, d.x, d.y) < r * r) {
         d.taken = true;
         if (d.kind === 'gold') {
@@ -1714,6 +1734,9 @@ export class Rift {
         } else if (d.kind === 'orb') {
           this.orbs.push(d.q);
           this.text(p.x + rand(-10, 10), p.y - 40, `+1 ${ORBS[d.q].name}`, ORBS[d.q].color, 13);
+        } else if (d.kind === 'map') {
+          this.maps.push(d.t);
+          this.onMessage(`Mapa del Atlas · T${d.t}`, '#e0b8ff');
         } else if (d.kind === 'globe') {
           const heal = p.maxHp * 0.25;
           p.hp = Math.min(p.maxHp, p.hp + heal);
@@ -1771,7 +1794,7 @@ export class Rift {
     if (m.sprScale) return { set: SPR[m.spr], scale: m.sprScale };
     const base = m.spr;
     let name = base;
-    if (!m.guardian && m.type !== 'swarm') {
+    if (!m.guardian) {
       if (m.elite === 'champion') name = base + '_marcado';
       else if (m.elite === 'rare') name = base + '_jefe';
     }
@@ -1789,7 +1812,7 @@ export class Rift {
     const scale = Math.max(1.5, Math.round(MOB_SCALE * (m.r / defR) * 4) / 4);
     if (now === undefined) return { set: A.idle, scale, frame: 0 };
     const t = now + (m.seed || 0) * 3.1;
-    const cast = m.guardian && A.cast && m.windup > 0 && m.move !== 'slam' && m.move !== 'charge';
+    const cast = m.guardian && A.cast && m.windup > 0 && !STRIKES.has(m.move);
     if (cast) return { set: A.cast, scale, frame: Math.floor(t * 8) % A.cast.frames.length };
     if (m.strikeT > 0) return { set: A.attack, scale, frame: m.strikeT > 0.075 ? 2 : 3 };
     if (m.windup > 0) {
@@ -1884,6 +1907,8 @@ export class Rift {
             ctx.fillStyle = '#ffe080'; ctx.fillRect(Math.round(mx) - 5, Math.round(my) - 5, 10, 10);
           }
         }
+      } else if (h.pool) {
+        this.renderPool(ctx, h, now);
       } else if (h.venom) {
         ctx.globalAlpha = Math.min(0.8, h.life * 0.8);
         if (!drawFx(ctx, 'venom', Math.floor(now * 9 + h.x) % 6, h.x, h.y, h.r / 18)) { ctx.fillStyle = h.color; ctx.beginPath(); ctx.arc(h.x, h.y, h.r * 0.8, 0, Math.PI * 2); ctx.fill(); }
@@ -1977,6 +2002,16 @@ export class Rift {
         ctx.restore();
         if (SPR.hd && SPR.hd.gema) this.drawSprite(ctx, SPR.hd.gema, 0, d.x, y, big ? 4 : 3, false);
         else { ctx.fillStyle = '#3a7ae0'; ctx.fillRect(d.x - 6, y - 12, 12, 12); }
+      } else if (d.kind === 'map') {
+        // Mapa del Atlas: pergamino que flota bajo un haz violeta.
+        const grd = ctx.createLinearGradient(d.x, d.y - 160, d.x, d.y);
+        grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, '#a050ffaa');
+        ctx.fillStyle = grd; ctx.fillRect(d.x - 6, d.y - 160, 12, 160);
+        if (SPR.cp && SPR.cp.mapa) this.drawSprite(ctx, SPR.cp.mapa, 0, d.x, d.y + 12 + Math.round(Math.sin(d.bob) * 3), 2, false);
+        else { ctx.fillStyle = '#e6d2a2'; ctx.fillRect(d.x - 10, d.y - 10, 20, 20); }
+        ctx.font = '12px "Pixelify Sans", system-ui'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#000'; ctx.fillText(`Mapa T${d.t}`, d.x + 1, d.y - 35);
+        ctx.fillStyle = '#e0b8ff'; ctx.fillText(`Mapa T${d.t}`, d.x, d.y - 36);
       } else if (d.kind === 'globe') {
         this.drawSprite(ctx, SPR.globe, 0, d.x, d.y - Math.round(Math.sin(d.bob)) * 3, 3, false);
       } else if (d.kind === 'orb') {
@@ -2463,7 +2498,7 @@ export class Rift {
     for (const m of this.monsters) {
       if (!m.elite && !m.guardian) continue;
       if (m.elite === 'minion') continue;
-      if (!this.explored[Math.floor(m.y / TILE) * MAP_W + Math.floor(m.x / TILE)] && !m.guardian) continue;
+      if (!this.explored[Math.floor(m.y / TILE) * MAP_W + Math.floor(m.x / TILE)] && (!m.guardian || m.asleep)) continue;
       ctx.fillStyle = m.guardian ? '#ff3020' : m.elite === 'rare' ? '#f2e04a' : '#6a8cff';
       ctx.beginPath(); ctx.arc(m.x * k, m.y * k, m.guardian ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
     }

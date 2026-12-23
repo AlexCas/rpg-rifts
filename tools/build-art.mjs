@@ -26,6 +26,10 @@ import { gnarlo, larva, tirador, cornupeta, heraldo } from './mobs/osario.mjs';
 import { obrera, chispa, escupidor, mantis, reina } from './mobs/colmena.mjs';
 import { ahogado, sanguijuela, sirena, cangrejo, leviatan } from './mobs/abismo.mjs';
 import { herrero, encantadora, joyero } from './mobs/campamento.mjs';
+import { excavador, ghoul, espectro, osgrim, RAMPAS_NECROPOLIS } from './mobs/necropolis.mjs';
+import { reptador, feral, anima, sylvanor, RAMPAS_BOSQUE } from './mobs/bosque.mjs';
+import { caminante, acechador, golem, yrmir, RAMPAS_HELADO } from './mobs/helado.mjs';
+import { biomas } from './mobs/biomas.mjs';
 import { decor } from './mobs/decor.mjs';
 import { horda } from './mobs/horda.mjs';
 import { gemas } from './mobs/gemas.mjs';
@@ -446,6 +450,18 @@ const MOBS = {
   sirena: [sirena, [['#0e1a1a', '#1c3030', '#2c4a46', '#3e6660', '#56847a', '#78a89a']]],
   cangrejo: [cangrejo, [['#16100c', '#3a3024', '#6a5a40', '#9a8660', '#c8b488']]],
   leviatan: [leviatan],
+  excavador: [excavador, RAMPAS_NECROPOLIS.excavador],
+  ghoul: [ghoul, RAMPAS_NECROPOLIS.ghoul],
+  espectro: [espectro, RAMPAS_NECROPOLIS.espectro],
+  osgrim: [osgrim],
+  reptador: [reptador, RAMPAS_BOSQUE.corteza],
+  feral: [feral, RAMPAS_BOSQUE.corteza],
+  anima: [anima, RAMPAS_BOSQUE.corteza],
+  sylvanor: [sylvanor],
+  caminante: [caminante, RAMPAS_HELADO.caminante],
+  acechador: [acechador, RAMPAS_HELADO.acechador],
+  golem: [golem, RAMPAS_HELADO.golem],
+  yrmir: [yrmir],
   herrero: [herrero],
   encantadora: [encantadora],
   joyero: [joyero],
@@ -463,9 +479,10 @@ for (const [spr, [paint, ramps]] of Object.entries(MOBS)) {
   }
   P.save(P.sheet(sheet, { cols: 8, gap: 6 }), `/tmp/cx/prev-${spr}.png`);
 }
-// Decorado del campamento: cp_<nombre>. Las baldosas (t_) no llevan contorno.
-const campEntries = {};
-for (const [k, fr] of Object.entries(decor(P, hex))) campEntries[`cp_${k}`] = k.startsWith('t_') ? fr : fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.16 }));
+// Decorado del campamento y de los biomas del Atlas: cp_<nombre>. Las baldosas (t_) no llevan contorno.
+const campEntries = {}, biomeArt = biomas(P, hex);
+for (const [k, fr] of Object.entries({ ...decor(P, hex), ...biomeArt })) campEntries[`cp_${k}`] = k.startsWith('t_') ? fr : fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.16 }));
+P.save(P.sheet(Object.keys(biomeArt).flatMap((k) => campEntries[`cp_${k}`].map((f, i) => ({ buf: f, label: i ? '' : k, scale: 3 }))), { cols: 12, gap: 6 }), '/tmp/cx/prev-biomas.png');
 // Objetos e iconos de la Horda sin fin: hd_<nombre>.
 const hordeEntries = {};
 for (const [k, fr] of Object.entries(horda(P, hex))) hordeEntries[`hd_${k}`] = fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.16 }));
