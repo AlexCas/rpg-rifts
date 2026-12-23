@@ -97,6 +97,8 @@ En cualquier forma: Espacio es **Paso Silvestre** (salto en humano, carga que go
 
 En pantallas táctiles el juego cambia solo a un modo simplificado: joystick virtual en la mitad izquierda, ataque y apuntado automáticos contra la criatura visible más cercana, y seis botones (las cinco habilidades, con la movilidad en la dirección del joystick, y la ultimate). Para probar este modo en escritorio, abre `?touch=1`.
 
+La vida va en una esfera grande en la esquina inferior derecha, detrás de los botones, para que el dedo del joystick no la tape. Por fuera lleva dos arcos: vida (corazón) y experiencia (rayo). El líquido se agita, salpica y deja un rastro al perder vida, y sube con chispas al curarse; por debajo del 30% el aro late y el arco se pone rojo. Todo está en `src/esfera.js` y el arte se genera con `node tools/esfera.mjs` (Codixel). En PC la esfera pequeña sigue junto a la barra de habilidades.
+
 En el inventario: toca un objeto para ver detalles y compararlo; doble clic para equiparlo.
 
 ### Inventario durante la partida

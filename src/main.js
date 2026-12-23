@@ -26,6 +26,7 @@ import { STASH, ensureStash, slotCost, tabCost, buySlots, buyTab, moveItem } fro
 import { talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP, FORMS, specOf, branchesOf, branchPoints, chooseSpec } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun, exportData, parseImport, applyImport } from './save.js';
 import { PORTAL, gateIcon } from './portal.js';
+import { LifeOrb } from './esfera.js';
 import { NATIVO, alPulsarAtras, compartirArchivo } from './nativo.js';
 
 const $ = (id) => document.getElementById(id);
@@ -99,6 +100,8 @@ function resize() {
   canvas.width = Math.round(innerWidth * dpr);
   canvas.height = Math.round(innerHeight * dpr);
   zoom = Math.max(0.62, Math.min(1, Math.min(innerWidth, innerHeight) / 560));
+  // La esfera de vida y sus botones se encogen un poco en celulares pequeños para dejar sitio al joystick.
+  document.body.style.setProperty('--corner', Math.max(0.82, Math.min(1, innerWidth / 412, innerHeight / 440)).toFixed(3));
 }
 addEventListener('resize', resize);
 resize();
@@ -119,6 +122,7 @@ function buildTouch() {
     b.addEventListener('mousedown', () => input.pressed.add(b.dataset.act));
   }
 }
+const orb = touchMode ? new LifeOrb($('orb')) : null; // esfera de vida del celular
 const stick = { id: null, ox: 0, oy: 0 };
 const STICK_R = 55;
 function stickMove(x, y) {
@@ -204,7 +208,7 @@ function showRun() {
   buildSkillbar(horde);
   $('touch').classList.toggle('hidden', !touchMode);
   stickEnd();
-  if (touchMode) buildTouch();
+  if (touchMode) { buildTouch(); orb.reset(); }
   const pet = activePet(profile);
   if (!pet) rift.pet = null;
   else if (!rift.pet || rift.pet.sp !== pet.sp || rift.pet.rar !== pet.rar) rift.pet = new Companion(pet.sp, pet.rar);
@@ -749,6 +753,15 @@ function updateHud() {
   $('buffs').innerHTML = buffs.join('');
   const pendingXp = profile.xp + r.xp;
   $('xp-fill').style.width = Math.min(100, (pendingXp / xpForLevel(profile.level)) * 100) + '%';
+}
+
+// Celular: vida y experiencia en la esfera de la esquina.
+function updateOrb(dt) {
+  const r = rift, p = r.player, hp = p.dead ? 0 : p.hp;
+  orb.update(dt, hp / p.maxHp, r.horde ? r.exp / HORDE.need(r.lv) : (profile.xp + r.xp) / xpForLevel(profile.level));
+  const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+  put('orb-text', `${fmt(hp)} / ${fmt(p.maxHp)}`);
+  put('orb-fury', $('life-fury').textContent);
 }
 
 // ---------- Campamento ----------
@@ -1727,6 +1740,7 @@ function frame(now) {
     const k = dpr * zoom;
     rift.render(ctx, canvas.width / k, canvas.height / k, minimap, k);
     updateHud();
+    if (orb) updateOrb(paused || panel || rift.choice ? 0 : dt);
   } else if (camp) {
     syncGate();
     if (!panel && !resultsOpen()) {
