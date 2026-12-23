@@ -122,14 +122,27 @@ Todos los efectos de los antiguos (explosiones, tajos, rayos, proyectiles, ondas
 
 ## Atlas de Umbra
 
-Mesa del campamento con un mapa de nodos que no se acaba. Se abre en la profundidad 50 y regala el primer mapa T1. Cada personaje tiene el suyo (`profile.atlas`: semilla, nodos y mapas).
+Mesa del campamento con un mapa de nodos que no se acaba. Se abre en la profundidad 50 y regala el primer mapa T1. Cada personaje tiene el suyo (`profile.atlas`: semilla, nodos, mapas y tablas).
 
 - **Nodos**: se elige uno unido a otro ya completado y se gasta un mapa. El bioma y el jefe no se muestran hasta entrar por primera vez. Salen de la semilla, así que solo se guardan los nodos visitados.
 - **Mazmorra**: un inicio, un final y al menos dos caminos distintos entre ambos, con cofres. No hay límite de tiempo; el nodo termina al derrotar al jefe gigante del bioma.
 - **Dificultad**: T1, T2, T3… sin tope. El nivel es 48 + 2 por dificultad (`mapLevel`).
-- **Muerte**: 3 resurrecciones por nodo. Al agotarlas o al abandonar se pierde el mapa, se conserva lo recogido y el nodo sigue pendiente.
-- **Mapas**: el jefe de una grieta sellada a tiempo desde la profundidad 50 suelta un T1 con un 30%. El jefe de un nodo hace 3 tiradas: 35% de un mapa de la misma dificultad y 15% de uno de la siguiente. Tres mapas iguales se unen en uno de la siguiente.
+- **Pilares**: 2 o 3 por nodo, opcionales. Se despiertan quedándose un segundo a su lado: tres oleadas pequeñas llenan una barra dividida en 3 y después sale el guardián, una criatura del bioma más grande y con afijos. Suelta una tabla de modificador, y una segunda con un 10%, +3% por dificultad y +10% por tabla puesta (máximo 60%).
+- **Muerte**: 3 resurrecciones por nodo, una menos por cada tabla puesta. Al agotarlas o al abandonar se pierden el mapa y las tablas, se conserva lo recogido y el nodo sigue pendiente.
+- **Mapas**: el jefe de una grieta sellada a tiempo desde la profundidad 50 suelta un T1 con un 30%. El jefe de un nodo y cada guardián de pilar hacen una tirada: 35% de un mapa de la misma dificultad y 15% de uno de la siguiente. Tres mapas iguales se unen en uno de la siguiente.
 - **Botín del jefe**: Único 20%, +2% por dificultad (máximo 60%); Primigenio 12%, +3% por dificultad (máximo 70%).
+
+**Tablas de modificador.** Se ponen hasta 3 al abrir un nodo y se gastan. Se pueden repetir y sus efectos se suman (`TABLETS` en `src/atlasmapa.js`).
+
+| Tabla | Riesgo | Premio |
+|---|---|---|
+| de la Horda | +40% de criaturas | +20% de botín |
+| del Coloso | Jefe con +30% de vida | +25% a la probabilidad de Único |
+| de la Sangre | +25% de daño enemigo | +25% a la probabilidad de mapas |
+| de los Marcados | Élites con un afijo más | +30% de Susurros |
+| del Ritual | Oleadas de pilar un 40% más grandes | +25% a la probabilidad de segunda tabla |
+
+Los premios multiplican la probabilidad: en T4 el Único pasa de 26% a 33% con una Tabla del Coloso.
 
 | Bioma | Criaturas | Jefe |
 |---|---|---|
@@ -137,7 +150,7 @@ Mesa del campamento con un mapa de nodos que no se acaba. Se abre en la profundi
 | Bosque de Espinas y Ánimas | Reptador de Zarzas, Feral Enraizado, Ánima Corrupta | Sylvanor, el Coloso de Espinas |
 | Abismo Helado y Ruinas | Caminante Helado, Acechador Glacial, Gólem de Escarcha | Yrmir, el Coloso del Abismo Helado |
 
-Las reglas, los biomas y el generador están en `src/atlasmapa.js`; el combate, en `src/atlas.js`; el mapa del campamento, en `src/atlasvista.js`. El arte se pinta con Codixel en `tools/mobs/` (`necropolis`, `bosque`, `helado` y `biomas`). Para probar desde la consola: `__game.startNode('necropolis' | 'bosque' | 'helado', dificultad)`.
+Las reglas, los biomas y el generador están en `src/atlasmapa.js`; el combate, en `src/atlas.js`; el mapa del campamento, en `src/atlasvista.js`. El arte se pinta con Codixel en `tools/mobs/` (`necropolis`, `bosque`, `helado` y `biomas`). Para probar desde la consola: `__game.startNode('necropolis' | 'bosque' | 'helado', dificultad, ['horda'])`.
 
 ## Horda sin fin
 
