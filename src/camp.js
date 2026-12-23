@@ -16,6 +16,7 @@ const EX = 17.7 * T, EY = (9.6 + N) * T; // Encantadora
 const FX = 13 * T, FY = (12.6 + N) * T; // fogata
 
 const UX = 15.8 * T, UY = (4.3 + N) * T; // Umbral de la Horda
+const AX = 5.2 * T, AY = (4.9 + N) * T; // Mesa del Atlas, a la izquierda del arco del Asalto
 const JX = 12 * T, JY = 4.3 * T; // Joyero, detrás de su mostrador
 
 // Lugares con los que se puede interactuar.
@@ -26,6 +27,7 @@ const SPOTS = [
   { id: 'grieta', name: 'Grieta del Velo', hint: 'Elegir profundidad', x: GX, y: GY, r: 95 },
   { id: 'asalto', name: 'Asalto a los antiguos', hint: 'Elegir antiguo', x: PX, y: PY + 10, r: 85 },
   { id: 'horda', name: 'Horda sin fin', hint: 'Sobrevivir a oleadas infinitas', x: UX, y: UY + 10, r: 75 },
+  { id: 'atlas', name: 'Atlas de Umbra', hint: 'Elegir un nodo', x: AX, y: AY + 10, r: 80 },
 ];
 
 // Decorado: [sprite, x, y (base), radio de colisión, voltear]. Los sprites de Codixel van a escala 2.
@@ -39,7 +41,8 @@ const PROPS = [...[
   ['caja', 21.8 * T, 11.6 * T, 14], ['caja', 22.3 * T, 12.2 * T, 14],
   ['tronco', 11.2 * T, 12.4 * T, 20], ['tronco', 14.4 * T, 13.4 * T, 20], ['olla', 14.9 * T, 12.2 * T, 10], ['barril', 15.8 * T, 12.6 * T, 12],
   ['farol', 9.8 * T, 12.6 * T, 6], ['caja', 6.6 * T, 13.4 * T, 14], ['caja', 7.1 * T, 14.1 * T, 14],
-  ['roca', 15.5 * T, 14.4 * T, 10], ['roca', 3.4 * T, 13.4 * T, 10], ['arbusto', 19.5 * T, 13.6 * T, 0], ['arbusto', 4.6 * T, 4.8 * T, 0],
+  ['roca', 15.5 * T, 14.4 * T, 10], ['roca', 3.4 * T, 13.4 * T, 10], ['arbusto', 19.5 * T, 13.6 * T, 0], ['arbusto', 2.9 * T, 3.6 * T, 0],
+  ['mesa_atlas', 5.2 * T, 4.9 * T, 0],
 ].map(([k, x, y, r]) => [k, x, y + N * T, r]),
   // Claro del Joyero
   ['toldo', JX, JY - 6, 0], ['mostrador', JX, JY + 26, 0], ['farol', 8.7 * T, 5.6 * T, 6], ['farol', 14.9 * T, 5.6 * T, 6],
@@ -47,7 +50,7 @@ const PROPS = [...[
   ['tronco', 6.6 * T, 6.4 * T, 20], ['roca', 17.2 * T, 6.6 * T, 10], ['roca', 2.6 * T, 6.6 * T, 10], ['arbusto', 7.2 * T, 3.4 * T, 0], ['arbusto', 17.1 * T, 3.5 * T, 0], ['arbusto', 21.6 * T, 7 * T, 0],
 ];
 // Si no carga el arte de Codixel, se usan los sprites viejos.
-const OLD = { pared: null, forja: 'forge', banco: 'table', barril: 'crate', caja: 'crate', farol: 'torch', estatua: 'rock', tienda: 'tent', mesa: 'table', cristal: 'candle', tronco: 'logs', olla: 'anvil', roca: 'rock', arbusto: null, pino: 'tree', toldo: null, mostrador: 'table' };
+const OLD = { pared: null, forja: 'forge', banco: 'table', barril: 'crate', caja: 'crate', farol: 'torch', estatua: 'rock', tienda: 'tent', mesa: 'table', cristal: 'candle', tronco: 'logs', olla: 'anvil', roca: 'rock', arbusto: null, pino: 'tree', toldo: null, mostrador: 'table', mesa_atlas: 'table' };
 const TREES = [];
 for (let x = 0; x < W; x += 1.3) { TREES.push([x * T + 20, 1.3 * T, (x * 7) % 2]); TREES.push([x * T + 10, H * T + 0.2 * T, (x * 3) % 2]); }
 for (let y = 2.4; y < H - 1; y += 1.4) { TREES.push([0.5 * T, y * T, (y * 5) % 2]); TREES.push([W * T - 0.5 * T, y * T, (y * 3) % 2]); }
@@ -83,6 +86,7 @@ export class Camp {
     this.solids.push({ x: PX - 36, y: PY - 6, r: 14 }, { x: PX + 36, y: PY - 6, r: 14 }); // pilares del arco
     this.solids.push({ x: UX - 36, y: UY - 6, r: 14 }, { x: UX + 36, y: UY - 6, r: 14 }); // pilares del Umbral
     for (const dx of [-44, -22, 0, 22, 44]) this.solids.push({ x: JX + dx, y: JY + 14, r: 16 }); // mostrador
+    for (const dx of [-36, -12, 12, 36]) this.solids.push({ x: AX + dx, y: AY - 12, r: 15 }); // mesa del Atlas
     for (const dx of [-66, 66]) this.solids.push({ x: JX + dx, y: JY - 10, r: 10 }); // postes del toldo
     this.solids.push({ x: HX - 14, y: HY - 6, r: 14 }, { x: HX + 34, y: HY - 6, r: 16 }, { x: EX, y: EY - 6, r: 14 }); // NPC y yunque
   }
@@ -215,6 +219,7 @@ export class Camp {
     tint(EX + 10, EY - 34, 40, 'rgba(70,230,210,0.3)');
     tint(JX, JY - 20, 120, 'rgba(255,160,70,0.14)');
     tint(PX, PY - 64, 110 + Math.sin(t * 2.4) * 8, 'rgba(70,110,255,0.32)');
+    tint(AX, AY - 70, 70 + Math.sin(t * 2.2) * 6, 'rgba(150,80,255,0.3)');
     tint(UX, UY - 64, 110 + Math.sin(t * 2.9) * 8, 'rgba(255,70,40,0.3)');
     ctx.globalCompositeOperation = 'source-over';
     const gx = GX, gy = GY - 20;
@@ -226,7 +231,7 @@ export class Camp {
       ctx.font = '15px "Pixelify Sans", system-ui';
       ctx.textRendering = 'optimizeSpeed'; // sin ligaduras: «fi» se lee como una A
       ctx.textAlign = 'center';
-      const y = s.id === 'grieta' ? gy - 80 : s.id === 'asalto' || s.id === 'horda' || s.id === 'joyero' ? s.y - 160 : s.y - 100 - Math.abs(Math.sin(t * 4)) * 4;
+      const y = s.id === 'grieta' ? gy - 80 : s.id === 'asalto' || s.id === 'horda' || s.id === 'joyero' ? s.y - 160 : s.id === 'atlas' ? s.y - 116 : s.y - 100 - Math.abs(Math.sin(t * 4)) * 4;
       const w = ctx.measureText(label).width + 18;
       ctx.fillStyle = 'rgba(10,6,14,0.85)'; ctx.fillRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);
       ctx.strokeStyle = '#e0b050'; ctx.lineWidth = 2; ctx.strokeRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);

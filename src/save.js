@@ -4,6 +4,7 @@ import { starterGear, validItem, PARAGON } from './loot.js';
 import { CLASSES } from './config.js';
 import { FORMS } from './talents.js';
 import { parseGemKey } from './gemas.js';
+import { validAtlas } from './atlasmapa.js';
 
 const KEY = 'rpg-rifts-profile-v1';
 let root = null;
@@ -30,6 +31,7 @@ export function newCharacter(cls) {
     orbs: {}, // Susurros: calidad -> cantidad (montones, no ocupan el inventario)
     rough: 0, // gemas en bruto: moneda de la Horda sin fin
     gems: {}, // gemas sin engarzar: '<gema>_<calidad>' -> cantidad
+    // atlas: progreso del Atlas de Umbra (ver src/atlasmapa.js); se crea al abrirlo por primera vez.
   };
 }
 
@@ -139,6 +141,7 @@ function validCharacter(ch, cls) {
     && (ch.torment === undefined || num(ch.torment)) && (ch.spec === undefined || Object.hasOwn(FORMS, ch.spec)) && nums(ch.horde)
     && num(ch.rough) && Object.keys(ch.gems).every(parseGemKey)
     && (ch.gemShop === undefined || (num(ch.gemShop.p) && Array.isArray(ch.gemShop.sold) && ch.gemShop.sold.every((i) => num(i))))
+    && (ch.atlas === undefined || validAtlas(ch.atlas))
     && ch.inventory.every(validItem)
     && Object.entries(ch.equipped).every(([slot, it]) => !it || (validItem(it) && it.slot === slot));
 }
