@@ -288,6 +288,7 @@ export const necromancer = {
       // Vuela en curva desde el esqueleto que explotó hasta el jugador.
       const k = 1 - e.t / e.max, u = k * k, lift = Math.sin(Math.PI * u);
       const x = e.x + (p.x - e.x) * u + lift * e.bend * 0.5, y = e.y + (p.y - 14 - e.y) * u - lift * 46;
+      if (e.blood) { this.renderBloodMote(ctx, x, y, now); return true; }
       if (!drawFx(ctx, 'lifemote', Math.floor(now * 12) % 4, x, y, 2)) { ctx.fillStyle = '#50ff70'; ctx.fillRect(x - 3, y - 3, 6, 6); }
       return true;
     }

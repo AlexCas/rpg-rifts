@@ -570,6 +570,11 @@ entries.fx_bslash = crescent(40, 7, COLD, 1.1, { thick: 0.3, seed: 11 });
 entries.fx_bcleave = crescent(36, 7, BLUE, 1.7, { thick: 0.3, seed: 12 });
 entries.fx_streak_blue = streak(40, 14, 5, COLD.slice(1), 17);
 entries.fx_ember = orb(5, 4, CRIMSON.slice(1));
+// Centinela: tajo de Golpe Sediento, estallido de Cosecha Roja y gota de vida que vuelve a él.
+const SANGRE = ramp(['#1a0408', '#5a0814', '#a81424', '#e8303c', '#ff8a7a', '#fff0e0']);
+entries.fx_tajo_sangre = crescent(44, 7, SANGRE, 2.4, { thick: 0.3, seed: 15 });
+entries.fx_cosecha = burst(58, 9, SANGRE, { seed: 41, tongues: 1, hollow: 0.95 });
+entries.fx_gota = orb(4, 4, SANGRE.slice(1));
 entries.fx_soul = skullFire(4);
 entries.fx_orb_azul = orb(6, 4, BLUE.slice(1));
 entries.fx_orb_rojo = orb(6, 4, RED.slice(1));

@@ -102,11 +102,25 @@ Un jugador humano que esquiva rinde bastante mejor, pero el muro aparece donde d
 Cada clase tiene 3 ramas de 6 nodos encadenados (Personaje → Talentos). Se gana 1 punto por rango de Ascensión desde el 2, con un máximo de 30, así que no se puede completar todo: hay que elegir. Los nodos 3 y 6 de cada rama (◆) cambian cómo funciona una habilidad. Reiniciar los talentos cuesta oro y el precio sube con el rango.
 
 - Arcanista: Ascuas (Lluvia de Ascuas, quemaduras, suelo ardiendo, cometas), Escarcha (Anillo Gélido, ralentizar, escudo de hielo, esquirlas) y Velo (velocidad de ataque, doble Paso del Velo, saetas que rebotan).
-- Centinela: Acero (Tajo y Torbellino, onda cada tercer tajo, danza de acero), Bastión (armadura, vida, espinas, no morir durante Juramento) y Sangre (curación, daño con poca vida, Embestida que se recarga al matar, berserker).
+- Centinela: Acero (Tajo y Torbellino, onda en el tercer tajo, danza de acero), Bastión (armadura, vida, espinas, Cosecha Roja, no morir durante Juramento) y Sangre (curación, más Furia de sangre, Embestida que se recarga al matar, berserker).
 
 ## Ultimates
 
 Una habilidad por clase con recarga fija de 1 minuto (F). La tabla con lo que hace cada una está en el README. Contra un solo objetivo durante 12 s, cada una añade entre 25 y 49 veces el daño del arma sobre el ataque básico (Centinela 25, Druida 32, Monje 37, Arcanista 38, Necromancer 45, Gunner 49), medido con equipo inicial y sin críticos. Las que menos dañan protegen o curan.
+
+## Centinela
+
+Segunda clase, cuerpo a cuerpo. Gira en torno a la **Furia de sangre**: +0.5% de daño por cada 1% de vida que le falta (el talento Al borde lo sube hasta 0.65%). El porcentaje actual se ve en el orbe de vida. Tres habilidades gastan un porcentaje de la vida actual, así que nunca matan, y la vida se recupera golpeando. Contra los antiguos esa curación rinde la mitad.
+
+- Tajo (clic izq.): combo de 3 golpes. El tercero, Golpe Sediento, hace un 70% más de daño, llega más lejos y cura un 1.5% extra.
+- Torbellino (clic der., 3.5 s): cuesta un 6%. Tres giros seguidos mientras se mueve.
+- Embestida (Espacio, 4 s): gratis, para poder escapar. Cura un 1.5% por criatura arrollada, hasta 4.
+- Cosecha Roja (Q, 9 s): cuesta un 12%. Daña y aturde 1.6 s alrededor y cura un 2% por criatura, hasta 6 (un jefe cuenta como 3).
+- Juramento (E, 18 s): cuesta un 15%. Durante 6 s, +30% de daño, 30% menos de daño recibido y el doble de curación por golpes.
+
+En la Horda sin fin las habilidades no cuestan vida, la Furia rinde un 40% y no hay curación extra, para mantener el equilibrio con las demás clases.
+
+Daño por segundo contra un objetivo, en veces el daño del arma, con equipo neutro: antes 4.2; ahora 5.3 con la vida llena y 6.6 a la mitad (Monje 7.0). Contra diez: antes 19.5; ahora 25.6 y 31.8 (Monje 24.3). Los números están en `CE`, en `src/centinela.js`.
 
 ## Gunner
 
@@ -196,6 +210,7 @@ src/atlas.js    Atlas: combate en los nodos, jefes de bioma y render
 src/atlasvista.js  Atlas: mapa de nodos del campamento
 src/mascotas.js  mascotas: especies, huevos, rarezas y fusión
 src/mascotavista.js  la mascota que sigue al jugador
+src/centinela.js  Centinela: Furia de sangre y sus habilidades
 src/ultimates.js  ultimates de cada clase: efectos y dibujo
 src/sets.js     sets de los objetos Únicos y sus efectos en combate
 src/sprites.js  pixel art: sprites, iconos y texturas

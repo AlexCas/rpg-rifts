@@ -9,6 +9,7 @@ import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTileOf, orbTile, ctx2
 import { gemValue } from './gemas.js';
 import { necromancer } from './necromancer.js';
 import { druida } from './druida.js';
+import { centinela } from './centinela.js';
 import { setFx, SC, SETS } from './sets.js';
 import { ultimates, UL } from './ultimates.js';
 import { PETS, PET_NUM } from './mascotas.js';
@@ -78,7 +79,7 @@ export class Rift {
       castT: 0, swingT: 0, charge: null, animT: 0,
       buffs: { ira: 0, viento: 0, egida: 0, tormenta: 0, fury: 0 },
       invuln: 0, dead: false, respawn: 0, deaths: 0, flash: 0, conduitT: 0,
-      facing: 0, atkAnim: 0, shield: 0, shieldT: 0, slashN: 0, dashWindow: 0, dashCdLeft: 0,
+      facing: 0, atkAnim: 0, shield: 0, shieldT: 0, spins: null, dashWindow: 0, dashCdLeft: 0,
       fervor: 0, fervorT: 0, combo: 0, comboT: 0, fistN: 0, leap: null, enlightened: false,
     };
     this.camX = start.x; this.camY = start.y;
@@ -369,7 +370,7 @@ export class Rift {
     if (i === 0) return 0;
     if (i >= 5) return sk.cd; // el Tónico y la ultimate no se acortan
     const cdr = 1 - st.cdr / 100;
-    const talCd = { nova: 0.7 * this.tal('e4'), dash: 0.3 * this.tal('v2'), shout: 0.8 * this.tal('b4'), laser: 0.3 * this.tal('l2'), shadowstep: 0.4 * this.tal('n4'), grasp: 0.4 * this.tal('h4'), raise: 0.4 * this.tal('c2'), grove: 0.6 * this.tal('q2') }[sk.id] || 0;
+    const talCd = { nova: 0.7 * this.tal('e4'), dash: 0.3 * this.tal('v2'), cosecha: 0.8 * this.tal('b4'), laser: 0.3 * this.tal('l2'), shadowstep: 0.4 * this.tal('n4'), grasp: 0.4 * this.tal('h4'), raise: 0.4 * this.tal('c2'), grove: 0.6 * this.tal('q2') }[sk.id] || 0;
     const eternal = i !== 4 && p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
     // Enfriamiento del dash (ranura 2): atributo propio, se suma a la reducción general.
     const dash = i === 2 ? 1 - (st.dashCd || 0) / 100 : 1;
@@ -408,6 +409,7 @@ export class Rift {
       if (p.fervorT > 4) { p.fervor = Math.max(0, p.fervor - dt); }
     }
     p.comboT += dt;
+    this.updateSpins(dt); // Torbellino en curso
     // Salto de Campana Sagrada: vuela en arco hasta el punto y cae con el golpe.
     if (p.leap) {
       const L = p.leap;
@@ -431,6 +433,7 @@ export class Rift {
         if (m.hp <= 0 && this.tal('r3')) p.cd.charge = 0;
         if (c.combo) { this.daze(m, c.stun); this.gemHit(m); if (c.hit.size === 1) this.ramHit(); }
         else if (!m.guardian && c.stun !== 0) m.frozen = Math.max(m.frozen, c.stun ?? 0.6);
+        if (c.blood) this.chargeBlood(c, m);
         if (c.wind) { this.fx('spark', m.x, m.y - 8, 14, 0.25); this.gainFervor(1); }
       }
       if (c.wind) { if (Math.random() < 0.7) this.effects.push({ kind: 'wind', x: ox, y: oy, a: Math.atan2(c.vy, c.vx), t: 0.3, max: 0.3 }); }
@@ -790,75 +793,12 @@ export class Rift {
       case 'shift': this.druidShift(); break;
       // ----- Ultimates (ultimates.js) -----
       case 'astro': case 'espada': case 'torreta': case 'avatar': case 'noche': case 'arbol': this.castUltimate(id, aim); break;
-      // ----- Centinela -----
-      case 'slash': {
-        p.swingT = 0.22; p.atkAnim = 0.24;
-        const arc = st.powers.has('torrente') ? 2.6 : 1.9, range = this.slashRange();
-        p.swingDir = p.swingDir === 1 ? -1 : 1;
-        this.effects.push({ kind: 'slash', x: p.x, y: p.y - 6, a, arc, r: range, t: 0.18, max: 0.18, dir: p.swingDir, color: '#f0e8ff' });
-        let hit = 0;
-        for (const m of this.monsters) {
-          const d = Math.sqrt(dist2(m.x, m.y, p.x, p.y));
-          if (d > range + m.r) continue;
-          let da = Math.atan2(m.y - p.y, m.x - p.x) - a;
-          da = Math.atan2(Math.sin(da), Math.cos(da));
-          if (Math.abs(da) > arc / 2 && d > m.r + p.r) continue;
-          this.damageMonster(m, this.rollDamage(this.C.basicCoef * (1 + 0.08 * this.tal('s1')), m, false, 'melee'), { kb: 140, from: p });
-          this.gemHit(m);
-          hit++;
-        }
-        if (hit) {
-          this.shake = Math.max(this.shake, 2);
-          // Pasiva del Centinela: cada golpe de Tajo devuelve un poco de vida.
-          // Sed (r1): cura extra por golpe, hasta 3 golpes.
-          const extra = 0.002 * this.tal('r1') * Math.min(3, hit);
-          p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (Math.min(0.01, 0.003 * hit) + extra));
-        }
-        p.slashN++;
-        const third = this.tal('s3') && p.slashN % 3 === 0;
-        const oath = this.inOath(); // Espada del Juramento: todos los Tajos sueltan onda
-        if (st.powers.has('eco') || third || oath) {
-          this.projectiles.push({ x: p.x + Math.cos(a) * 20, y: p.y - 6 + Math.sin(a) * 20, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480,
-            r: third ? 16 : 12, coef: Math.max(third ? 1.4 : 0.8, oath ? UL.espada.wave : 0), life: 0.6, owner: 'player', pierce: true, hit: new Set(), color: third ? '#ffe8b0' : '#f0e8ff', wave: true, spectral: true, wfx: 'onda', kind: 'proj' });
-        }
-        break;
-      }
-      case 'whirl': {
-        const r = 115 * (1 + 0.08 * this.tal('s5'));
-        const coef = 2.6 * (1 + 0.12 * this.tal('s4'));
-        // Cada golpe: [retraso en ms, multiplicador de daño].
-        const spins = [[0, 1]];
-        if (st.powers.has('meteoroDoble')) spins.push([300, 1]);
-        if (this.tal('s6')) { const t0 = spins[spins.length - 1][0]; for (let k = 1; k <= 3; k++) spins.push([t0 + k * 200, 0.6]); }
-        for (const [delay, mult] of spins) {
-          setTimeout(() => {
-            if (this.ended) return;
-            if (!this.fx('whirl', p.x, p.y - 6, r, 0.3, { follow: true })) this.effects.push({ kind: 'slash', x: p.x, y: p.y - 6, a: p.facing + delay * 0.01, arc: Math.PI * 2, r, t: 0.3, max: 0.3, dir: 1, color: mult < 1 ? '#e0d0ff' : '#ffd0a0' });
-            for (const m of this.monsters) {
-              if (dist2(m.x, m.y, p.x, p.y) < (r + m.r) ** 2) this.damageMonster(m, this.rollDamage(coef * mult, m, true, 'melee'), { kb: mult < 1 ? 90 : 220, from: p });
-            }
-            this.shake = Math.max(this.shake, mult < 1 ? 2 : 4);
-          }, delay);
-        }
-        p.swingT = 0.3 + (spins[spins.length - 1][0] / 1000);
-        break;
-      }
-      case 'charge': {
-        const ca = this.input.auto && (mx || my) ? p.moveDir : a;
-        p.facing = ca;
-        p.charge = { vx: Math.cos(ca) * 1100, vy: Math.sin(ca) * 1100, t: 0.22, hit: new Set() };
-        p.invuln = Math.max(p.invuln, 0.3);
-        break;
-      }
-      case 'shout':
-        p.castT = 0.25;
-        this.playerBlast(p.x, p.y, 170, 1.2, '#ffb050', true, 1.6 + 0.3 * this.tal('b4'), 'dust');
-        this.shake = Math.max(this.shake, 6);
-        break;
-      case 'oath':
-        p.buffs.fury = st.powers.has('furiaEterna') ? 12 : 6;
-        this.onMessage('¡Juramento!', '#ffb050');
-        break;
+      // ----- Centinela (centinela.js) -----
+      case 'slash': this.sentinelSlash(); break;
+      case 'whirl': this.sentinelWhirl(); break;
+      case 'charge': this.sentinelCharge(mx, my); break;
+      case 'cosecha': this.sentinelHarvest(); break;
+      case 'oath': this.sentinelOath(); break;
       case 'potion':
         p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.6);
         this.text(p.x, p.y - 30, `+${Math.round(p.maxHp * 0.6)}`, '#50ff70', 18);
@@ -1032,7 +972,7 @@ export class Rift {
     if (kind === 'proj') d *= 1 + (st.proj || 0) / 100;
     if (kind === 'melee' && p.form) d *= this.formDamage(m);
     if (this.tal('e2') && (m.slow > 0 || m.frozen > 0)) d *= 1 + 0.05 * this.tal('e2');
-    if (this.tal('r2') && p.hp < p.maxHp * 0.5) d *= 1 + 0.06 * this.tal('r2');
+    d *= 1 + this.bloodFury();
     if (m.elite === 'champion' || m.elite === 'rare' || m.guardian) {
       d *= 1 + st.elite / 100;
       if (st.powers.has('vacio')) d *= 1.6;
@@ -2535,6 +2475,7 @@ export class Rift {
       ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, pr, pr * 0.4, 0, 0, Math.PI * 2); ctx.fill();
     }
     this.renderAvatar(ctx, now);
+    this.renderBlood(ctx, now);
     this.shadow(ctx, p.x, p.y + (p.form ? 11 : 9), p.form ? 36 : 14);
     // Animación: 4 pasos al caminar, rebote, respiración en reposo, retroceso al lanzar, estocada al tajar.
     let frame = p.moving ? [0, 1, 2, 1][Math.floor(p.animT * 9) % 4] : 1;
@@ -2619,6 +2560,8 @@ export class Rift {
 Object.assign(Rift.prototype, necromancer);
 // Y las del Druida y sus formas (src/druida.js).
 Object.assign(Rift.prototype, druida);
+// Y las del Centinela (src/centinela.js).
+Object.assign(Rift.prototype, centinela);
 // Y los efectos de los sets de objetos Únicos (src/sets.js).
 Object.assign(Rift.prototype, setFx);
 // Y las ultimates de cada clase (src/ultimates.js).

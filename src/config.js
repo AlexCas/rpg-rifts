@@ -120,13 +120,13 @@ export const CLASSES = {
   },
   centinela: {
     name: 'Centinela', role: 'Cuerpo a cuerpo', melee: true,
-    desc: 'Mandoble y armadura pesada. Aguanta en el centro de la horda y la corta en arcos; cada Tajo que acierta le devuelve vida.',
+    desc: 'Mandoble, armadura pesada y Furia de sangre: cuanto más herido está, más daño hace. Torbellino, Cosecha Roja y Juramento gastan parte de su vida, y la recupera golpeando.',
     lifeMult: 1.6, armorMult: 1.6, baseAps: 1.8, basicCoef: 1.6, autoRange: 360,
     skills: [
       { id: 'slash', key: 'Clic izq.', name: 'Tajo', cd: 0 },
       { id: 'whirl', key: 'Clic der.', name: 'Torbellino', cd: 3.5 },
       { id: 'charge', key: 'Espacio', name: 'Embestida', cd: 4 },
-      { id: 'shout', key: 'Q', name: 'Clamor', cd: 9 },
+      { id: 'cosecha', key: 'Q', name: 'Cosecha Roja', cd: 9 },
       { id: 'oath', key: 'E', name: 'Juramento', cd: 18 },
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
       { id: 'espada', key: 'F', name: 'Espada del Juramento', cd: 60, text: 'Clavas un mandoble gigante que daña y aturde. Durante 8 s, dentro de su círculo recibes un 40% menos de daño y cada Tajo lanza una onda de acero.' },

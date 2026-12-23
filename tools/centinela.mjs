@@ -132,7 +132,7 @@ export function centinela(P, hex) {
   }
 
   const rel = (S, arm, p) => [p[0] - S[arm].sh[0], p[1] - S[arm].sh[1]];
-  const out = { idle: [], walk: [], attack: [] };
+  const out = { idle: [], walk: [], attack: [], special: [] };
 
   // Reposo: mandoble con la punta en el suelo, las dos manos en el pomo; la capa ondea, la visera late
   // y suben ascuas.
@@ -180,6 +180,34 @@ export function centinela(P, hex) {
     if (s.sm) o.smear = [[grip[0], grip[1]], 10, 16, s.sm[0], s.sm[1], s.sm[2]];
     if (s.dust) o.dust = [[grip[0] + 9, H - 4, '#7a6a5a'], [grip[0] + 11, H - 5, '#5a4e44'], [grip[0] + 7, H - 5, '#5a4e44'], [grip[0] + 12, H - 3, '#7a6a5a']];
     out.attack.push(draw(pose, o));
+  });
+
+  // Golpe Sediento y Cosecha Roja: mandoble en alto con las dos manos, lo clava delante y la sangre sube por la hoja.
+  const plunge = [
+    { a: -0.5, g: [1, -6], lean: -0.08, dx: -1, visor: 0.8 },
+    { a: -0.15, g: [2, -9], lean: -0.16, dx: -1.5, visor: 1, back: true },
+    { a: 0.9, g: [6, -5], lean: 0.2, dx: 1.5, visor: 1, sm: [-0.5, 0.95, 1.1] },
+    { a: 2.45, g: [6, 0], lean: 0.32, dx: 2.5, visor: 1, sm: [0, 2.45, 1.3], hit: 1 },
+    { a: 2.5, g: [6, 0.5], lean: 0.3, dx: 2.5, visor: 1, sm: [1.6, 2.5, 0.8], hit: 2 },
+    { a: 2.4, g: [5.5, 0], lean: 0.22, dx: 2, visor: 0.8, hit: 3 },
+    { a: 1.8, g: [4, -1], lean: 0.08, dx: 1, visor: 0.6 },
+  ];
+  plunge.forEach((s, i) => {
+    const base = { lean: s.lean, dx: s.dx, legN: { t: -0.46, k: 0.14 }, legF: { t: 0.56, k: 0.4 } };
+    const S0 = skeleton(base);
+    const grip = [S0.neck[0] + s.g[0], S0.neck[1] + 3 + s.g[1]];
+    const pose = { ...base, handN: rel(S0, 'armN', grip), handF: rel(S0, 'armF', [grip[0] + 1, grip[1] - 0.5]), bendN: -1, bendF: -1 };
+    const o = { t: i * 1.3, grip, a: s.a, visor: s.visor, glow: i >= 2 && i < 6 ? 1 : 0, trail: i >= 2 ? 2 : 0.5, swordBack: !!s.back };
+    if (s.sm) o.smear = [[grip[0], grip[1]], 9, 17, s.sm[0], s.sm[1], s.sm[2]];
+    // Salpicadura que salta del golpe y vuelve hacia la armadura.
+    if (s.hit) {
+      const cx = Math.min(W - 6, grip[0] + 10), cy = H - 5;
+      o.dust = Array.from({ length: 9 }, (_, k) => {
+        const b = -Math.PI * (k + 0.5) / 9, r = [3, 6, 7.5][s.hit - 1] + (k % 3), pull = s.hit === 3 ? 4 : 0;
+        return [cx + Math.cos(b) * r - pull, cy + Math.sin(b) * r * 0.9 - pull * 0.6, [C.r2, C.r1, C.r3][k % 3]];
+      });
+    }
+    out.special.push(draw(pose, o));
   });
   return out;
 }
