@@ -4,10 +4,7 @@ import {
   scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE, RIFT_DMG, LEECH,
 } from './config.js';
 import { generateMap } from './map.js';
-import {
-  rollItem, armorReduction, RARITY, isPrized, goldScale, ORBS, rollOrbDrop, rollOrbWeighted,
-  makeUnique, uniqueChance, UNIQUE_DEPTH, UNIQUE_PACK_CHANCE, UNIQUE_ORB_CHANCE,
-} from './loot.js';
+import { rollItem, armorReduction, RARITY, isPrized, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
 import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTileOf, orbTile, ctx2d, makeCanvas } from './sprites.js';
 import { gemValue } from './gemas.js';
 import { necromancer } from './necromancer.js';
@@ -1096,15 +1093,10 @@ export class Rift {
       for (let i = 0; i < 6; i++) this.dropItem(m.x + rand(-60, 60), m.y + rand(-60, 60), 0.15);
       for (let i = 0; i < 5; i++) this.dropGold(m.x + rand(-50, 50), m.y + rand(-50, 50), 8);
       for (let i = 0; i < 2; i++) this.dropOrb(m.x + rand(-50, 50), m.y + rand(-50, 50), rollOrbWeighted());
-      if (Math.random() < uniqueChance(this.L)) this.dropUnique(m.x + rand(-50, 50), m.y + rand(-50, 50));
-      if (this.L >= UNIQUE_DEPTH && Math.random() < UNIQUE_ORB_CHANCE) this.dropOrb(m.x + rand(-50, 50), m.y + rand(-50, 50), 'unico');
       this.completeRift();
       return;
     }
-    if (m.elite === 'rare') {
-      this.dropItem(m.x, m.y, 0.05); this.dropItem(m.x + 20, m.y, 0.05);
-      if (!this.assaultId && this.L >= UNIQUE_DEPTH && Math.random() < UNIQUE_PACK_CHANCE) this.dropUnique(m.x - 20, m.y);
-    }
+    if (m.elite === 'rare') { this.dropItem(m.x, m.y, 0.05); this.dropItem(m.x + 20, m.y, 0.05); }
     else if (m.elite === 'champion') { if (Math.random() < 0.6) this.dropItem(m.x, m.y, 0.03); }
     else if (Math.random() < 0.035) this.dropItem(m.x, m.y, 0);
     // Susurros: probabilidad baja y menor cuanto mejor la calidad; los élites la multiplican.
@@ -1128,10 +1120,6 @@ export class Rift {
     const it = rollItem(this.L, bonus, this.cls);
     if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
     this.drops.push({ kind: 'item', item: it, x, y, bob: Math.random() * 6 });
-  }
-  dropUnique(x, y) {
-    if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
-    this.drops.push({ kind: 'item', item: makeUnique(this.L, this.cls), x, y, bob: Math.random() * 6 });
   }
   completeRift() {
     this.state = 'complete';

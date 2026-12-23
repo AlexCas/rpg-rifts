@@ -4,7 +4,7 @@ import { Rift, fmt } from './rift.js';
 import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_AFFIXES, tormentMods, tormentUnlocked } from './assault.js';
 import { Horde, HORDE, PASSIVES, MAX_LV } from './horda.js';
 import {
-  SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic, isPrized, changeSet, uniqueChance, UNIQUE_DEPTH,
+  SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic, isPrized, changeSet, UNIQUE_CHANCE,
   effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
   ORBS, orbCount, addOrbs, spendOrb, unsealPrimal, PRIMAL_ITEM_CHANCE, PRIMAL_SECOND_CHANCE,
 } from './loot.js';
@@ -203,8 +203,7 @@ function endRift(r) {
   saveProfile();
 
   const title = !r.completed ? 'Grieta abandonada' : r.died ? 'Has caído' : r.failed ? 'La grieta se cerró' : '¡Grieta sellada!';
-  const legs = r.loot.filter((i) => isMythic(i.rarity)).length, uniq = r.loot.filter((i) => i.set).length;
-  const prized = [legs ? `${legs} mítico${legs > 1 ? 's' : ''}` : '', uniq ? `<span style="color:${RARITY.unico.color}">${uniq} único${uniq > 1 ? 's' : ''}</span>` : ''].filter(Boolean).join(', ');
+  const legs = r.loot.filter((i) => isMythic(i.rarity)).length;
   $('results-body').innerHTML = `
     <h2>${title}</h2>
     <div class="results-row"><span>Profundidad</span><b>${r.level}</b></div>
@@ -212,7 +211,7 @@ function endRift(r) {
     <div class="results-row"><span>Enemigos eliminados</span><b>${r.kills}</b></div>
     <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
-    <div class="results-row"><span>Objetos</span><b>${r.loot.length}${prized ? ` (${prized})` : ''}</b></div>
+    <div class="results-row"><span>Objetos</span><b>${r.loot.length}${legs ? ` (${legs} mítico${legs > 1 ? 's' : ''})` : ''}</b></div>
     ${orbsRow(r.orbs)}
     ${unlocked ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">Desbloqueada hasta la profundidad ${profile.maxLevel} (+${unlocked})</div>` : ''}
     ${!wasOpen && ancientsOpen() ? `<div style="color:#a8b8ff;font-size:18px;margin-top:6px">¡El portal del Asalto a los antiguos se ha abierto en el campamento!</div>` : ''}
@@ -254,13 +253,15 @@ function endAssault(r) {
   const A = ANCIENTS[r.assault];
   const title = !r.completed ? 'Asalto abandonado' : r.died ? 'Has caído' : `¡${A.name} ha caído!`;
   const primals = r.loot.filter((i) => i.rarity === 'primigenio').length;
+  const uniq = r.loot.filter((i) => i.set).length;
+  const prized = [primals ? `<span style="color:${RARITY.primigenio.color}">${primals} primigenio${primals > 1 ? 's' : ''}</span>` : '', uniq ? `<span style="color:${RARITY.unico.color}">${uniq} único${uniq > 1 ? 's' : ''}</span>` : ''].filter(Boolean).join(', ');
   $('results-body').innerHTML = `
     <h2>${title}</h2>
     <div class="results-row"><span>Antiguo</span><b>${A.name}, ${A.title}</b></div>
     <div class="results-row"><span>Nivel</span><b>${r.level}${r.torment ? ` · <span class="torment-tag">Tormento ${r.torment}</span>` : ''}</b></div>
     <div class="results-row"><span>Tiempo</span><b>${clock(r.elapsed)}</b></div>
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
-    <div class="results-row"><span>Objetos</span><b>${r.loot.length}${primals ? ` <span style="color:${RARITY.primigenio.color}">(${primals} primigenio${primals > 1 ? 's' : ''})</span>` : ''}</b></div>
+    <div class="results-row"><span>Objetos</span><b>${r.loot.length}${prized ? ` (${prized})` : ''}</b></div>
     ${orbsRow(r.orbs)}
     ${record ? `<div class="torment-tag" style="font-size:18px;margin-top:6px">¡Nuevo récord: Tormento ${r.torment}!</div>` : ''}
     ${unlocked > prevUnlocked ? `<div class="torment-tag" style="font-size:16px;margin-top:6px">Tormento ${unlocked} desbloqueado</div>` : ''}
@@ -713,8 +714,7 @@ function renderHub() {
     <div class="gr-info center">
       Vida de criaturas: <b>x${scale.hp(L).toFixed(1)}</b> · Daño de criaturas: <b>x${(scale.dmg(L) * RIFT_DMG).toFixed(1)}</b><br>
       Profundidad máxima: <b>${profile.maxLevel}</b>${best ? ` · Mejor tiempo: <b>${clock(best)}</b>` : ''}<br>
-      Tiempo límite: <b>${clock(RIFT_TIME)}</b><br>
-      Objetos <b style="color:${RARITY.unico.color}">Únicos</b>: ${uniqueChance(L) ? `<b>${Math.round(uniqueChance(L) * 100)}%</b> del Heraldo` : `desde la profundidad ${UNIQUE_DEPTH}`}
+      Tiempo límite: <b>${clock(RIFT_TIME)}</b>
     </div>
     <div class="center" style="margin-top:18px"><button id="btn-start" class="primary">Abrir la grieta</button></div>
     <div class="keys">
@@ -765,7 +765,7 @@ function renderHub() {
     ${tab === 'herrero' && smithTab === 'mejorar' ? '<div class="muted tab-help">El herrero mejora un objeto hasta +10: cada nivel da +10% al daño del arma y a la armadura, y +5% a sus atributos.</div>' : ''}
     ${shop ? '<div class="muted tab-help">Marca los objetos del inventario que quieras vender y el herrero te los compra. El precio depende de la rareza, el nivel y las mejoras.</div>' : ''}
     ${gemming ? `<div class="muted tab-help">Toca un objeto con engarce para ponerle una gema. Engarzar es gratis; sacar una gema cuesta ${EXTRACT_COST} gemas en bruto y no se rompe. Los engarces aparecen en equipo dorado o mejor.</div>` : ''}
-    ${tab === 'encantador' ? '<div class="muted tab-help">La encantadora cambia un atributo del objeto por otro al azar que no tenga. Cada cambio gasta un Susurro de la misma calidad que el objeto. Los Susurros caen en las grietas; los primigenios, solo de los antiguos, y abren la línea sellada de los objetos primigenios. El Susurro único también cambia el set de un Único por otro al azar.</div>' : ''}
+    ${tab === 'encantador' ? '<div class="muted tab-help">La encantadora cambia un atributo del objeto por otro al azar que no tenga. Cada cambio gasta un Susurro de la misma calidad que el objeto. Los Susurros caen en las grietas; los únicos y los primigenios, solo de los antiguos. El primigenio abre la línea sellada de los objetos primigenios. El único también cambia el set de un Único por otro al azar.</div>' : ''}
     <div class="inv-layout"><div class="inv-main">
     ${shop ? '' : `<h3>Equipado</h3>
     <div class="equip-grid">${eqCells}</div>`}
@@ -1007,7 +1007,7 @@ function renderAssault() {
       </div></div>`;
   }).join('');
   $('hub-center').innerHTML = `
-    <div class="gr-info center">Tras el portal esperan los antiguos, más grandes y más crueles que los Heraldos. Solo ellos guardan los objetos <b style="color:${RARITY.primigenio.color}">primigenios</b>.</div>
+    <div class="gr-info center">Tras el portal esperan los antiguos, más grandes y más crueles que los Heraldos. Solo ellos guardan los objetos <b style="color:${RARITY.primigenio.color}">primigenios</b> y los <b style="color:${RARITY.unico.color}">únicos</b>.</div>
     <div class="gr-info center" style="margin:6px 0 10px">Nivel de los antiguos: <b>${L}</b> <span class="muted">(tu mayor profundidad sellada +3)</span> · Sin límite de tiempo</div>
     ${tormentPanel(T, M, maxT)}
     <div class="ancient-list">${cards}</div>`;
@@ -1062,6 +1062,7 @@ function tormentPanel(T, M, maxT) {
       <button data-torment="1" ${T >= maxT ? 'disabled' : ''} aria-label="Subir Tormento">+</button>
     </div>
     <div class="gr-info center muted">${maxT ? `Desbloqueado hasta Tormento ${maxT} · vence a un antiguo en Tormento ${maxT} para abrir el Tormento ${maxT + 1}` : 'Vence a un antiguo para desbloquear el Tormento 1'}</div>
+    <div class="gr-info center">Objeto <b style="color:${RARITY.unico.color}">Único</b> de cualquier ranura: <b>${Math.round(UNIQUE_CHANCE(T) * 100)}%</b></div>
     ${T ? `<div class="gr-info center">Antiguo: <b>x${M.hp.toFixed(1)}</b> vida · <b>x${M.dmg.toFixed(1)}</b> daño · <b>${M.affixes}</b> afijo${M.affixes > 1 ? 's' : ''} al azar</div>
     <div class="gr-info center">Botín: objetos de nivel <b>+${M.ilvl}</b> · más primigenios y Susurros · <b>${pct(M.reward)}</b> oro${extras.length ? ` · <b style="color:${RARITY.primigenio.color}">${extras.join(', ')}</b>` : ''}</div>
     <div class="gr-info center muted">Afijos posibles: ${aff}</div>`

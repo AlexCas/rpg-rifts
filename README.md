@@ -167,8 +167,8 @@ Calidad entre el Mítico y el Primigenio: 5 atributos, sin poder mítico, y cada
 | **Viento del Umbral** | +10% velocidad de movimiento | Tras la habilidad de movilidad: +50% velocidad de ataque y 15% menos de daño recibido, 3 s | La movilidad deja una sombra 4 s que dispara: 120% del daño del arma cada 0.4 s |
 | **Coro de las Grietas** | +20% daño de área | Cada muerte reduce 0.3 s los enfriamientos (máximo 1.5 s por segundo); contra jefes, cada 8 golpes | Cada habilidad con enfriamiento lanza una onda sobre la criatura más cercana: 125% del daño del arma |
 
-- **Dónde caen**: en las grietas desde la profundidad 20 (`UNIQUE_DEPTH`). El Heraldo suelta uno con un 30% de probabilidad, +1% por profundidad hasta el 60%; los jefes de manada, con un 3%.
-- **Susurro único**: 30% del Heraldo desde la profundidad 20. La encantadora lo gasta para cambiar un atributo de un Único o para cambiar su set por otro al azar.
+- **Dónde caen**: solo de los antiguos, en cualquier ranura y al nivel del resto de su botín. Cada victoria da uno con un 12% de probabilidad, +2% por nivel de Tormento (`UNIQUE_CHANCE`).
+- **Susurro único**: 30% de cada antiguo vencido, con cualquier Tormento. La encantadora lo gasta para cambiar un atributo de un Único o para cambiar su set por otro al azar.
 - En la Horda sin fin los sets no cuentan. Los iconos son los de los míticos con el color del set (`recolor` en `src/sprites.js`).
 
 ## Susurros y encantadora

@@ -154,11 +154,9 @@ export function putSet(it, set) {
   it.set = set;
   it.name = `${W ? W.base : BASE[it.slot]} ${SETS[set].de} ${SETS[set].name}`;
 }
-// Solo caen en las grietas, desde esta profundidad: del Heraldo y, rara vez, de los jefes de manada.
-export const UNIQUE_DEPTH = 20;
-export const uniqueChance = (L) => (L < UNIQUE_DEPTH ? 0 : Math.min(0.6, 0.3 + 0.01 * (L - UNIQUE_DEPTH)));
-export const UNIQUE_PACK_CHANCE = 0.03;
-export const UNIQUE_ORB_CHANCE = 0.3; // Susurro único del Heraldo
+// Solo caen de los antiguos, en cualquier ranura (no solo la del antiguo) para que se puedan reunir 6 piezas.
+export const UNIQUE_CHANCE = (t) => Math.min(1, 0.12 + 0.02 * t); // 12% sin Tormento, +2% por nivel
+export const UNIQUE_ORB_CHANCE = 0.3; // Susurro único, también de los antiguos
 export const makeUnique = (ilvl, cls) => makeItem(pick(Object.keys(SLOTS)), ilvl, 'unico', cls);
 // La encantadora cambia el set de la pieza por otro al azar.
 export function changeSet(it) {

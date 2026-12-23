@@ -4,7 +4,7 @@
 import { TILE, MAP_W, MAP_H, scale, LEECH } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { generateArena } from './map.js';
-import { assaultLoot, assaultOrbs } from './loot.js';
+import { assaultLoot, assaultOrbs, makeUnique, UNIQUE_CHANCE, UNIQUE_ORB_CHANCE } from './loot.js';
 import { SPR, drawFx } from './sprites.js';
 import { knight } from './caballero.js';
 
@@ -1029,13 +1029,16 @@ export class Assault extends Rift {
       const look = this.spriteFor(m);
       this.effects.push({ kind: 'corpse', set: look.set, scale: look.scale, x: m.x, y: m.y + m.r * 0.6, flip: this.player.x < m.x, t: 1.2, max: 1.2 });
       const items = assaultLoot(this.A.slot, this.L + this.tMods.ilvl, this.cls, this.A.primalNames, this.torment);
+      if (Math.random() < UNIQUE_CHANCE(this.torment)) items.push(makeUnique(this.L + this.tMods.ilvl, this.cls));
       items.forEach((it, i) => {
         const a = (i / items.length) * Math.PI * 2, pos = this.clampIn(m.x + Math.cos(a) * 80, m.y + Math.sin(a) * 60, 30);
         this.drops.push({ kind: 'item', item: it, x: pos.x, y: pos.y, bob: Math.random() * 6 });
       });
       for (let i = 0; i < 6; i++) this.dropGold(m.x + rand(-60, 60), m.y + rand(-50, 50), 12 * this.tMods.reward);
-      // Susurros: los primigenios solo caen de los antiguos.
-      for (const q of assaultOrbs(this.torment)) { const pos = this.clampIn(m.x + rand(-60, 60), m.y + rand(-50, 50), 30); this.dropOrb(pos.x, pos.y, q); }
+      // Susurros: los primigenios y los únicos solo caen de los antiguos.
+      const orbs = assaultOrbs(this.torment);
+      if (Math.random() < UNIQUE_ORB_CHANCE) orbs.push('unico');
+      for (const q of orbs) { const pos = this.clampIn(m.x + rand(-60, 60), m.y + rand(-50, 50), 30); this.dropOrb(pos.x, pos.y, q); }
       this.completeRift();
       return;
     }
