@@ -61,10 +61,12 @@ export const ANCIENTS = {
 // Capas de dificultad que el jugador elige antes de desafiar a un antiguo, para que siga siendo un reto
 // cuando su equipo ya supera el nivel del asalto. Cada Tormento sube la vida y el daño del antiguo,
 // le da afijos al azar y mejora el botín (ver tormentMods y assaultLoot/assaultOrbs en loot.js).
-// No hay tope: cada Tormento sube la vida y el daño del antiguo un 21% compuesto (x6.7 en T10,
-// x45 en T20), más rápido que el equipo que cae con nivel de objeto +T (12% compuesto), para que
-// cada nivel se note aunque te equipes con su botín.
-export const TORMENT_STEP = 1.21;
+// No hay tope: cada Tormento sube la vida del antiguo un 16% compuesto (x4.4 en T10, x19 en T20) y su
+// daño un 21% (x6.7 en T10, x45 en T20), más rápido que el equipo que cae con nivel de objeto +T (12%
+// compuesto), para que cada nivel se note aunque te equipes con su botín. La vida sube menos que el
+// daño para que el combate no se alargue demasiado.
+export const TORMENT_HP_STEP = 1.16;
+export const TORMENT_DMG_STEP = 1.21;
 // Tormento más alto disponible: como la profundidad de las grietas, vencer a cualquier antiguo
 // en un Tormento abre el siguiente. best: récord por antiguo (profile.tormentBest).
 export function tormentUnlocked(best = {}) {
@@ -72,8 +74,8 @@ export function tormentUnlocked(best = {}) {
 }
 export function tormentMods(t) {
   return {
-    hp: Math.pow(TORMENT_STEP, t), // vida del antiguo
-    dmg: Math.pow(TORMENT_STEP, t), // daño del antiguo
+    hp: Math.pow(TORMENT_HP_STEP, t), // vida del antiguo
+    dmg: Math.pow(TORMENT_DMG_STEP, t), // daño del antiguo
     affixes: t <= 0 ? 0 : t <= 2 ? 1 : t <= 5 ? 2 : 3, // afijos al azar en cada combate
     ilvl: t, // niveles de objeto por encima del nivel del asalto
     reward: 1 + 0.2 * t, // oro (los antiguos no dan experiencia)
