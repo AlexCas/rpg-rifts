@@ -1,7 +1,7 @@
 // Generador de arte con Codixel (https://github.com/mankidev/codixel, MIT, copia en tools/vendor/codixel).
 // Lee los sprites de src/sprites.js y produce assets/art.png + assets/art.json:
 //  - Contorno selectivo (luz arriba a la izquierda) y luz de bordes en personajes, criaturas y objetos.
-//  - Las cinco clases pintadas en código desde sus hojas de referencia (tools/<clase>.mjs):
+//  - Las seis clases pintadas en código desde sus hojas de referencia (tools/<clase>.mjs):
 //    reposo y caminar de 8 cuadros y ataque de 6, a doble resolución que los sprites viejos.
 //  - Efectos de habilidades hechos en código, cuadro por cuadro (fuego, hielo, acero, humo, polvo).
 // Uso: node tools/build-art.mjs [--preview]   (con --preview guarda también assets/preview.png)
@@ -17,6 +17,9 @@ import { centinela } from './centinela.mjs';
 import { gunner } from './gunner.mjs';
 import { monje } from './monje.mjs';
 import { necromancer } from './necromancer.mjs';
+import { druida } from './druida.mjs';
+import { oso, lobo, bisonte } from './formas.mjs';
+import { efectosDruida } from './efectos-druida.mjs';
 import { efectosNecro, siluetas } from './efectos-necro.mjs';
 import { esqueleto } from './mobs/esqueleto.mjs';
 import { gnarlo, larva, tirador, cornupeta, heraldo } from './mobs/osario.mjs';
@@ -472,10 +475,11 @@ P.save(P.sheet(Object.entries(hordeEntries).flatMap(([k, fr]) => fr.map((f, i) =
 
 // ---------- Atlas ----------
 const entries = {}; // nombre -> lista de Buf del mismo tamaño
-for (const k of SPRITE_NAMES) entries[k] = ART[k].frames.map((f) => polish(fromRows(f, ART[k].pal), ['player', 'centinela', 'gunner', 'monje', 'necromancer'].includes(k) ? {} : { lit: [70, 54, 80], rim: 0.22 }));
+for (const k of SPRITE_NAMES) entries[k] = ART[k].frames.map((f) => polish(fromRows(f, ART[k].pal), ['player', 'centinela', 'gunner', 'monje', 'necromancer', 'druida'].includes(k) ? {} : { lit: [70, 54, 80], rim: 0.22 }));
 for (const [k, [base, pal]] of Object.entries(VARIANTS)) entries[k] = ART[base].frames.map((f) => polish(fromRows(f, { ...ART[base].pal, ...pal }), { lit: [70, 54, 80], rim: 0.22 }));
 // Clases: cada una con su propio pintor. Se dibujan a escala 2 en el juego (los sprites viejos van a 3).
-for (const [c, paint] of [['player', arcanista], ['centinela', centinela], ['gunner', gunner], ['monje', monje], ['necromancer', necromancer]]) {
+for (const [c, paint] of [['player', arcanista], ['centinela', centinela], ['gunner', gunner], ['monje', monje], ['necromancer', necromancer],
+  ['druida', druida], ['oso', oso], ['lobo', lobo], ['bisonte', bisonte]]) { // el Druida y sus formas animales
   const anims = paint(P, hex), sheet = [];
   for (const [k, fr] of Object.entries(anims)) {
     entries[`${c}_${k}`] = fr.map((f) => polish(f, { rim: 0.22 }));
@@ -505,6 +509,10 @@ entries.fx_impact = burst(8, 5, DUST, { seed: 14, tongues: 0.9, hollow: 0.7 });
 for (const [k, fr] of Object.entries(efectosNecro(P, hex, { ramp, fieldFrame, burst, crescent, polish }))) entries[`fx_${k}`] = fr;
 entries.fx_sombra = siluetas(P, hex, entries.necromancer_walk[2]);
 P.save(P.sheet(['pit', 'bonehand', 'boneburst', 'nreap', 'nspin', 'nwave', 'shade', 'sombra', 'lifemote'].flatMap((k) => entries[`fx_${k}`].map((f, i) => ({ buf: f, label: i ? '' : k, scale: 3 }))), { cols: 10, gap: 4 }), '/tmp/cx/prev-necrofx.png');
+// Druida: raíces, pozo, espíritus del bosque y los golpes de cada animal.
+const druidFx = efectosDruida(P, hex, { ramp, fieldFrame, burst, crescent, orb, polish });
+for (const [k, fr] of Object.entries(druidFx)) entries[`fx_${k}`] = fr;
+P.save(P.sheet(Object.entries(druidFx).flatMap(([k, fr]) => fr.map((f, i) => ({ buf: f, label: i ? '' : k, scale: 2 }))), { cols: 10, gap: 4 }), '/tmp/cx/prev-druidafx.png');
 // Antiguos
 // Azrakhar pintado con Codixel (hoja de referencia): reposo, vuelo, brazos en alto y embestida de perfil.
 // Nyxara, Morthis y Draventh (con su mandoble flotante) igual, cada uno desde su propia hoja de referencia.

@@ -8,6 +8,7 @@ import { rollItem, armorReduction, RARITY, isMythic, goldScale, ORBS, rollOrbDro
 import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTileOf, orbTile, ctx2d, makeCanvas } from './sprites.js';
 import { gemValue } from './gemas.js';
 import { necromancer } from './necromancer.js';
+import { druida } from './druida.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -47,6 +48,7 @@ export class Rift {
     this.pylons = [];
     this.effects = [];
     this.minions = []; // esqueletos del Necromancer
+    this.wisps = []; // espíritus del bosque del Druida
     this.shake = 0;
     this.guardian = null;
     this.endTimer = -1;
@@ -320,6 +322,7 @@ export class Rift {
     this.updatePlayer(dt);
     this.updateGemFx(dt);
     this.updateMinions(dt);
+    this.updateDruid(dt);
     this.updateMonsters(dt);
     this.updateProjectiles(dt);
     this.updateHazards(dt);
@@ -345,7 +348,7 @@ export class Rift {
     if (i === 0) return 0;
     if (i === 5) return sk.cd;
     const cdr = 1 - st.cdr / 100;
-    const talCd = { nova: 0.7 * this.tal('e4'), dash: 0.3 * this.tal('v2'), shout: 0.8 * this.tal('b4'), laser: 0.3 * this.tal('l2'), shadowstep: 0.4 * this.tal('n4'), grasp: 0.4 * this.tal('h4'), raise: 0.4 * this.tal('c2') }[sk.id] || 0;
+    const talCd = { nova: 0.7 * this.tal('e4'), dash: 0.3 * this.tal('v2'), shout: 0.8 * this.tal('b4'), laser: 0.3 * this.tal('l2'), shadowstep: 0.4 * this.tal('n4'), grasp: 0.4 * this.tal('h4'), raise: 0.4 * this.tal('c2'), grove: 0.6 * this.tal('q2') }[sk.id] || 0;
     const eternal = i !== 4 && p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
     // Enfriamiento del dash (ranura 2): atributo propio, se suma a la reducción general.
     const dash = i === 2 ? 1 - (st.dashCd || 0) / 100 : 1;
@@ -405,14 +408,15 @@ export class Rift {
         c.hit.add(m);
         this.damageMonster(m, this.rollDamage(c.coef ?? 2.4, m, true, 'melee'), { kb: c.kb ?? 260, from: p });
         if (m.hp <= 0 && this.tal('r3')) p.cd.charge = 0;
-        if (!m.guardian && c.stun !== 0) m.frozen = Math.max(m.frozen, c.stun ?? 0.6);
+        if (c.combo) { this.daze(m, c.stun); this.gemHit(m); if (c.hit.size === 1) this.ramHit(); }
+        else if (!m.guardian && c.stun !== 0) m.frozen = Math.max(m.frozen, c.stun ?? 0.6);
         if (c.wind) { this.fx('spark', m.x, m.y - 8, 14, 0.25); this.gainFervor(1); }
       }
       if (c.wind) { if (Math.random() < 0.7) this.effects.push({ kind: 'wind', x: ox, y: oy, a: Math.atan2(c.vy, c.vx), t: 0.3, max: 0.3 }); }
-      else if (Math.random() < 0.8) this.effects.push({ kind: 'after', x: ox, y: oy, t: 0.25, max: 0.25, flip: Math.cos(p.facing) < 0 });
+      else if (Math.random() < (p.form ? 0.35 : 0.8)) this.effects.push({ kind: 'after', x: ox, y: oy, t: 0.25, max: 0.25, flip: Math.cos(p.facing) < 0 });
       if (c.t <= 0 || (Math.abs(p.x - ox) + Math.abs(p.y - oy) < 1)) {
         p.charge = null;
-        if (st.powers.has('pasoSombrio')) this.playerBlast(p.x, p.y, 120, 2.5, '#ff9a5a', true);
+        if (st.powers.has('pasoSombrio') && !c.combo) this.playerBlast(p.x, p.y, 120, 2.5, '#ff9a5a', true);
       }
       return;
     }
@@ -436,7 +440,7 @@ export class Rift {
     p.moving = !!(mx || my);
     if (p.moving) {
       const slow = this.cls === 'centinela' && p.swingT > 0 ? 0.75 : 1;
-      const speed = 230 * (1 + st.ms / 100) * (p.buffs.viento > 0 ? 1.8 : 1) * slow;
+      const speed = 230 * (1 + st.ms / 100) * (p.buffs.viento > 0 ? 1.8 : 1) * slow * this.formSpeed();
       this.move(p, mx * speed * dt, my * speed * dt);
       p.moveDir = Math.atan2(my, mx);
       p.animT += dt * Math.hypot(mx, my);
@@ -457,8 +461,8 @@ export class Rift {
     // Qué ranuras se activan este fotograma.
     let basic = inp.mouse.left || inp.pressed.has('click0');
     if (inp.auto && target) {
-      const reach = this.cls === 'monje' ? this.fistRange() : this.cls === 'necromancer' ? this.reapRange() : this.slashRange();
-      basic = !this.C.melee || dist2(target.x, target.y, p.x, p.y) < (reach + target.r + 10) ** 2;
+      const reach = this.cls === 'monje' ? this.fistRange() : this.cls === 'necromancer' ? this.reapRange() : p.form ? this.formRange() : this.slashRange();
+      basic = !this.meleeNow() || dist2(target.x, target.y, p.x, p.y) < (reach + target.r + 10) ** 2;
     }
     const want = [
       basic,
@@ -474,7 +478,7 @@ export class Rift {
       if (inp.mouse.right && p.cd.laser <= 0 && !p.laserCast) { p.laserCharge = Math.min(1.2, (p.laserCharge || 0) + dt); want[1] = false; }
       else if (p.laserCharge > 0) { if (!inp.mouse.right) { want[1] = true; ctx.charge = p.laserCharge; } p.laserCharge = 0; }
     }
-    const aspdMult = (p.buffs.viento > 0 ? 1.4 : 1) * (this.cls === 'gunner' && p.buffs.fury > 0 ? 1.6 + 0.1 * this.tal('g5') : 1);
+    const aspdMult = (p.buffs.viento > 0 ? 1.4 : 1) * (this.cls === 'gunner' && p.buffs.fury > 0 ? 1.6 + 0.1 * this.tal('g5') : 1) * this.formAps();
     this.C.skills.forEach((sk, i) => {
       if (!want[i] || p.cd[sk.id] > 0 || p.leap || p.charge) return;
       if (p.rooted > 0 && (i === 2 || sk.id === 'bell')) return;
@@ -754,6 +758,12 @@ export class Rift {
       case 'shadowstep': this.necroStep(mx, my); break;
       case 'raise': this.necroRaise(aim); break;
       case 'detonate': this.necroDetonate(); break;
+      // ----- Druida (druida.js) -----
+      case 'thorn': this.druidBasic(); break;
+      case 'roots': this.druidSecondary(aim); break;
+      case 'wildstep': this.druidStep(mx, my); break;
+      case 'grove': this.druidGrove(); break;
+      case 'shift': this.druidShift(); break;
       // ----- Centinela -----
       case 'slash': {
         p.swingT = 0.22; p.atkAnim = 0.24;
@@ -993,6 +1003,7 @@ export class Rift {
     let d = rand(st.min, st.max) * coef * (1 + st.dmg / 100) * (st.dmgMult || 1);
     if (area) d *= 1 + st.area / 100;
     if (kind === 'proj') d *= 1 + (st.proj || 0) / 100;
+    if (kind === 'melee' && p.form) d *= this.formDamage(m);
     if (this.tal('e2') && (m.slow > 0 || m.frozen > 0)) d *= 1 + 0.05 * this.tal('e2');
     if (this.tal('r2') && p.hp < p.maxHp * 0.5) d *= 1 + 0.06 * this.tal('r2');
     if (m.elite === 'champion' || m.elite === 'rare' || m.guardian) {
@@ -1053,6 +1064,7 @@ export class Rift {
           owner: 'player', pierce: false, hit: new Set([m]), color: '#c8f4ff', kind: 'proj' });
       }
     }
+    this.druidKill(m);
     // Marca contagiosa (j3): la marca salta a 3 criaturas cercanas.
     if (m.mark > 0 && this.tal('j3')) {
       const near = this.monsters.filter((o) => o !== m && o.hp > 0 && dist2(o.x, o.y, m.x, m.y) < 180 * 180)
@@ -1168,6 +1180,7 @@ export class Rift {
       this.text(p.x + rand(-6, 6), p.y - 40, 'Bloqueado', '#ffe8a0', 12);
     }
     d *= 1 - (this.st.dr || 0) / 100;
+    if (p.form) d *= this.formGuard();
     // Guardia de hueso (c3): cada esqueleto en pie amortigua los golpes.
     if (this.tal('c3')) d *= 1 - 0.03 * this.minions.length;
     if (kind === 'proj') d *= 1 - (this.st.projDef || 0) / 100;
@@ -1233,6 +1246,7 @@ export class Rift {
       if (m.vuln > 0) m.vuln -= dt;
       if (m.rotT > 0) m.rotT -= dt;
       if (m.mark > 0) m.mark -= dt;
+      if ((m.coldT > 0 || m.rootT > 0) && this.updateCold(m, dt)) continue;
       if (m.burnT > 0) {
         m.burnT -= dt;
         m.burnTick = (m.burnTick || 0) - dt;
@@ -1575,6 +1589,7 @@ export class Rift {
       if (h.t > 0) {
         h.t -= dt;
         if (h.t <= 0) {
+          if (h.druid) { this.druidErupt(h); continue; }
           if (h.pit) { if (h.kind === 'grasp') this.graspErupt(h); else this.summonBones(h.x, h.y); continue; }
           if (h.owner === 'player') {
             for (const m of this.monsters) {
@@ -1603,13 +1618,15 @@ export class Rift {
         h.life -= dt;
         if (h.life <= 0) {
           h.dead = true;
+          if (h.druid) this.druidHazardEnd(h);
           // Detonación final (m6)
           if (h.barrage && this.tal('m6')) {
             for (const m of this.monsters) if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.damageMonster(m, this.rollDamage(3, m, true), { kb: 160, from: h });
             this.fx('fire', h.x, h.y, h.r, 0.45);
             this.shake = Math.max(this.shake, 6);
           }
-        } else if (h.venom) {
+        } else if (h.druid) this.druidHazard(h, dt);
+        else if (h.venom) {
           // Nube de veneno (Esmeralda): las nubes que se pisan entre sí no suman daño.
           for (const m of this.monsters) {
             if (m.hp <= 0 || (m.venomT || 0) > this.elapsed || dist2(m.x, m.y, h.x, h.y) > (h.r + m.r) ** 2) continue;
@@ -1838,7 +1855,8 @@ export class Rift {
     // Peligros en el suelo
     for (const h of this.hazards) {
       ctx.save();
-      if (h.pit) this.renderPit(ctx, h, now);
+      if (h.druid) this.renderDruidGround(ctx, h, now);
+      else if (h.pit) this.renderPit(ctx, h, now);
       else if (h.t > 0) {
         const k = 1 - h.t / h.max;
         ctx.strokeStyle = h.color; ctx.lineWidth = 3; ctx.globalAlpha = 0.85;
@@ -1998,7 +2016,7 @@ export class Rift {
     // Decorado con volumen (Horda): se ordena con las criaturas para poder pasar por detrás.
     for (const o of this.props || []) if (o.x > camX - 80 && o.x < camX + W + 80 && o.y > camY - 20 && o.y < camY + H + 120) ents.push(o);
     for (const s of this.minions) ents.push(s);
-    for (const h of this.hazards) if (h.kind === 'grasp' && h.t <= 0) ents.push(h);
+    for (const h of this.hazards) if ((h.kind === 'grasp' || h.druid === 'rock') && h.t <= 0) ents.push(h);
     ents.push(p);
     ents.sort((a, b) => a.y - b.y);
 
@@ -2018,6 +2036,7 @@ export class Rift {
       if (e.prop) { this.renderProp(ctx, e); continue; }
       if (e.minion) { this.renderMinion(ctx, e, now); continue; }
       if (e.kind === 'grasp') { this.renderHand(ctx, e); continue; }
+      if (e.druid) { this.renderRock(ctx, e); continue; }
       const m = e;
       ctx.save();
       // Telegrafía de golpes
@@ -2084,7 +2103,7 @@ export class Rift {
       if (m.hitT > 0) { const k = m.hitT / 0.15; sx *= 1 + 0.16 * k; sy *= 1 - 0.14 * k; }
       this.drawSprite(ctx, set, frame, fx, feet, scale, flip, null, sx, sy, rot);
       if (m.flash > 0) { ctx.globalAlpha = Math.min(1, m.flash * 9); this.drawSprite(ctx, set, frame, fx, feet, scale, flip, 'white', sx, sy, rot); ctx.globalAlpha = 1; }
-      else if (m.frozen > 0) { ctx.globalAlpha = 0.55; this.drawSprite(ctx, set, frame, fx, feet, scale, flip, 'ice', sx, sy, rot); ctx.globalAlpha = 1; }
+      else if (m.frozen > 0 && !(m.rootT > 0)) { ctx.globalAlpha = 0.55; this.drawSprite(ctx, set, frame, fx, feet, scale, flip, 'ice', sx, sy, rot); ctx.globalAlpha = 1; }
       else if (m.windup > 0) { ctx.globalAlpha = 0.25 + Math.sin(now * 30) * 0.15; ctx.globalCompositeOperation = 'lighter'; this.drawSprite(ctx, set, frame, fx, feet, scale, flip, 'white', sx, sy, rot); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
       const top = feet - set.h * scale;
       if (m.burnT > 0 && SPR.fx && SPR.fx.flame) {
@@ -2191,8 +2210,8 @@ export class Rift {
           ctx.fillRect(Math.round(e.x + Math.cos(a) * r) - 3, Math.round(e.y + Math.sin(a) * r) - 3, 6, 6);
         }
       } else if (e.kind === 'after') {
-        const A = SPR.anim && SPR.anim[sprName(this.cls)];
-        ctx.globalAlpha = (e.t / e.max) * 0.5;
+        const A = SPR.anim && SPR.anim[p.form || sprName(this.cls)];
+        ctx.globalAlpha = (e.t / e.max) * (p.form ? 0.22 : 0.5);
         ctx.globalCompositeOperation = 'lighter';
         if (A) this.drawSprite(ctx, A.walk, 2, e.x, e.y + 15, CLASS_SCALE, e.flip, 'ice');
         else this.drawSprite(ctx, SPR[sprName(this.cls)], 1, e.x, e.y + 12, 3, e.flip, 'ice');
@@ -2262,6 +2281,7 @@ export class Rift {
     }
 
     for (const s of this.spirits()) if (!drawFx(ctx, 'soul', Math.floor(now * 12) % 4, s.x, s.y, 2)) { ctx.fillStyle = '#9af0e0'; ctx.fillRect(s.x - 6, s.y - 6, 12, 12); }
+    this.renderWisps(ctx, now);
     this.renderOver(ctx, now);
 
     // Luz: antorchas, jugador, proyectiles
@@ -2308,7 +2328,7 @@ export class Rift {
 
   renderPlayer(ctx, now) {
     const p = this.player;
-    const A = SPR.anim && SPR.anim[sprName(this.cls)];
+    const A = SPR.anim && SPR.anim[p.form || sprName(this.cls)];
     let set = SPR[sprName(this.cls)];
     const flip = Math.cos(p.facing) < 0;
     if (p.dead) {
@@ -2322,7 +2342,7 @@ export class Rift {
     ctx.save();
     if (p.shield > 0) {
       ctx.strokeStyle = '#9fe8ff'; ctx.lineWidth = 2; ctx.globalAlpha = 0.5 + 0.3 * Math.min(1, p.shield / (p.maxHp * 0.25));
-      ctx.beginPath(); ctx.arc(p.x, p.y - 10, 28, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(p.x, p.y - (p.form ? 14 : 10), p.form ? 46 : 28, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
     }
     if (p.buffs.egida > 0) {
       ctx.strokeStyle = '#f0e060'; ctx.lineWidth = 3; ctx.setLineDash([6, 4]); ctx.lineDashOffset = -now * 30;
@@ -2338,19 +2358,19 @@ export class Rift {
         ctx.fillStyle = k % 2 ? '#ffe080' : '#ffb040'; ctx.fillRect(Math.round(bx) - 2, Math.round(by) - 2, 4, 4);
       }
     }
-    if (p.buffs.ira > 0 || (p.buffs.fury > 0 && this.cls !== 'monje' && this.cls !== 'necromancer')) {
+    if (p.buffs.ira > 0 || (p.buffs.fury > 0 && !['monje', 'necromancer', 'druida'].includes(this.cls))) {
       ctx.fillStyle = this.cls !== 'arcanista' && p.buffs.fury > 0 ? 'rgba(255,170,60,0.28)' : 'rgba(255,40,40,0.25)';
       const pr = 22 + Math.sin(now * 8) * 3;
       ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, pr, pr * 0.4, 0, 0, Math.PI * 2); ctx.fill();
     }
-    this.shadow(ctx, p.x, p.y + 9, 14);
+    this.shadow(ctx, p.x, p.y + (p.form ? 11 : 9), p.form ? 36 : 14);
     // Animación: 4 pasos al caminar, rebote, respiración en reposo, retroceso al lanzar, estocada al tajar.
     let frame = p.moving ? [0, 1, 2, 1][Math.floor(p.animT * 9) % 4] : 1;
     let x = p.x, y = p.y + 12, sx = 1, sy = 1, rot = 0, scale = 3;
     if (A) {
       // Arte de Codixel (tools/<clase>.mjs): el paso, el rebote y la respiración ya vienen en los cuadros.
       scale = CLASS_SCALE; y = p.y + 15;
-      if (p.atkAnim > 0) { set = A.attack; frame = Math.min(set.frames.length - 1, Math.floor((1 - p.atkAnim / 0.24) * set.frames.length)); }
+      if (p.atkAnim > 0) { set = (p.special && A.special) || A.attack; frame = Math.max(0, Math.min(set.frames.length - 1, Math.floor((1 - p.atkAnim / (p.atkMax || 0.24)) * set.frames.length))); }
       else if (p.moving) { set = A.walk; frame = Math.floor(p.animT * 14) % set.frames.length; }
       else { set = A.idle; frame = Math.floor(now * 6) % set.frames.length; }
     } else if (p.moving) { y -= Math.abs(Math.sin(p.animT * 9 * Math.PI / 2)) * 3; rot = Math.sin(p.animT * 9 * Math.PI / 2) * 0.04; }
@@ -2361,7 +2381,7 @@ export class Rift {
       x += Math.cos(p.facing) * 7 * k; y += Math.sin(p.facing) * 4 * k;
       if (!A) rot += (flip ? -1 : 1) * 0.18 * k;
     }
-    if (p.charge) { rot = (flip ? -1 : 1) * 0.25; sx = 1.1; sy = 0.92; }
+    if (p.charge && !p.form) { rot = (flip ? -1 : 1) * 0.25; sx = 1.1; sy = 0.92; }
     if (p.leap) { const k = p.leap.t / p.leap.max; y -= Math.sin(Math.PI * k) * 46; rot = (flip ? -1 : 1) * Math.PI * 2 * k; }
     ctx.globalAlpha = p.invuln > 0 && !p.charge && !p.leap ? 0.55 + Math.sin(now * 30) * 0.3 : 1;
     this.drawSprite(ctx, set, frame, x, y, scale, flip, null, sx, sy, rot);
@@ -2425,6 +2445,8 @@ export class Rift {
 
 // Las habilidades del Necromancer y sus esqueletos (src/necromancer.js) se mezclan en la clase.
 Object.assign(Rift.prototype, necromancer);
+// Y las del Druida y sus formas (src/druida.js).
+Object.assign(Rift.prototype, druida);
 
 export function fmt(n) {
   if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';

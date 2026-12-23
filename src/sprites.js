@@ -54,6 +54,11 @@ export const ART = {
       ['......kkkk..kkkk', '.....kpPPPk.kmmMk', '....kpPPqPkkwkkmM', '....kPkkkkPkwk.km', '....kPkekekkwk..k', '....kpkkkkpkwk...', '...kpgPPPPgkwk...', '..kpPkbBbBkhhk...', '..kpPkBbBbPkwk...', '.khkPkbBbBkkwk...', '.kgkpwbwwbwkwk...', '..k.kpPgPppkwk...', '....kpPgPppkwk...', '..kpp..kg..ppk...', '..kdk......kdk...', '..kkk......kkk...'],
     ],
   },
+  // Druida: astas de ciervo, hombreras de hojas y cayado con cristal verde.
+  druida: {
+    pal: { k: K, a: '#8e6c48', H: '#5a3826', S: '#c88c64', e: '#8dffb0', L: '#66a542', l: '#417a34', b: '#333f55', w: '#735034', g: '#17884e', G: '#8dffb0' },
+    frames: [['.a...a....kkk..', '.aa.aa...kgGgk.', '..a.a..a.kgGgk.', '..akkkka..kwk..', '..kHHHHk..kwk..', '..kHeSek..kwk..', '..kHSSSk..kwk..', '.kLLHHLLk.kwk..', 'kLlLbbLlLkkwk..', '.klkbbbklSSwk..', '.kbkwwwkbkkwk..', '..kkllGkk.kwk..', '...kllGk..kwk..', '..kwk.kwk.kwk..', '..kkk.kkk..k...'], ['.a...a....kkk..', '.aa.aa...kgGgk.', '..a.a..a.kgGgk.', '..akkkka..kwk..', '..kHHHHk..kwk..', '..kHeSek..kwk..', '..kHSSSk..kwk..', '.kLLHHLLk.kwk..', 'kLlLbbLlLkkwk..', '.klkbbbklSSwk..', '.kbkwwwkbkkwk..', '..kkllGkk.kwk..', '...kllGk..kwk..', '...kwkwk..kwk..', '...kkkkk...k...'], ['.a...a....kkk..', '.aa.aa...kgGgk.', '..a.a..a.kgGgk.', '..akkkka..kwk..', '..kHHHHk..kwk..', '..kHeSek..kwk..', '..kHSSSk..kwk..', '.kLLHHLLk.kwk..', 'kLlLbbLlLkkwk..', '.klkbbbklSSwk..', '.kbkwwwkbkkwk..', '..kkllGkk.kwk..', '...kllGk..kwk..', '.kwk...kwkkwk..', '.kkk...kkk.k...']],
+  },
   // Gnarlo: necrófago encorvado de piel ocre.
   grunt: {
     pal: { k: K, o: '#8a5a32', O: '#b07a44', d: '#4e3020', r: '#ff3a2a', w: '#e8dcc0', c: '#d8d0b8' },
@@ -302,6 +307,7 @@ export const ART = {
 // Iconos de objetos (12x12). 't' y 'T' toman el color de la rareza.
 const ICONS = {
   guadana: ['...kkkkkkk..', '.kkMMMMMMwk.', 'kMMmkkkkkwk.', 'kMkk...kwwk.', 'kk.....kwk..', '......kwwk..', '......kwk...', '.....kttk...', '.....kwk....', '....kwwk....', '....kwk.....', '....kk......'],
+  cayado: ['......k..k..', '.....kwk.kwk', '.....kwktkwk', '.....kwtTtwk', '......kwtwk.', '.....kwwkk..', '....kwwk....', '...kwwk.....', '..kwwk......', '.kwwk.......', 'kwwk........', '.kk.........'],
   nudillera: ['............', '............', '...kkkkkkk..', '..kMkMkMkMk.', '..kmkmkmkmk.', '..kmmmmmmmk.', '...kttttTk..', '...kttttk...', '....ktttk...', '....kttk....', '.....kk.....', '............'],
   rifle: ['............', '............', '............', '.......kkkkk', 'kkkkkkkMMMMk', 'kwwwwkmmmmkk', 'kwwkkmtkkk..', 'kwk..ktk....', 'kk...kk.....', '............', '............', '............'],
   espada: ['..........kk', '.........kmk', '........kmMk', '.......kmMk.', '......kmMk..', '.....kmMk...', '.k..kmMk....', '.kkkmMk.....', '..kttk......', '.kwkkk......', 'kwk..k......', 'kk..........'],
@@ -340,6 +346,20 @@ const SKILL_ICONS = {
   shadowstep: { pal: { k: K, a: '#241a3c', b: '#5a4684', c: '#7dffc0' }, rows: ['....kkkk....', '...kbbbbk...', '..kbaaaabk..', '..kbacacbk..', '..kbaaaabk..', '.kbbaaaabk..', '.kbaaaaabbk.', 'kbaaaaaaabk.', 'kabakabaaak.', '.kkbk.kbkakk', '...k...k.kbk', '..........k.'] },
   raise: { pal: { k: K, a: '#1f7a64', b: '#46c08c', c: '#f2ebce', d: '#a89c7c' }, rows: ['...kkkkk....', '..kcccccck..', '.kcccccccck.', '.kckkcckkck.', '.kckbcckbck.', '.kcccckcccdk', '..kccccccdk.', '..kkckckckk.', '...kdkdkdk..', '.kkkkkkkkkk.', 'kabbbbbbbbak', '.kkkkkkkkkk.'] },
   detonate: { pal: { k: K, a: '#1f7a64', b: '#46e09c', c: '#f2ebce', d: '#e0fff0' }, rows: ['k....kk....k', 'kck..bb..kck', '.kck.bb.kck.', '..kkbddbkk..', '...bddddb...', '.bbddddddbb.', '.bbddddddbb.', '...bddddb...', '..kkbddbkk..', '.kck.bb.kck.', 'kck..bb..kck', 'k....kk....k'] },
+  thorn: { pal: { k: K, a: '#0f5a2e', b: '#4df08c', c: '#f4fff8', w: '#735034' }, rows: ['........kkk.', '.......kbbck', '......kbccbk', '...k..kbcbbk', '..kbk..kbbk.', '...k..kwkk..', '.....kwk....', '.k..kwk.....', 'kbkkwk......', '.kkwk.......', '.kwk........', '..k.........'] },
+  roots: { pal: { k: K, a: '#1c120c', w: '#5e4226', v: '#86653a', b: '#4df08c' }, rows: ['..kk.....kk.', '.kvvk...kvwk', '.kwkvk.kvkwk', '..kkwk.kwkk.', 'k..kwk.kwk..', 'bk.kvwkwvk.k', '.kkkwvwvwkkb', 'kvvkkwvwkkk.', 'kwkvwwvwwvvk', '.kkwwkwkwwkk', 'kbbbbbbbbbbk', '.kkkkkkkkkk.'] },
+  wildstep: { pal: { k: K, a: '#28542a', b: '#66a542', c: '#a2d45c' }, rows: ['........kkk.', '......kkccck', '....kkccbcbk', '...kccbcbbk.', '..kcbcbbbak.', '..kbcbbbak..', '.kbcbbaak...', '.kcbaakk....', 'kckkkk......', 'kk...kkkkk..', '..kkkcccck..', '.kccckkkk...'] },
+  grove: { pal: { k: K, a: '#0f5a2e', b: '#4df08c', c: '#f4fff8' }, rows: ['..k..k......', '.kbkkbk..k..', '.kbkkbk.kbk.', '.kbbbbkkbbk.', 'kbcbcbbbbbk.', 'kbbbbbbbbk..', '.kkbkkkbk...', '..kkk.kkk...', '.kkkkkkkkkk.', 'kabbbccbbbak', '.kaabbbbaak.', '..kkkkkkkk..'] },
+  shift: { pal: { k: K, a: '#28542a', b: '#66a542', c: '#f4fff8', g: '#4df08c' }, rows: ['....kkkkk...', '..kkgggggkk.', '.kggkkkkkggk', '.kgk.kk..kgk', 'kgk.kbbk..k.', 'kgkkbcbbkkk.', '.kkkbbcbkkgk', '..k.kbbbk.gk', 'kgk..kakkkgk', 'kggkkkkkggk.', '.kkgggggkk..', '...kkkkk....'] },
+  claw: { pal: { k: K, a: '#0f5a2e', b: '#4df08c', c: '#f4fff8' }, rows: ['...kk..kk..k', '..kbk.kbk.kb', '..kck.kck.kc', '.kbk.kbk.kbk', '.kck.kck.kck', 'kbk.kbk.kbk.', 'kck.kck.kck.', 'kck.kck.kck.', 'kbk.kbk.kbk.', 'kak.kak.kak.', '.kk..kk..kk.', '............'] },
+  stomp: { pal: { k: K, o: '#5e3a24', O: '#7e5232', c: '#e8e0cc', g: '#4df08c' }, rows: ['...kkkkkk...', '..kOOOOOOk..', '..koOOOOok..', '..koOOOook..', '.kooOOOOook.', '.koooooooook', 'kckckkckkckk', 'kkkkkkkkkkk.', 'g..kg..gk..g', '.gkg.kk.gkg.', 'kg..kg.gk.gk', '............'] },
+  bite: { pal: { k: K, b: '#7ad0f0', c: '#ffffff', r: '#8a3a56' }, rows: ['kkkkkkkkkkkk', 'kbbbbbbbbbbk', 'kckbkckbkckk', 'kckkkckkkckr', '.krrkkrrkkrr', '.rrrrrrrrrr.', '.rrrrrrrrrr.', 'rrkkrrkkrrk.', 'rkckkkckkkck', 'kkckbkckbkck', 'kbbbbbbbbbbk', 'kkkkkkkkkkkk'] },
+  frostburst: { pal: { k: K, a: '#2f78b8', b: '#8fdcf4', c: '#ffffff' }, rows: ['.....kk.....', 'k...kcbk...k', 'kck.kcbk.kck', '.kbkkcakkbk.', '..kbkcakbk..', 'kkkkbcbkkkkk', 'kccccccccbbk', 'kkkkbcbkkkkk', '..kbkcakbk..', '.kbkkcakkbk.', 'kck.kbak.kck', 'kk...kk...kk'] },
+  ram: { pal: { k: K, m: '#2a1a14', o: '#4e3626', h: '#ece4c8', g: '#4df08c', n: '#5a4438' }, rows: ['kk........kk', 'khk......khk', 'khhk.kk.khhk', '.khhkmmkhhk.', '..kkmmmmkk..', '..kmoomook..', '..kogoogok..', '..koooooook.', '...knnnnk...', '...knkknk...', '...kmnnmk...', '....kmmk....'] },
+  rock: { pal: { k: K, a: '#4a4a56', b: '#7c7c8a', c: '#d8d8e0', w: '#5a4430', v: '#8a6a48' }, rows: ['.......kk...', '......kck...', '.....kcbk...', '.k...kcak...', 'kck.kcbak...', 'kbk.kcbak.k.', 'kbakkcbakkck', 'kbakcbbakcbk', 'kbakcbaakcak', 'kwvwwvwwvwwk', '.kwwvwwvwwk.', '..kkkkkkkk..'] },
+  form_oso: { pal: { k: K, o: '#5e3a24', O: '#7e5232', l: '#c89a66', g: '#4df08c', n: '#120a08' }, rows: ['.kk......kk.', 'kOOk.kk.kOOk', 'kOokkOOkkoOk', '.kkOOggOOkk.', '..kOOggOOk..', '.kOgOOOOgOk.', '.kOOOOOOOOk.', '.kOOllllOOk.', '..kOlnnlOk..', '..kkllllkk..', '....kkkk....', '............'] },
+  form_lobo: { pal: { k: K, s: '#94b8d8', S: '#e6f4fc', i: '#3a8ad0', n: '#16202e' }, rows: ['.k........k.', 'kSk......kSk', 'kSsk.kk.ksSk', 'kSsskSSkssSk', 'kSSSSSSSSSSk', 'kSiSSSSSSiSk', 'ksSiSSSSiSsk', '.ksSSSSSSsk.', '..ksSnnSsk..', '...ksSSsk...', '....kSSk....', '.....kk.....'] },
+  form_bisonte: { pal: { k: K, m: '#2a1a14', o: '#6c4d32', h: '#ece4c8', g: '#4df08c', n: '#5a4438' }, rows: ['kk........kk', 'khk.kkkk.khk', 'khhkmmmmkhhk', '.khkmmmmkhk.', '..kommmmok..', '..kogmmgok..', '..koommook..', '...konnok...', '...knnnnk...', '...knkknk...', '....kmmk....', '....kmk.....'] },
   potion: { pal: { k: K, a: '#900818', b: '#ff3050', c: '#ffc0c8', g: '#a8a0b0', w: '#6b4a2a' }, rows: ['....kkkk....', '....kwwk....', '....kggk....', '...kg..gk...', '..kgbbbbgk..', '.kgbbcbbbgk.', '.kgbcbbbbgk.', '.kgbbbbbagk.', '.kgabbbaagk.', '..kgaaaagk..', '...kkkkkk...'] },
 };
 export function skillIcon(id) {
@@ -415,7 +435,7 @@ export const sprName = (cls) => (cls === 'arcanista' || !cls ? 'player' : cls);
 const iconCache = {};
 
 // Sprites base y variantes de color (élites y altares). El generador de arte (tools/build-art.mjs) usa la misma lista.
-export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'necromancer', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'sucubo', 'necro', 'caballero', 'mandoble', 'jaula', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
+export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'necromancer', 'druida', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'sucubo', 'necro', 'caballero', 'mandoble', 'jaula', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
 export const VARIANTS = {
   grunt_marcado: ['grunt', { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' }],
   archer_marcado: ['archer', { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' }],
@@ -478,7 +498,7 @@ export async function loadArt(base = 'assets/') {
       // Animaciones de jefes: ba_<sprite>_<animación> (por ejemplo ba_demonio_fly).
       const ba = name.match(/^ba_([a-z]+)_([a-z]+)$/);
       if (ba) { ((SPR.banim[ba[1]] = SPR.banim[ba[1]] || {}))[ba[2]] = setFromFrames(cut(m)); continue; }
-      const mm = name.match(/^(player|centinela|gunner|monje|necromancer)_(idle|walk|attack)$/);
+      const mm = name.match(/^(player|centinela|gunner|monje|necromancer|druida|oso|lobo|bisonte)_(idle|walk|attack|special)$/);
       if (mm) { (SPR.anim[mm[1]] = SPR.anim[mm[1]] || {})[mm[2]] = setFromFrames(cut(m)); continue; }
       if (SPR[name]) SPR[name] = setFromFrames(cut(m));
     }
@@ -553,7 +573,7 @@ export async function loadItemArt(base = 'assets/') {
   }
 }
 const RARITY_TINT = { comun: '#cfcfcf', magico: '#6a8cff', raro: '#f2e04a', mitico: '#e05cff', primigenio: '#ff4d5e' };
-const itemArt = (slot, cls) => (slot === 'arma' ? ({ centinela: 'espada', gunner: 'rifle', monje: 'nudillera', necromancer: 'guadana' }[cls] || slot) : slot);
+const itemArt = (slot, cls) => (slot === 'arma' ? ({ centinela: 'espada', gunner: 'rifle', monje: 'nudillera', necromancer: 'guadana', druida: 'cayado' }[cls] || slot) : slot);
 // Lienzo del icono de un objeto (o null si el arte no cargó).
 export function itemTile(slot, rarity, cls) {
   return (SPR.items && SPR.items[`${itemArt(slot, cls)}_${rarity}`]) || null;

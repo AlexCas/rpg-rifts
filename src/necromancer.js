@@ -292,7 +292,7 @@ export const necromancer = {
     ctx.save();
     ctx.globalAlpha = Math.min(1, pr.life * 5);
     ctx.translate(pr.x, pr.y); ctx.rotate(Math.atan2(pr.vy, pr.vx));
-    if (!drawFx(ctx, 'nwave', Math.floor(now * 14) % 4, 0, 0, pr.r / 10)) { ctx.fillStyle = pr.color; ctx.fillRect(-4, -pr.r, 8, pr.r * 2); }
+    if (!drawFx(ctx, pr.wfx || 'nwave', Math.floor(now * 14) % 4, 0, 0, pr.r / 10)) { ctx.fillStyle = pr.color; ctx.fillRect(-4, -pr.r, 8, pr.r * 2); }
     ctx.restore();
   },
 };

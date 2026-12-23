@@ -444,3 +444,10 @@ button.up-card:hover, button.up-card:focus-visible { background: #33264a; box-sh
 .skill[data-n]::after { content: attr(data-n); position: absolute; right: 2px; top: 0; font-family: var(--ui); font-weight: bold; font-size: 13px; color: #7dffc0; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .skill[data-n="0"]::after { color: #6a7a74; }
 .skill.idle .icon { opacity: 0.35; }
+
+/* Druida: elección de la forma animal en su rama de talentos. */
+.forms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+.forms button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; font-size: 13px; opacity: 0.65; }
+.forms button.on { opacity: 1; box-shadow: inset 0 -3px 0 #17111f, 0 0 0 2px var(--bc); color: var(--bc); }
+.forms button:disabled { opacity: 0.3; }
+.forms img { width: 36px; height: 36px; image-rendering: pixelated; }

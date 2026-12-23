@@ -169,6 +169,20 @@ export const CLASSES = {
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
     ],
   },
+  // El Druida pelea a distancia como humano y cuerpo a cuerpo como animal (ver druida.js y FORMS en talents.js).
+  druida: {
+    name: 'Druida', role: 'Cambiaformas', hybrid: true,
+    desc: 'Lanza espinas y atrapa con raíces a media distancia, y se transforma en oso, lobo ártico o bisonte según la rama de talentos que elija. Cada animal tiene su propio combo.',
+    lifeMult: 1.3, armorMult: 1.25, baseAps: 2.2, basicCoef: 1.05, autoRange: 360,
+    skills: [
+      { id: 'thorn', key: 'Clic izq.', name: 'Espina Viva', cd: 0 },
+      { id: 'roots', key: 'Clic der.', name: 'Raíces Voraces', cd: 4 },
+      { id: 'wildstep', key: 'Espacio', name: 'Paso Silvestre', cd: 3.2 },
+      { id: 'grove', key: 'Q', name: 'Pozo del Bosque', cd: 8 },
+      { id: 'shift', key: 'E', name: 'Cambio de Forma', cd: 5 },
+      { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
+    ],
+  },
 };
 
 // Fervor del Monje: cargas que da cada golpe de Puño Radiante y que gastan Palma y Campana.

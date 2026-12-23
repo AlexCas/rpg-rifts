@@ -2,6 +2,7 @@
 // profundidad desbloqueada, mejores tiempos, equipo e inventario. Nada se comparte.
 import { starterGear, validItem, PARAGON } from './loot.js';
 import { CLASSES } from './config.js';
+import { FORMS } from './talents.js';
 import { parseGemKey } from './gemas.js';
 
 const KEY = 'rpg-rifts-profile-v1';
@@ -135,7 +136,7 @@ function validCharacter(ch, cls) {
   return ch.cls === cls && num(ch.level, 1) && num(ch.maxLevel, 1) && num(ch.xp) && num(ch.unspent) && num(ch.gold) && num(ch.runs)
     && ch.paragon && Object.keys(PARAGON).every((k) => num(ch.paragon[k]))
     && ch.best && [ch.paragon, ch.best, ch.talents, ch.orbs, ch.ancients, ch.tormentBest, ch.gems].every(nums)
-    && (ch.torment === undefined || num(ch.torment)) && nums(ch.horde)
+    && (ch.torment === undefined || num(ch.torment)) && (ch.spec === undefined || Object.hasOwn(FORMS, ch.spec)) && nums(ch.horde)
     && num(ch.rough) && Object.keys(ch.gems).every(parseGemKey)
     && (ch.gemShop === undefined || (num(ch.gemShop.p) && Array.isArray(ch.gemShop.sold) && ch.gemShop.sold.every((i) => num(i))))
     && ch.inventory.every(validItem)
