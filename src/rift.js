@@ -87,6 +87,14 @@ export class Rift {
     this.computeFlow();
   }
 
+  // Cambio de equipo, talentos o Ascensión a mitad de la partida. Conserva el porcentaje de vida: cambiar no cura.
+  setStats(stats) {
+    const p = this.player;
+    p.hp *= stats.maxHp / p.maxHp;
+    p.maxHp = stats.maxHp;
+    this.st = stats;
+  }
+
   // Puntos de extensión (el Asalto a los antiguos los sustituye).
   // Multiplicador de daño de las criaturas y el Heraldo de esta grieta.
   enemyDmgMult() { return RIFT_DMG; }
