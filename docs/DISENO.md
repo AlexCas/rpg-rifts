@@ -18,7 +18,8 @@ ARPG web de descensos contra reloj: entrar a una grieta de la profundidad elegid
 | Jefe final | Heraldo de la Grieta |
 | Progresión infinita | Rangos y puntos de Ascensión |
 | Potenciadores temporales | Altares de Ira, Viento, Égida y Tormenta |
-| Rarezas | Común, Encantado, Excepcional, Mítico, Primigenio |
+| Rarezas | Común, Encantado, Excepcional, Mítico, Único, Primigenio |
+| Sets de Únicos | Colmillo de Umbra, Vigilia de los Velados, Viento del Umbral, Coro de las Grietas |
 | Élites | Marcados (grupo de 4) y Jefes de manada con nombre y secuaces |
 | Afijos de élite | Veloz, Pétreo, Ascua, Escarcha, Sanguíneo, Volátil, Égida |
 | Criaturas (Osario) | Gnarlo, Larva del pozo, Osario tirador, Cornúpeta |
@@ -129,6 +130,12 @@ Talentos: dos ramas comunes y la de la forma elegida. Solo se puede tener una fo
 - Lobo ártico: daño, velocidad de ataque, ◆ Escarcha contagiosa, daño de frío, daño a criaturas ralentizadas o heladas y ◆ Ventisca (Explosión Gélida también congela 1.2 s).
 - Bisonte: daño, distancia de la embestida, ◆ Falla (dos piedras más al 60%), daño de la piedra, recarga por golpe y ◆ Imparable (25% menos de daño recibido y 15% más de daño durante 2.5 s).
 
+## Sets de objetos Únicos
+
+Los Únicos cambian el poder mítico por la pertenencia a un set, con efectos a 2, 4 y 6 piezas. Cada set existe en las 7 ranuras: caben 6, 4+2 o 2+2+2, y siempre queda una ranura para un Mítico o Primigenio. Los números y textos están en `src/sets.js`; el README tiene la tabla.
+
+Balance: una simulación (objetos de nivel 30, sin talentos, contra el Heraldo y contra una manada de 14) comparó 6 Únicos de un set y 1 Mítico con 7 Míticos de poder al azar. Entre clases, Colmillo queda en 0.7–1.1 del daño contra el jefe; Viento, en 0.7–1.2; Coro, en 0.6–1.1 contra el jefe y 1.2–1.4 contra la manada; Vigilia hace menos daño (0.5–0.7 y 0.8–0.9) a cambio de aguante. Los números de la primera propuesta quedaban muy por debajo de los poderes míticos y se subieron.
+
 ## Atributos de rol
 
 Dos atributos de objeto valen mucho para una clase y poco para la otra, para que el encantamiento tenga decisiones de rol. En la ficha del objeto llevan la etiqueta de la clase a la que favorecen.
@@ -151,7 +158,6 @@ La pestaña Transferir pasa las mejoras (+N) de un objeto a otro del mismo tipo,
 
 - **Más clases** y variantes de cada habilidad (glifos) para dar identidad a las builds.
 - **Fragmentos de Umbra** que se mejoran al sellar una grieta, como recompensa alternativa a desbloquear profundidades.
-- **Conjuntos** de 2/4/6 piezas con bonificaciones multiplicativas grandes para dar identidad a las builds.
 - **Forja del Velo**: desechar objetos da materiales para comprar objetos al azar o extraer poderes míticos.
 - **Tablas de clasificación** por nivel y tiempo (requiere un backend pequeño).
 - **Audio** y animaciones de ataque y muerte para cada criatura.
@@ -167,6 +173,7 @@ src/config.js   constantes, escalado, monstruos, afijos, altares, habilidades
 src/map.js      generación de cuevas
 src/loot.js     objetos, afijos, poderes, cálculo de estadísticas
 src/rift.js     simulación y render de la grieta (jugador, IA, Heraldo, peligros)
+src/sets.js     sets de los objetos Únicos y sus efectos en combate
 src/sprites.js  pixel art: sprites, iconos y texturas
 src/save.js     perfil y experiencia en localStorage
 src/main.js     entrada, bucle principal, HUD y ciudad

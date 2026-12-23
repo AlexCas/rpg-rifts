@@ -2,6 +2,7 @@
 import { scale, CLASSES } from './config.js';
 import { tr, specOf } from './talents.js';
 import { rollSocket, activeGems, validGem } from './gemas.js';
+import { SETS, SC, setCounts, validSet } from './sets.js';
 
 export const SLOTS = {
   arma: 'Arma', casco: 'Casco', pecho: 'Pechera', guantes: 'Guantes',
@@ -13,6 +14,8 @@ export const RARITY = {
   magico: { name: 'Encantado', color: '#6a8cff', affixes: 2, mult: 1 },
   raro: { name: 'Excepcional', color: '#f2e04a', affixes: 4, mult: 1.1 },
   mitico: { name: 'Mítico', color: '#e05cff', affixes: 5, mult: 1.25 },
+  // Los Únicos no llevan poder mítico: pertenecen a un set (ver sets.js).
+  unico: { name: 'Único', color: '#3fe0a0', affixes: 5, mult: 1.4 },
   primigenio: { name: 'Primigenio', color: '#ff4d5e', affixes: 5, mult: 1.6 },
 };
 
@@ -89,6 +92,8 @@ const rnd = (min, max) => min + Math.random() * (max - min);
 let uid = Date.now();
 
 export const isMythic = (r) => r === 'mitico' || r === 'primigenio';
+// Botín valioso: con haz de luz en el suelo y fuera del «marcar todo» de la tienda.
+export const isPrized = (r) => isMythic(r) || r === 'unico';
 
 export function rollRarity(bonus = 0) {
   const r = Math.random();
@@ -132,12 +137,30 @@ export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
   if (isMythic(rarity)) {
     item.power = pick(Object.keys(POWERS));
     item.name = pick(W ? W.leg : LEG_NAMES[slot]);
+  } else if (rarity === 'unico') {
+    putSet(item, pick(Object.keys(SETS)));
   } else if (rarity === 'comun') {
     item.name = W ? W.worn : `${BASE[slot]} gastada`;
   } else {
     item.name = `${W ? W.base : BASE[slot]} ${pick(PREFIX).toLowerCase()}`;
   }
   return item;
+}
+
+// ---------- Únicos ----------
+// Pone la pieza en un set y le da su nombre («Capucha del Viento del Umbral»).
+export function putSet(it, set) {
+  const W = it.slot === 'arma' && WEAPONS[it.cls];
+  it.set = set;
+  it.name = `${W ? W.base : BASE[it.slot]} ${SETS[set].de} ${SETS[set].name}`;
+}
+// Solo caen de los antiguos, en cualquier ranura (no solo la del antiguo) para que se puedan reunir 6 piezas.
+export const UNIQUE_CHANCE = (t) => Math.min(1, 0.12 + 0.02 * t); // 12% sin Tormento, +2% por nivel
+export const UNIQUE_ORB_CHANCE = 0.3; // Susurro único, también de los antiguos
+export const makeUnique = (ilvl, cls) => makeItem(pick(Object.keys(SLOTS)), ilvl, 'unico', cls);
+// La encantadora cambia el set de la pieza por otro al azar.
+export function changeSet(it) {
+  putSet(it, pick(Object.keys(SETS).filter((k) => k !== it.set)));
 }
 
 export function rollItem(ilvl, rarityBonus = 0, cls = 'arcanista') {
@@ -174,6 +197,7 @@ export const ORBS = {
   magico: { name: 'Susurro encantado', color: RARITY.magico.color },
   raro: { name: 'Susurro exaltado', color: RARITY.raro.color },
   mitico: { name: 'Susurro mítico', color: RARITY.mitico.color },
+  unico: { name: 'Susurro único', color: RARITY.unico.color },
   primigenio: { name: 'Susurro primigenio', color: RARITY.primigenio.color },
 };
 // Probabilidad de que una criatura normal de la grieta suelte cada Susurro (los primigenios no caen aquí).
@@ -231,7 +255,7 @@ export const effMin = (it) => Math.round(it.min * baseMult(it));
 export const effMax = (it) => Math.round(it.max * baseMult(it));
 export const effArmor = (it) => Math.round((it.baseArmor || 0) * baseMult(it));
 
-const RARITY_COST = { comun: 0.6, magico: 1, raro: 1.6, mitico: 3, primigenio: 4.5 };
+const RARITY_COST = { comun: 0.6, magico: 1, raro: 1.6, mitico: 3, unico: 3.5, primigenio: 4.5 };
 export const goldScale = (L) => Math.pow(1.15, L - 1);
 export function upgradeCost(it) {
   const n = (it.up || 0) + 1;
@@ -292,6 +316,7 @@ export function validItem(it) {
   if (!it || typeof it !== 'object' || !num(it.id) || !num(it.ilvl) || typeof it.name !== 'string') return false;
   if (!Object.hasOwn(SLOTS, it.slot) || !Object.hasOwn(RARITY, it.rarity) || !opt(it.up) || !opt(it.baseArmor)) return false;
   if (it.slot === 'arma' && !((it.cls === undefined || Object.hasOwn(CLASSES, it.cls)) && num(it.min) && num(it.max))) return false;
+  if ((it.rarity === 'unico') !== (it.set !== undefined) || (it.set !== undefined && !validSet(it.set))) return false;
   if (it.power && !Object.hasOwn(POWERS, it.power)) return false;
   if (it.gem !== undefined && !(it.socket && validGem(it.gem))) return false;
   return Array.isArray(it.affixes) && it.affixes.every((a) => a && num(a.v) && AFFIXES.some((x) => x.id === a.id));
@@ -324,6 +349,7 @@ export function computeStats(profile, equipped = profile.equipped) {
   st.talents = T;
   if (profile.cls === 'druida') st.spec = specOf(profile);
   st.gems = activeGems(equipped);
+  st.sets = setCounts(equipped);
   const C = CLASSES[profile.cls || 'arcanista'];
   for (const slot of Object.keys(SLOTS)) {
     const it = equipped[slot];
@@ -333,6 +359,11 @@ export function computeStats(profile, equipped = profile.equipped) {
     for (const a of it.affixes) st[a.id] += effAffix(it, a).v;
     if (it.power) st.powers.add(it.power);
   }
+  // Sets: los efectos de 2 piezas.
+  const pair = (id) => (st.sets[id] || 0) >= 2;
+  if (pair('colmillo')) st.critDmg += SC.critDmg;
+  if (pair('viento')) st.ms += SC.ms;
+  if (pair('coro')) st.area += SC.area;
   const p = profile.paragon;
   // Talentos pasivos que cambian estadísticas.
   st.aspd += 5 * tr(T, 'v1') + 5 * tr(T, 's2') + 20 * tr(T, 'r6') + 5 * tr(T, 'g1') + 5 * tr(T, 'p1') + 5 * tr(T, 'n2');
@@ -346,7 +377,7 @@ export function computeStats(profile, equipped = profile.equipped) {
   st.dmg += p.dmg * PARAGON.dmg.per;
   st.crit += Math.min(p.crit, PARAGON.crit.cap) * PARAGON.crit.per;
   st.critDmg += p.critDmg * PARAGON.critDmg.per;
-  st.maxHp = Math.round(C.lifeMult * (100 + st.life) * (1 + (p.life * PARAGON.life.per + 6 * tr(T, 'b2')) / 100) * (1 + 0.04 * (profile.level - 1)));
+  st.maxHp = Math.round(C.lifeMult * (100 + st.life) * (1 + (p.life * PARAGON.life.per + 6 * tr(T, 'b2')) / 100) * (pair('vigilia') ? 1 + SC.life / 100 : 1) * (1 + 0.04 * (profile.level - 1)));
   st.crit = Math.min(st.crit, 75);
   st.cdr = Math.min(st.cdr, 50);
   st.dodge = Math.min(st.dodge, 30);

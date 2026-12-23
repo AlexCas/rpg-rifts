@@ -4,11 +4,12 @@ import {
   scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE, RIFT_DMG, LEECH,
 } from './config.js';
 import { generateMap } from './map.js';
-import { rollItem, armorReduction, RARITY, isMythic, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
+import { rollItem, armorReduction, RARITY, isPrized, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
 import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTileOf, orbTile, ctx2d, makeCanvas } from './sprites.js';
 import { gemValue } from './gemas.js';
 import { necromancer } from './necromancer.js';
 import { druida } from './druida.js';
+import { setFx, SC, SETS } from './sets.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -321,6 +322,7 @@ export class Rift {
     if (this.flowT <= 0) { this.computeFlow(); this.flowT = 0.35; }
     this.updatePlayer(dt);
     this.updateGemFx(dt);
+    this.updateSets(dt);
     this.updateMinions(dt);
     this.updateDruid(dt);
     this.updateMonsters(dt);
@@ -478,7 +480,7 @@ export class Rift {
       if (inp.mouse.right && p.cd.laser <= 0 && !p.laserCast) { p.laserCharge = Math.min(1.2, (p.laserCharge || 0) + dt); want[1] = false; }
       else if (p.laserCharge > 0) { if (!inp.mouse.right) { want[1] = true; ctx.charge = p.laserCharge; } p.laserCharge = 0; }
     }
-    const aspdMult = (p.buffs.viento > 0 ? 1.4 : 1) * (this.cls === 'gunner' && p.buffs.fury > 0 ? 1.6 + 0.1 * this.tal('g5') : 1) * this.formAps();
+    const aspdMult = (p.buffs.viento > 0 ? 1.4 : 1) * (this.cls === 'gunner' && p.buffs.fury > 0 ? 1.6 + 0.1 * this.tal('g5') : 1) * (p.windT > 0 ? SC.wind.aspd : 1) * this.formAps();
     this.C.skills.forEach((sk, i) => {
       if (!want[i] || p.cd[sk.id] > 0 || p.leap || p.charge) return;
       if (p.rooted > 0 && (i === 2 || sk.id === 'bell')) return;
@@ -488,6 +490,7 @@ export class Rift {
       const from = { x: p.x, y: p.y };
       this.useSkill(sk.id, ctx);
       this.gemCast(i, sk.id, aim, from);
+      this.setCast(i, from);
     });
     // Láser en preparación: se dispara al terminar el tiempo de lanzamiento.
     if (p.laserCast) {
@@ -997,7 +1000,7 @@ export class Rift {
     this.effects.push({ kind: 'fx', name, x, y, scale: (r * 2) / (set.w - 4), t: life, max: life, ...opts });
     return true;
   }
-  // kind: 'proj' (proyectil) o 'melee' (cuerpo a cuerpo), para los atributos de rol.
+  // kind: 'proj' (proyectil) o 'melee' (cuerpo a cuerpo), para los atributos de rol; 'herida' (set Colmillo) no hace críticos.
   rollDamage(coef, m, area, kind) {
     const st = this.st, p = this.player;
     let d = rand(st.min, st.max) * coef * (1 + st.dmg / 100) * (st.dmgMult || 1);
@@ -1017,9 +1020,10 @@ export class Rift {
     if (m.mark > 0) d *= 1.15 + 0.05 * this.tal('j4');
     if (this.tal('p5') && p.fervor >= FERVOR_MAX) d *= 1 + 0.05 * this.tal('p5');
     if (p.sunT > 0) d *= 1 + this.gem('citrino') / 100;
+    d *= this.setDamage(m);
     if (p.buffs.ira > 0) d *= 5;
     const critChance = st.crit + (m.frozen > 0 ? 6 * this.tal('e5') : 0);
-    const crit = Math.random() < critChance / 100;
+    const crit = kind !== 'herida' && Math.random() < critChance / 100;
     if (crit) d *= 1 + st.critDmg / 100;
     return { amount: d, crit, kind };
   }
@@ -1049,6 +1053,7 @@ export class Rift {
     m.aggro = true;
     if (!opts.quiet) this.text(m.x + rand(-8, 8), m.y - m.r - 6, fmt(amount), crit ? '#ffd23a' : '#ffffff', crit ? 17 : 13);
     if (m.hp <= 0) this.killMonster(m);
+    this.setHit(m, crit, kind);
   }
 
   killMonster(m) {
@@ -1180,6 +1185,7 @@ export class Rift {
       this.text(p.x + rand(-6, 6), p.y - 40, 'Bloqueado', '#ffe8a0', 12);
     }
     d *= 1 - (this.st.dr || 0) / 100;
+    if (p.windT > 0) d *= 1 - SC.wind.dr;
     if (p.form) d *= this.formGuard();
     // Guardia de hueso (c3): cada esqueleto en pie amortigua los golpes.
     if (this.tal('c3')) d *= 1 - 0.03 * this.minions.length;
@@ -1212,6 +1218,7 @@ export class Rift {
     }
     if (d >= 1) this.text(p.x + rand(-6, 6), p.y - 26, `-${fmt(d)}`, '#ff4a4a', 13);
     if (p.hp <= 0) this.playerDies();
+    else this.setHurt(d);
   }
 
   // Morir expulsa de la grieta: se sale con lo recogido hasta ahora.
@@ -1252,7 +1259,7 @@ export class Rift {
         m.burnTick = (m.burnTick || 0) - dt;
         if (m.burnTick <= 0) {
           m.burnTick = 0.5;
-          this.damageMonster(m, { amount: m.burnDps * 0.5, crit: false }, { kb: 0, quiet: true });
+          this.damageMonster(m, { amount: m.burnDps * 0.5, crit: false, kind: 'quema' }, { kb: 0, quiet: true });
           this.text(m.x + rand(-8, 8), m.y - m.r - 6, fmt(m.burnDps * 0.5), '#ff9a40', 11);
           if (m.hp <= 0) continue;
         }
@@ -1988,7 +1995,7 @@ export class Rift {
         }
       } else {
         const R = RARITY[d.item.rarity];
-        if (isMythic(d.item.rarity)) {
+        if (isPrized(d.item.rarity)) {
           const grd = ctx.createLinearGradient(d.x, d.y - 160, d.x, d.y);
           grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, R.color + 'aa');
           ctx.fillStyle = grd; ctx.fillRect(d.x - 6, d.y - 160, 12, 160);
@@ -2005,6 +2012,18 @@ export class Rift {
         ctx.fillStyle = '#000'; ctx.fillText(d.item.name, d.x + 1, ny + 1);
         ctx.fillStyle = R.color; ctx.fillText(d.item.name, d.x, ny);
       }
+    }
+
+    // Sombra del set Viento: silueta quieta que se apaga en su último segundo.
+    if (this.shade) {
+      const s = this.shade, A = SPR.anim && SPR.anim[sprName(this.cls)];
+      ctx.save();
+      ctx.globalAlpha = 0.25; ctx.fillStyle = SETS.viento.color;
+      ctx.beginPath(); ctx.ellipse(s.x, s.y + 9, 20, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = Math.min(1, s.t) * (0.55 + 0.1 * Math.sin(now * 6));
+      if (A) this.drawSprite(ctx, A.idle, 0, s.x, s.y + 15, CLASS_SCALE, s.flip, 'ice');
+      else this.drawSprite(ctx, SPR[sprName(this.cls)], 1, s.x, s.y + 12, 3, s.flip, 'ice');
+      ctx.restore();
     }
 
     // Entidades ordenadas por profundidad (y)
@@ -2115,6 +2134,16 @@ export class Rift {
           const fxp = m.x + Math.sin(now * 7 + k * 2.1 + m.seed) * m.r * 0.6;
           const fyp = top + (feet - top) * (0.3 + 0.2 * k) - ((now * 40 + k * 13) % 14);
           ctx.fillRect(Math.round(fxp) - 2, Math.round(fyp) - 2, 4, 4);
+        }
+      }
+      if (m.wounds && m.wounds.length) {
+        // Heridas del set Colmillo: un tajo por herida abierta.
+        for (let k = 0; k < m.wounds.length; k++) {
+          const wx = Math.round(m.x) + (k - 1) * 8, wy = Math.round(top + (feet - top) * 0.5) - 6;
+          for (let j = 0; j < 4; j++) {
+            ctx.fillStyle = '#2a0808'; ctx.fillRect(wx - j * 2 - 1, wy + j * 4 - 1, 5, 6);
+            ctx.fillStyle = SETS.colmillo.color; ctx.fillRect(wx - j * 2, wy + j * 4, 3, 4);
+          }
         }
       }
       if (m.mark > 0) {
@@ -2447,6 +2476,8 @@ export class Rift {
 Object.assign(Rift.prototype, necromancer);
 // Y las del Druida y sus formas (src/druida.js).
 Object.assign(Rift.prototype, druida);
+// Y los efectos de los sets de objetos Únicos (src/sets.js).
+Object.assign(Rift.prototype, setFx);
 
 export function fmt(n) {
   if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';

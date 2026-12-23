@@ -140,7 +140,7 @@ El **Joyero** está al norte del campamento. Su código está en `src/gemas.js` 
 
 - **Gemas en bruto** (`profile.rough`): moneda que solo se gana en la Horda sin fin. Cada clase tiene las suyas.
 - **Tienda**: 5 gemas distintas que cambian cada 30 minutos de reloj, también con el juego cerrado; recargar no las cambia. Calidades menor (40), mayor (100) y radiante (220).
-- **Engarces**: desde los objetos excepcionales (dorados), algunos caen con un engarce: 12% de los excepcionales, 18% de los míticos y 25% de los primigenios (`SOCKET_CHANCE`). El icono lleva una montura dorada en la esquina, vacía o con el color de su gema.
+- **Engarces**: desde los objetos excepcionales (dorados), algunos caen con un engarce: 12% de los excepcionales, 18% de los míticos y de los únicos y 25% de los primigenios (`SOCKET_CHANCE`). El icono lleva una montura dorada en la esquina, vacía o con el color de su gema.
 - **Engarzar** es gratis; sacar una gema cuesta 10 gemas en bruto y no se rompe. Al vender un objeto, su gema vuelve a la bolsa. Las gemas iguales no se acumulan: cuenta la mejor.
 
 | Gema | Habilidad | Efecto nuevo |
@@ -156,9 +156,24 @@ El **Joyero** está al norte del campamento. Su código está en `src/gemas.js` 
 
 Los efectos valen en las grietas y contra los antiguos; en la Horda no, porque allí el equipo no cuenta.
 
+## Objetos Únicos y sets
+
+Calidad entre el Mítico y el Primigenio: 5 atributos, sin poder mítico, y cada pieza pertenece a uno de 4 sets. Los efectos se encienden con 2, 4 y 6 piezas y se acumulan. El código y los números (`SC`) están en `src/sets.js`.
+
+| Set | 2 piezas | 4 piezas | 6 piezas |
+|---|---|---|---|
+| **Colmillo de Umbra** | +40% daño crítico | Cada crítico abre una herida: 400% del daño del arma en 3 s, hasta 3 por criatura | +25% de daño a la criatura por cada herida abierta |
+| **Vigilia de los Velados** | +15% vida máxima | Al perder un 25% de la vida, escudo del 30% durante 5 s (recarga 8 s) | Con escudo, +80% de daño; al acabarse estalla: 800% del daño del arma |
+| **Viento del Umbral** | +10% velocidad de movimiento | Tras la habilidad de movilidad: +50% velocidad de ataque y 15% menos de daño recibido, 3 s | La movilidad deja una sombra 4 s que dispara: 120% del daño del arma cada 0.4 s |
+| **Coro de las Grietas** | +20% daño de área | Cada muerte reduce 0.3 s los enfriamientos (máximo 1.5 s por segundo); contra jefes, cada 8 golpes | Cada habilidad con enfriamiento lanza una onda sobre la criatura más cercana: 125% del daño del arma |
+
+- **Dónde caen**: solo de los antiguos, en cualquier ranura y al nivel del resto de su botín. Cada victoria da uno con un 12% de probabilidad, +2% por nivel de Tormento (`UNIQUE_CHANCE`).
+- **Susurro único**: 30% de cada antiguo vencido, con cualquier Tormento. La encantadora lo gasta para cambiar un atributo de un Único o para cambiar su set por otro al azar.
+- En la Horda sin fin los sets no cuentan. Los iconos son los de los míticos con el color del set (`recolor` en `src/sprites.js`).
+
 ## Susurros y encantadora
 
-Los **Susurros** son orbes con cinco calidades, una por rareza de objeto: común, encantado, exaltado, mítico y primigenio. Se apilan aparte del inventario (fila «Susurros» bajo el inventario) y no ocupan casillas.
+Los **Susurros** son orbes con seis calidades, una por rareza de objeto: común, encantado, exaltado, mítico, único y primigenio. Se apilan aparte del inventario (fila «Susurros» bajo el inventario) y no ocupan casillas.
 
 - **Grietas**: cada criatura tiene una probabilidad baja de soltar uno, menor cuanto mejor la calidad (común 1.2%, encantado 0.5%, exaltado 0.2%, mítico 0.06%); los élites la multiplican (campeón x5, raro x10) y el Heraldo suelta 2 garantizados.
 - **Antiguos**: sueltan 2 de calidad al azar y, con un 50%, uno **primigenio**: los primigenios solo caen aquí.
