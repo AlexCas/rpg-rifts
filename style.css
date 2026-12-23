@@ -117,6 +117,11 @@ canvas#game, #touch, #touch * { touch-action: none; -webkit-tap-highlight-color:
 .tb-s6 .key, .tb-s5 .key, .tb-s4 .key, .tb-s3 .key, .tb-s2 .key, .tb-s1 .key { bottom: -15px; }
 .tb-s6 .key { left: -14px; right: -14px; bottom: auto; top: 100%; line-height: 1; } /* nombre largo: dos líneas debajo */
 #tpause { position: absolute; left: 12px; top: 12px; width: 44px; height: 44px; padding: 0; pointer-events: auto; font-family: var(--ui); font-weight: bold; }
+#tportal { position: absolute; left: 12px; top: 116px; width: 44px; height: 44px; padding: 0; pointer-events: auto; display: grid; place-items: center; }
+#tportal img { width: 36px; height: 36px; image-rendering: pixelated; pointer-events: none; }
+#tportal.on { border-color: #46d8c8; box-shadow: 0 0 10px #46d8c8; }
+body.horde #tportal { display: none; }
+#portal-note { border: 2px solid #1a8a90; background: #08222a; color: #b8fff4; font-size: 14px; padding: 6px 10px; margin-bottom: 10px; }
 
 body.touch #skillbar { display: none; }
 body.touch #hud-bottom { left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); transform: none; pointer-events: none; }
@@ -222,7 +227,7 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
 #camp-hint { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); font-size: 15px; color: #e6dccb; text-shadow: 2px 2px 0 #000; white-space: nowrap; }
 #camp-hint kbd { background: #241c2e; border: 1px solid #4a3a5e; padding: 0 6px; color: #f0d9a8; }
 #camp-act { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); pointer-events: auto; font-size: 18px; }
-#touch.in-camp #touch-btns, #touch.in-camp #tpause { display: none; }
+#touch.in-camp #touch-btns, #touch.in-camp #tpause, #touch.in-camp #tportal { display: none; }
 #touch.in-camp #stick-zone { top: 60px; width: 60%; }
 #hub { background: rgba(5,3,8,0.7); }
 .panel.modal { position: relative; width: min(560px, 96vw); max-height: 92vh; overflow-y: auto; margin: auto; }

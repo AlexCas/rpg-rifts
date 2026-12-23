@@ -1067,10 +1067,10 @@ export class Assault extends Rift {
     this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = [];
     this.player.colorBuff = null;
     this.knightReset();
-    if (this.K) this.K.blind = false;
+    if (this.K) { this.K.blind = false; this.K.dark = null; } // para poder recoger el botín
     this.shake = 15;
     this.onMessage(`¡${this.A.name} ha caído!`, '#ffd23a');
-    this.endTimer = 4;
+    this.stay();
   }
 
   // ---------- Render ----------

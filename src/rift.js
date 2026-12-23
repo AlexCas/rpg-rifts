@@ -13,6 +13,7 @@ import { centinela } from './centinela.js';
 import { setFx, SC, SETS } from './sets.js';
 import { ultimates, UL } from './ultimates.js';
 import { PETS, PET_NUM } from './mascotas.js';
+import { PORTAL, drawGate } from './portal.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -23,7 +24,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const STRIKES = new Set(['slam', 'charge', 'fosa', 'barrido', 'escarcha']);
 
 export class Rift {
-  constructor({ level, stats, cls = 'arcanista', bestiary, biome = null, input, onEnd, onLoot, onMessage }) {
+  constructor({ level, stats, cls = 'arcanista', bestiary, biome = null, input, onEnd, onWin, onLoot, onMessage }) {
     this.L = level;
     // Bestiario de esta grieta: solo cambia el aspecto y la forma de atacar, no la dificultad.
     this.bestiaryId = BESTIARIES[bestiary] ? bestiary : pick(Object.keys(BESTIARIES));
@@ -33,6 +34,7 @@ export class Rift {
     this.st = stats;
     this.input = input;
     this.onEnd = onEnd;
+    this.onWin = onWin;
     this.onLoot = onLoot;
     this.onMessage = onMessage;
 
@@ -65,6 +67,9 @@ export class Rift {
     this.shake = 0;
     this.guardian = null;
     this.endTimer = -1;
+    this.won = false; // mapa o antiguo terminado: el jugador sigue dentro hasta que abra el portal
+    this.gate = null; // portal al campamento abriéndose: { x, y, t }
+    this.gateOpen = false; // ya se abrió: main.js saca al jugador
 
     this.flow = new Int16Array(MAP_W * MAP_H);
     this.flowT = 0;
@@ -357,6 +362,7 @@ export class Rift {
     this.updateHazards(dt);
     this.updateDrops(dt);
     if (this.pet) this.updatePet(dt);
+    this.updateGate(dt);
     for (const t of this.texts) { t.life -= dt; t.y += t.vy * dt; t.x += t.vx * dt; t.vy += 90 * dt; }
     this.texts = this.texts.filter((t) => t.life > 0);
     for (const e of this.effects) e.t -= dt;
@@ -370,6 +376,33 @@ export class Rift {
     const k = 1 - Math.exp(-dt * 7);
     this.camX += (tx - this.camX) * k; this.camY += (ty - this.camY) * k;
     this.reveal();
+  }
+
+  // ---------- Portal al campamento ----------
+  canPortal() { return !this.horde && !this.ended && !this.player.dead && (this.state !== 'complete' || this.won); }
+  // Empieza a abrirlo; si ya se estaba abriendo, lo cancela.
+  togglePortal() {
+    if (this.gate) { this.gate = null; return; }
+    if (this.canPortal()) this.gate = { x: this.player.x, y: this.player.y + 6, t: 0 };
+  }
+  breakPortal() {
+    if (!this.gate) return;
+    this.gate = null;
+    this.onMessage('Portal interrumpido', '#8ffff0');
+  }
+  updateGate(dt) {
+    const g = this.gate;
+    if (!g) return;
+    if (!this.canPortal()) { this.gate = null; return; }
+    g.t += dt;
+    if (g.t >= PORTAL.cast) { this.gate = null; this.gateOpen = true; }
+  }
+  // De vuelta desde el campamento.
+  comeBack() {
+    const p = this.player;
+    this.gateOpen = false;
+    p.invuln = Math.max(p.invuln, PORTAL.grace);
+    this.effects.push({ kind: 'ring', x: p.x, y: p.y, r: 80, t: 0.5, max: 0.5, color: '#46d8c8' });
   }
 
   // Enfriamiento real de la ranura i, con reducción y Frenesí/Juramento eterno.
@@ -408,7 +441,7 @@ export class Rift {
       }
       return;
     }
-    if (this.state === 'complete') return;
+    if (this.state === 'complete' && !this.won) return;
     // Sin regeneración pasiva: la vida solo se recupera con el Tónico, los orbes de vida y el robo de vida.
 
     // Fervor (Monje): tras 4 s sin golpear se pierde una carga por segundo.
@@ -469,6 +502,7 @@ export class Rift {
     }
     // Inmovilizado (agarre de Draventh): no puede moverse ni usar habilidades que lo desplacen.
     if (p.rooted > 0) { p.rooted -= dt; mx = my = 0; }
+    if (this.gate) mx = my = 0; // quieto mientras abre el portal
     p.moving = !!(mx || my);
     if (p.moving) {
       const slow = this.cls === 'centinela' && p.swingT > 0 ? 0.75 : 1;
@@ -511,6 +545,9 @@ export class Rift {
       if (inp.mouse.right && p.cd.laser <= 0 && !p.laserCast) { p.laserCharge = Math.min(1.2, (p.laserCharge || 0) + dt); want[1] = false; }
       else if (p.laserCharge > 0) { if (!inp.mouse.right) { want[1] = true; ctx.charge = p.laserCharge; } p.laserCharge = 0; }
     }
+    // Abriendo el portal no se ataca, y la movilidad lo cancela. Sin enemigos, la ultimate no se gasta.
+    if (this.gate) { if (want[2]) this.gate = null; else want.fill(false); }
+    if (this.won) want[6] = false;
     const aspdMult = (p.buffs.viento > 0 ? 1.4 : 1) * (this.cls === 'gunner' && p.buffs.fury > 0 ? 1.6 + 0.1 * this.tal('g5') : 1) * (p.windT > 0 ? SC.wind.aspd : 1) * this.formAps();
     this.C.skills.forEach((sk, i) => {
       if (!want[i] || p.cd[sk.id] > 0 || p.leap || p.charge) return;
@@ -1112,6 +1149,12 @@ export class Rift {
     this.onMessage(this.failed ? 'Jefe derrotado (fuera de tiempo)' : this.winText(), this.failed ? '#ffb070' : '#ffd23a');
     this.endTimer = 3.0;
   }
+  // Mapa o antiguo terminado: no hay salida automática, se sale con el portal.
+  stay() {
+    this.won = true;
+    this.endTimer = -1;
+    this.onWin(this);
+  }
   // Se acabó el tiempo: la grieta se cierra, las criaturas desaparecen y el jugador sale con lo recogido.
   closeRift() {
     this.failed = true;
@@ -1141,11 +1184,14 @@ export class Rift {
       else if (d.kind === 'egg') this.eggs.push(d.egg);
     }
     this.drops = [];
-    this.onEnd({
+    this.onEnd(this.result(completed));
+  }
+  result(completed) {
+    return {
       completed, failed: this.failed, died: !!this.died, level: this.L, elapsed: this.elapsed, timeLeft: Math.max(0, this.time),
       kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold, orbs: this.orbs, maps: this.maps, tablets: this.tablets, eggs: this.eggs,
       assault: this.assaultId || null, torment: this.torment || 0,
-    });
+    };
   }
 
   // melee: el golpe viene de una criatura en contacto (para Espinas).
@@ -1189,6 +1235,7 @@ export class Rift {
     }
     if (d <= 0) return;
     p.hp -= d;
+    this.breakPortal();
     // Juramento inquebrantable (b6)
     if (p.hp <= 0 && this.cls === 'centinela' && p.buffs.fury > 0 && this.tal('b6')) p.hp = 1;
     // Iluminación (z6): una vez por grieta, un golpe mortal te deja con 1 de vida e invulnerable.
@@ -2137,7 +2184,7 @@ export class Rift {
     }
 
     for (const e of ents) {
-      if (e === p) { this.renderPlayer(ctx, now); continue; }
+      if (e === p) { if (this.gate) drawGate(ctx, this.gate.x, this.gate.y, now, this.gate.t / PORTAL.cast); this.renderPlayer(ctx, now); continue; }
       if (e.isPet) { e.render(ctx); continue; }
       if (e.prop) { this.renderProp(ctx, e); continue; }
       if (e.minion) { this.renderMinion(ctx, e, now); continue; }

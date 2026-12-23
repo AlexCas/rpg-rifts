@@ -1,6 +1,7 @@
 // El campamento: un mapa pequeño donde el jugador camina hasta el herrero, la encantadora, el joyero y la grieta.
 import { activePet } from './mascotas.js';
 import { Companion } from './mascotavista.js';
+import { drawGate } from './portal.js';
 import { SPR, drawSpr, sprName, CLASS_SCALE, ctx2d, makeCanvas } from './sprites.js';
 
 const T = 40;
@@ -20,6 +21,7 @@ const FX = 13 * T, FY = (12.6 + N) * T; // fogata
 const UX = 15.8 * T, UY = (4.3 + N) * T; // Umbral de la Horda
 const AX = 5.2 * T, AY = (4.9 + N) * T; // Mesa del Atlas, a la izquierda del arco del Asalto
 const NX = 18 * T, NY = (14.1 + N) * T; // Nido de las mascotas, junto a la fogata
+const RX = 14 * T, RY = (10.6 + N) * T; // Portal de vuelta a la partida, si hay una esperando
 const JX = 12 * T, JY = 4.3 * T; // Joyero, detrás de su mostrador
 
 // Lugares con los que se puede interactuar.
@@ -33,6 +35,8 @@ const SPOTS = [
   { id: 'nido', name: 'Nido', hint: 'Huevos y mascotas', x: NX, y: NY, r: 80 },
   { id: 'atlas', name: 'Atlas de Umbra', hint: 'Elegir un nodo', x: AX, y: AY + 10, r: 80 },
 ];
+
+const PORTAL_SPOT = { id: 'portal', name: 'Portal', hint: 'Volver a la partida', x: RX, y: RY, r: 70 };
 
 // Decorado: [sprite, x, y (base), radio de colisión, voltear]. Los sprites de Codixel van a escala 2.
 const PROPS = [...[
@@ -85,6 +89,7 @@ export class Camp {
     this.p = { x: 11.5 * T, y: (14 + N) * T, r: 12, facing: -Math.PI / 2, animT: 0, moving: false };
     this.camX = this.p.x; this.camY = this.p.y;
     this.near = null;
+    this.gate = null; // partida que espera al otro lado del portal: { label } o null
     this.t = 0;
     this.shade = new Uint8Array(W * H).map((_, i) => (i * 2654435761) >>> 24);
     this.solids = PROPS.filter((p) => p[3]).map((p) => ({ x: p[1], y: p[2] - p[3] * 0.4, r: p[3] }));
@@ -97,6 +102,14 @@ export class Camp {
     for (const dx of [-66, 66]) this.solids.push({ x: JX + dx, y: JY - 10, r: 10 }); // postes del toldo
     for (const dx of [-28, 0, 28]) this.solids.push({ x: NX + dx, y: NY - 12, r: 15 }); // nido
     this.solids.push({ x: HX - 14, y: HY - 6, r: 14 }, { x: HX + 34, y: HY - 6, r: 16 }, { x: EX, y: EY - 6, r: 14 }); // NPC y yunque
+  }
+
+  // Lugares activos: el portal solo existe mientras hay una partida esperando.
+  spots() { return this.gate ? [...SPOTS, PORTAL_SPOT] : SPOTS; }
+  // El jugador sale del portal.
+  arrive() {
+    Object.assign(this.p, { x: RX, y: RY + 26, facing: Math.PI / 2, moving: false });
+    this.camX = this.p.x; this.camY = this.p.y;
   }
 
   update(dt, input) {
@@ -127,7 +140,7 @@ export class Camp {
     this.syncPet();
     if (this.pet) this.pet.update(dt, p);
     let best = null, bd = Infinity;
-    for (const s of SPOTS) {
+    for (const s of this.spots()) {
       const d = Math.hypot(p.x - s.x, p.y - s.y);
       if (d < s.r && d < bd) { bd = d; best = s; }
     }
@@ -143,7 +156,7 @@ export class Camp {
   }
   // Lugar bajo un punto del mundo (para tocar o hacer clic sobre un NPC).
   spotAt(wx, wy) {
-    return SPOTS.find((s) => Math.hypot(wx - s.x, wy - s.y) < 60) || null;
+    return this.spots().find((s) => Math.hypot(wx - s.x, wy - s.y) < 60) || null;
   }
 
   render(ctx, VW, VH, zoom) {
@@ -205,6 +218,7 @@ export class Camp {
     draw.push({ y: GY + 20, f: () => this.renderRift(ctx, GX, GY) });
     draw.push({ y: PY, f: () => this.renderPortal(ctx) });
     draw.push({ y: UY, f: () => this.renderUmbral(ctx) });
+    if (this.gate) draw.push({ y: RY, f: () => drawGate(ctx, RX, RY, t) });
     draw.push({ y: NY - 4, f: () => this.renderNest(ctx) });
     this.syncPet();
     if (this.pet) draw.push({ y: this.pet.y, f: () => this.pet.render(ctx) });
@@ -240,20 +254,24 @@ export class Camp {
     tint(AX, AY - 70, 70 + Math.sin(t * 2.2) * 6, 'rgba(150,80,255,0.3)');
     tint(UX, UY - 64, 110 + Math.sin(t * 2.9) * 8, 'rgba(255,70,40,0.3)');
     ctx.globalCompositeOperation = 'source-over';
+    if (this.gate) tint(RX, RY - 42, 90 + Math.sin(t * 2.6) * 6, 'rgba(50,220,205,0.3)');
     const gx = GX, gy = GY - 20;
 
-    // Indicador sobre el lugar cercano
-    if (this.near) {
-      const s = this.near;
-      const label = `${s.name}`;
+    // Indicador sobre el lugar cercano, y siempre sobre el portal con el tiempo que le queda
+    const sign = (label, x, y) => {
       ctx.font = '15px "Pixelify Sans", system-ui';
       ctx.textRendering = 'optimizeSpeed'; // sin ligaduras: «fi» se lee como una A
       ctx.textAlign = 'center';
-      const y = s.id === 'grieta' ? gy - 80 : s.id === 'asalto' || s.id === 'horda' || s.id === 'joyero' ? s.y - 160 : s.id === 'atlas' ? s.y - 116 : s.y - 100 - Math.abs(Math.sin(t * 4)) * 4;
       const w = ctx.measureText(label).width + 18;
-      ctx.fillStyle = 'rgba(10,6,14,0.85)'; ctx.fillRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);
-      ctx.strokeStyle = '#e0b050'; ctx.lineWidth = 2; ctx.strokeRect(Math.round(s.x - w / 2), Math.round(y - 16), Math.round(w), 22);
-      ctx.fillStyle = '#ffe8b0'; ctx.fillText(label, s.x, y);
+      ctx.fillStyle = 'rgba(10,6,14,0.85)'; ctx.fillRect(Math.round(x - w / 2), Math.round(y - 16), Math.round(w), 22);
+      ctx.strokeStyle = '#e0b050'; ctx.lineWidth = 2; ctx.strokeRect(Math.round(x - w / 2), Math.round(y - 16), Math.round(w), 22);
+      ctx.fillStyle = '#ffe8b0'; ctx.fillText(label, x, y);
+    };
+    if (this.gate) sign(this.gate.label, RX, RY - 100);
+    if (this.near && this.near.id !== 'portal') {
+      const s = this.near;
+      const y = s.id === 'grieta' ? gy - 80 : s.id === 'asalto' || s.id === 'horda' || s.id === 'joyero' ? s.y - 160 : s.id === 'atlas' ? s.y - 116 : s.y - 100 - Math.abs(Math.sin(t * 4)) * 4;
+      sign(s.name, s.x, y);
     }
     ctx.restore();
 

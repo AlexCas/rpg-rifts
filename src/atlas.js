@@ -1,5 +1,5 @@
 // Un nodo del Atlas de Umbra: mazmorra de un bioma con inicio, varios caminos y un jefe gigante al final.
-// Sin reloj: termina al derrotar al jefe, o al quedarse sin resurrecciones.
+// Sin reloj: se completa al derrotar al jefe (se sale con el portal) y se pierde al quedarse sin resurrecciones.
 import { TILE, MAP_W, MAP_H, scale, MOB_DENSITY } from './config.js';
 import { Rift } from './rift.js';
 import { SPR, drawFx, makeGlow } from './sprites.js';
@@ -29,8 +29,9 @@ export class AtlasNode extends Rift {
   constructor({ tier, biomeId, node, tablets = [], ...opts }) {
     // Las tablas viajan con el bioma porque el nodo se puebla dentro de super().
     const biome = { ...BIOMES[biomeId], tab: tabletMods(tablets) };
-    super({ ...opts, level: mapLevel(tier), biome, onEnd: (r) => opts.onEnd({ ...r, atlas: { tier, biomeId, node, used: tablets.length } }) });
+    super({ ...opts, level: mapLevel(tier), biome });
     this.atlas = true;
+    this.node = node;
     this.tier = tier;
     this.biome = biome; this.biomeId = biomeId;
     this.used = tablets;
@@ -40,6 +41,8 @@ export class AtlasNode extends Rift {
     this.time = Infinity;
     this.total = this.monsters.length - 1; // sin contar al jefe
   }
+
+  result(completed) { return { ...super.result(completed), atlas: { tier: this.tier, biomeId: this.biomeId, node: this.node, used: this.used.length } }; }
 
   // ---------- Tablas ----------
   get tab() { return this.bestiary.tab; }
@@ -247,7 +250,7 @@ export class AtlasNode extends Rift {
   winText() { return '¡Nodo completado!'; }
   completeRift() {
     super.completeRift();
-    this.endTimer = 4.5; // tiempo para ver y recoger el botín (lo que quede en el suelo también se guarda)
+    this.stay();
   }
 
   // ---------- Golpes de las criaturas ----------

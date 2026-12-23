@@ -55,6 +55,7 @@
     'Los élites sueltan Susurros mucho más seguido que las criaturas comunes.',
     'Los antiguos sueltan huevos de mascota. Ponlos en el nido del campamento y termina dos partidas para que se abran.',
     'La Horda sin fin da gemas en bruto. El Joyero, al norte del campamento, las cambia por gemas para tus engarces.',
+    'El portal te lleva al campamento y tu partida te espera 5 minutos, con el botín del suelo.',
     'Las mecánicas de los antiguos no se explican: se descubren peleando.',
     'En el celular puedes instalar el juego con «Agregar a la pantalla de inicio».',
   ];
@@ -108,6 +109,7 @@
   <div id="stick" class="hidden"><div id="stick-knob"></div></div>
   <div id="touch-btns"></div>
   <button id="tpause" aria-label="Pausa">II</button>
+  <button id="tportal" aria-label="Portal al campamento"></button>
 </div>
 
 <!-- Menú de pausa -->
@@ -115,6 +117,7 @@
   <div class="panel small">
     <h2>Pausa</h2>
     <button id="btn-resume">Continuar</button>
+    <button id="btn-portal">Portal al campamento</button>
     <button id="btn-abandon" class="danger">Abandonar grieta</button>
   </div>
 </div>
@@ -146,6 +149,7 @@
 <div id="hub" class="overlay hidden">
   <div class="panel modal">
     <div class="modal-head"><h2 id="panel-title"></h2><button id="panel-close" aria-label="Cerrar">✕</button></div>
+    <div id="portal-note" class="hidden">Tienes un portal abierto. Empezar otra partida lo cierra y pierdes lo que quedó en el suelo.</div>
     <section id="hub-left"></section>
     <section id="hub-class"></section>
     <section id="hub-center"></section>
