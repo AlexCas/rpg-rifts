@@ -1,4 +1,4 @@
-// Esfera de vida del celular: ocupa la esquina inferior derecha, detrás de los botones de habilidades.
+// Esfera de vida: en el celular ocupa la esquina inferior derecha, detrás de los botones de habilidades; en PC, la izquierda (en espejo).
 // El arte (assets/esfera.png) lo pinta tools/esfera.mjs con Codixel; aquí se compone según la vida y se anima:
 //  - al perder vida el líquido baja de golpe, se agita, salpica y deja un rastro que se escurre
 //  - al curarse sube despacio, con chispas

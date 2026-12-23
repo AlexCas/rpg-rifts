@@ -100,8 +100,9 @@ function resize() {
   canvas.width = Math.round(innerWidth * dpr);
   canvas.height = Math.round(innerHeight * dpr);
   zoom = Math.max(0.62, Math.min(1, Math.min(innerWidth, innerHeight) / 560));
-  // La esfera de vida y sus botones se encogen un poco en celulares pequeños para dejar sitio al joystick.
-  document.body.style.setProperty('--corner', Math.max(0.82, Math.min(1, innerWidth / 412, innerHeight / 440)).toFixed(3));
+  // La esfera de vida se encoge en pantallas pequeñas: en el celular deja sitio al joystick y en PC, a la barra de habilidades.
+  const k = touchMode ? Math.max(0.82, Math.min(1, innerWidth / 412, innerHeight / 440)) : Math.max(0.6, Math.min(1, Math.max(0.75, innerHeight / 800), (innerWidth / 2 - 230) / 236));
+  document.body.style.setProperty('--corner', k.toFixed(3));
 }
 addEventListener('resize', resize);
 resize();
@@ -122,7 +123,13 @@ function buildTouch() {
     b.addEventListener('mousedown', () => input.pressed.add(b.dataset.act));
   }
 }
-const orb = touchMode ? new LifeOrb($('orb')) : null; // esfera de vida del celular
+const orb = new LifeOrb($('orb')); // esfera de vida
+// En PC va en la esquina izquierda, en espejo: el texto y los iconos se recolocan sin invertirse.
+if (!touchMode) {
+  $('orb-path').setAttribute('d', 'M0 17A219 219 0 0 1 219 236');
+  $('orb-heart').setAttribute('transform', 'translate(206 0)');
+  $('orb-xp').setAttribute('transform', 'translate(160 0)');
+}
 const stick = { id: null, ox: 0, oy: 0 };
 const STICK_R = 55;
 function stickMove(x, y) {
@@ -208,7 +215,8 @@ function showRun() {
   buildSkillbar(horde);
   $('touch').classList.toggle('hidden', !touchMode);
   stickEnd();
-  if (touchMode) { buildTouch(); orb.reset(); }
+  if (touchMode) buildTouch();
+  orb.reset();
   const pet = activePet(profile);
   if (!pet) rift.pet = null;
   else if (!rift.pet || rift.pet.sp !== pet.sp || rift.pet.rar !== pet.rar) rift.pet = new Companion(pet.sp, pet.rar);
@@ -715,11 +723,6 @@ function updateHud() {
     $('boss-name').textContent = r.guardian.name;
   } else bb.classList.add('hidden');
   }
-  $('life-fill').style.height = (p.hp / p.maxHp) * 100 + '%';
-  $('life-text').textContent = p.dead ? '0' : fmt(p.hp);
-  // Centinela: el daño que da ahora mismo la Furia de sangre, bajo la vida.
-  const blood = p.dead ? 0 : Math.round(r.bloodFury() * 100);
-  $('life-fury').textContent = blood >= 1 ? `+${blood}%` : '';
   const st = r.st;
   const maxCd = {}, look = r.cls === 'druida' ? r.druidSkills() : null;
   r.C.skills.forEach((sk, i) => { maxCd[sk.id] = r.skillCd(i); });
@@ -751,17 +754,17 @@ function updateHud() {
   if (r.gate) buffs.push(`<div class="buff" style="border-color:#46d8c8">Abriendo portal ${Math.max(0, PORTAL.cast - r.gate.t).toFixed(1)}s</div>`);
   $('tportal').classList.toggle('on', !!r.gate);
   $('buffs').innerHTML = buffs.join('');
-  const pendingXp = profile.xp + r.xp;
-  $('xp-fill').style.width = Math.min(100, (pendingXp / xpForLevel(profile.level)) * 100) + '%';
 }
 
-// Celular: vida y experiencia en la esfera de la esquina.
+// Vida y experiencia en la esfera de la esquina.
 function updateOrb(dt) {
   const r = rift, p = r.player, hp = p.dead ? 0 : p.hp;
   orb.update(dt, hp / p.maxHp, r.horde ? r.exp / HORDE.need(r.lv) : (profile.xp + r.xp) / xpForLevel(profile.level));
   const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
   put('orb-text', `${fmt(hp)} / ${fmt(p.maxHp)}`);
-  put('orb-fury', $('life-fury').textContent);
+  // Centinela: el daño que da ahora mismo la Furia de sangre, junto a los arcos.
+  const blood = p.dead ? 0 : Math.round(r.bloodFury() * 100);
+  put('orb-fury', blood >= 1 ? `+${blood}%` : '');
 }
 
 // ---------- Campamento ----------
@@ -1740,7 +1743,7 @@ function frame(now) {
     const k = dpr * zoom;
     rift.render(ctx, canvas.width / k, canvas.height / k, minimap, k);
     updateHud();
-    if (orb) updateOrb(paused || panel || rift.choice ? 0 : dt);
+    updateOrb(paused || panel || rift.choice ? 0 : dt);
   } else if (camp) {
     syncGate();
     if (!panel && !resultsOpen()) {

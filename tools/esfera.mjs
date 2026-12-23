@@ -1,4 +1,4 @@
-// Esfera de vida del celular pintada con Codixel (https://github.com/mankidev/codixel, MIT, copia en tools/vendor/codixel).
+// Esfera de vida pintada con Codixel (https://github.com/mankidev/codixel, MIT, copia en tools/vendor/codixel).
 // Genera assets/esfera.png con todas las piezas; src/esfera.js las compone y las anima según la vida del jugador.
 // Las medidas y el lugar de cada pieza en la hoja están en src/esfera.js (ESF), que comparten los dos archivos.
 //  - líquido: 12 cuadros en bucle con remolinos y burbujas
