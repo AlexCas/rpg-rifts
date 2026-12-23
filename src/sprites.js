@@ -2,6 +2,7 @@
 // Cada sprite es una lista de filas; cada letra es un color de su paleta y '.' es transparente.
 // Se construyen una vez en canvas pequeños (1 píxel = 1 píxel de arte) y se dibujan escalados sin suavizado.
 
+import { SETS } from './sets.js';
 import { GEMS } from './gemas.js';
 
 export const K = '#0d0910'; // contorno común
@@ -567,22 +568,46 @@ export async function loadItemArt(base = 'assets/') {
     for (const [name, [x, y]] of Object.entries(meta.tiles)) {
       SPR.items[name] = variant({ width: n, height: n }, (c) => c.drawImage(img, x, y, n, n, 0, 0, n, n));
     }
+    // Los Únicos usan el arte de los míticos con el color de su set; el Susurro único, con el de la calidad.
+    for (const name of Object.keys(SPR.items)) {
+      if (!name.endsWith('_mitico')) continue;
+      const art = name.slice(0, -7);
+      if (art === 'orbe') SPR.items.orbe_unico = recolor(SPR.items[name], RARITY_TINT.unico);
+      else for (const k in SETS) SPR.items[`${art}_unico_${k}`] = recolor(SPR.items[name], SETS[k].color);
+    }
     return true;
   } catch (e) {
     return false;
   }
 }
-const RARITY_TINT = { comun: '#cfcfcf', magico: '#6a8cff', raro: '#f2e04a', mitico: '#e05cff', primigenio: '#ff4d5e' };
+// Pasa un icono a los tonos de un color, conservando sus luces y sombras.
+function recolor(src, color) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return variant(src, (x) => {
+    x.drawImage(src, 0, 0);
+    const im = x.getImageData(0, 0, src.width, src.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const hi = Math.max(d[i], d[i + 1], d[i + 2]), lo = Math.min(d[i], d[i + 1], d[i + 2]);
+      if (hi - lo < 40) continue; // el metal, la tela gris y el contorno se quedan como están
+      // Oscuro → color → blanco, según el brillo del píxel.
+      const l = (hi + lo) / 510, k = Math.min(1, l * 1.9), w = Math.max(0, (l - 0.62) * 2);
+      d[i] = r * k + (255 - r * k) * w; d[i + 1] = g * k + (255 - g * k) * w; d[i + 2] = b * k + (255 - b * k) * w;
+    }
+    x.putImageData(im, 0, 0);
+  });
+}
+const RARITY_TINT = { comun: '#cfcfcf', magico: '#6a8cff', raro: '#f2e04a', mitico: '#e05cff', unico: '#3fe0a0', primigenio: '#ff4d5e' };
 const itemArt = (slot, cls) => (slot === 'arma' ? ({ centinela: 'espada', gunner: 'rifle', monje: 'nudillera', necromancer: 'guadana', druida: 'cayado' }[cls] || slot) : slot);
 // Lienzo del icono de un objeto (o null si el arte no cargó).
-export function itemTile(slot, rarity, cls) {
-  return (SPR.items && SPR.items[`${itemArt(slot, cls)}_${rarity}`]) || null;
+// set: solo en los Únicos.
+export function itemTile(slot, rarity, cls, set) {
+  return (SPR.items && SPR.items[`${itemArt(slot, cls)}_${rarity}${set ? `_${set}` : ''}`]) || null;
 }
 // Lienzo del icono de un objeto concreto: si tiene engarce, lleva una montura dorada en la esquina, vacía o con su gema.
 export function itemTileOf(it) {
-  const tile = itemTile(it.slot, it.rarity, it.cls);
+  const tile = itemTile(it.slot, it.rarity, it.cls, it.set);
   if (!tile || !it.socket) return tile;
-  const key = `${itemArt(it.slot, it.cls)}_${it.rarity}_${it.gem ? it.gem.id : 'vacio'}`;
+  const key = `${itemArt(it.slot, it.cls)}_${it.rarity}${it.set || ''}_${it.gem ? it.gem.id : 'vacio'}`;
   return socketTiles[key] || (socketTiles[key] = variant(tile, (c) => {
     c.drawImage(tile, 0, 0);
     const col = { k: K, o: '#ffd860', d: '#a86a18', v: '#1a1420', g: it.gem ? GEMS[it.gem.id].color : '#1a1420', w: it.gem ? '#ffffff' : '#3a3046' };
@@ -590,7 +615,7 @@ export function itemTileOf(it) {
   }));
 }
 export function itemIconOf(it) {
-  const t = it.socket && itemTileOf(it);
+  const t = (it.socket || it.set) && itemTileOf(it);
   return t ? t.url || (t.url = toURL(t)) : itemIcon(it.slot, it.rarity, it.cls);
 }
 const socketTiles = {};

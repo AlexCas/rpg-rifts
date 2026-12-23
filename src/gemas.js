@@ -28,7 +28,7 @@ export const validGem = (g) => !!g && Object.hasOwn(GEMS, g.id) && [1, 2, 3].inc
 
 // ---------- Engarces ----------
 // Probabilidad de que un objeto traiga engarce: desde los excepcionales (dorados). Siempre es más raro que sin él.
-export const SOCKET_CHANCE = { raro: 0.12, mitico: 0.18, primigenio: 0.25 };
+export const SOCKET_CHANCE = { raro: 0.12, mitico: 0.18, unico: 0.18, primigenio: 0.25 };
 export const rollSocket = (rarity) => Math.random() < (SOCKET_CHANCE[rarity] || 0);
 
 // Gemas activas del equipo: { id: calidad }. Las iguales no se acumulan: cuenta la mejor.

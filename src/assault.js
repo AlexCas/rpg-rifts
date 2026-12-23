@@ -683,7 +683,7 @@ export class Assault extends Rift {
     p.hp -= amount; p.flash = 0.2;
     this.text(p.x, p.y - 30, `-${fmt(amount)}`, '#ff3030', 16);
     this.shake = Math.max(this.shake, 8);
-    if (p.hp <= 0.5) { if (why) this.onMessage(why, '#ff4040'); this.playerDies(); }
+    if (p.hp <= 0.5) { if (why) this.onMessage(why, '#ff4040'); this.playerDies(); } else this.setHurt(amount);
   }
   killPlayer(why) { this.trueDamage(this.player.hp + 1, why); }
 

@@ -451,3 +451,11 @@ button.up-card:hover, button.up-card:focus-visible { background: #33264a; box-sh
 .forms button.on { opacity: 1; box-shadow: inset 0 -3px 0 #17111f, 0 0 0 2px var(--bc); color: var(--bc); }
 .forms button:disabled { opacity: 0.3; }
 .forms img { width: 36px; height: 36px; image-rendering: pixelated; }
+
+/* Sets de los objetos Únicos */
+.set-box { margin-top: 8px; padding: 6px 8px; border-left: 3px solid var(--sc); background: #ffffff08; line-height: 1.35; }
+.set-box > b { color: var(--sc); }
+.set-box .tier { display: flex; gap: 8px; margin-top: 4px; color: #8f8698; }
+.set-box .tier span { flex: none; width: 18px; height: 18px; line-height: 18px; text-align: center; border: 1px solid #5a5068; font-size: 13px; }
+.set-box .tier.on { color: #e6dccb; }
+.set-box .tier.on span { border-color: var(--sc); color: var(--sc); }
