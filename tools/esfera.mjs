@@ -1,4 +1,4 @@
-// Esfera de vida del celular pintada con Codixel (https://github.com/mankidev/codixel, MIT, copia en tools/vendor/codixel).
+// Esfera de vida pintada con Codixel (https://github.com/mankidev/codixel, MIT, copia en tools/vendor/codixel).
 // Genera assets/esfera.png con todas las piezas; src/esfera.js las compone y las anima según la vida del jugador.
 // Las medidas y el lugar de cada pieza en la hoja están en src/esfera.js (ESF), que comparten los dos archivos.
 //  - líquido: 12 cuadros en bucle con remolinos y burbujas
@@ -6,7 +6,7 @@
 //  - rastro, cristal y aro (normal y de peligro): 1 cuadro cada uno
 //  - superficie: 12 cuadros en calma y 12 agitada, cada uno con su recorte de aire
 //  - salpicadura: 8 cuadros, una sola vez al recibir daño
-//  - arcos: vacío, dorado (experiencia), rastro y los de vida: verde, naranja y rojo
+//  - arco de experiencia: vacío y dorado
 // Uso: node tools/esfera.mjs   (con --preview deja una muestra ampliada en /tmp/esfera-preview.png)
 import { createRequire } from 'module';
 import { writeFileSync } from 'fs';
@@ -27,10 +27,6 @@ const GLASS = cols(['#0b060d', '#120911', '#1b0c17', '#28101e']);
 const RIM = cols(['#0d0910', '#4a0d1e', '#8a1a30', '#c83a4c', '#f0686e', '#ffb0a8']);
 const HOT = cols(['#0d0910', '#8a1020', '#e02838', '#ff5a50', '#ffa080', '#ffe8c8']);
 const GOLD = cols(['#7a4a14', '#b87a20', '#e0a832', '#ffd25a', '#fff0b0']);
-const GREEN = cols(['#144a22', '#1f7a30', '#38b048', '#78e068', '#d8ffb8']);
-const ORANGE = cols(['#6a2408', '#b04410', '#f07020', '#ff9c48', '#ffd8a0']);
-const RED = cols(['#5a0c18', '#981a28', '#d03038', '#ff5a50', '#ffb0a0']);
-const PALE = cols(['#8a5a58', '#c09088', '#f0d0c0', '#fff0e4', '#ffffff']);
 const DARK = cols(['#0d0910', '#17111f', '#241c2e', '#3a2c48']);
 
 const sheet = new P.Buf(ESF.W, ESF.H);
@@ -144,22 +140,21 @@ function splash(i) {
   return b;
 }
 
-// ---------------- Arcos ----------------
-// Dos arcos con las puntas redondeadas; el juego enciende los píxeles por ángulo.
-function arcs(pal) {
+// ---------------- Arco de experiencia ----------------
+// Con las puntas redondeadas; el juego enciende los píxeles por ángulo.
+function arc(pal) {
   const b = new P.Buf(ARC.S, ARC.S);
   for (let y = 0; y < ARC.C; y++) for (let x = 0; x < ARC.S; x++) {
     const dx = ARC.C - x - 0.5, dy = ARC.C - y - 0.5, a = Math.atan2(dy, dx), d = Math.hypot(dx, dy);
-    for (const [r0, r1] of [ARC.life, ARC.xp]) {
-      const mid = (r0 + r1) / 2, half = (r1 - r0) / 2;
-      const ca = P.clamp(a, ARC.a0, ARC.a1), e = Math.hypot(dx - Math.cos(ca) * mid, dy - Math.sin(ca) * mid) - half;
-      if (!pal) { // carcasa vacía
-        if (e <= 2) b.pset(x, y, e > 1 ? DARK[0] : e > 0 ? DARK[3] : DARK[P.bt(x, y) < 0.25 ? 2 : 1]);
-      } else if (e <= 0) {
-        const u = (d - r0) / (r1 - r0); // 1 = borde de fuera, iluminado
-        b.pset(x, y, pal[P.ditherIndex(P.clamp(0.1 + u * 0.72 + (P.noise(a * 26, u * 2, 3) - 0.5) * 0.25), 4, x, y, 0.4)]);
-        if (u > 0.62 && u < 0.8 && P.hash(Math.floor(a * 40), 1, 9) < 0.55) b.pset(x, y, pal[4]);
-      }
+    const [r0, r1] = ARC.r;
+    const mid = (r0 + r1) / 2, half = (r1 - r0) / 2;
+    const ca = P.clamp(a, ARC.a0, ARC.a1), e = Math.hypot(dx - Math.cos(ca) * mid, dy - Math.sin(ca) * mid) - half;
+    if (!pal) { // carcasa vacía
+      if (e <= 2) b.pset(x, y, e > 1 ? DARK[0] : e > 0 ? DARK[3] : DARK[P.bt(x, y) < 0.25 ? 2 : 1]);
+    } else if (e <= 0) {
+      const u = (d - r0) / (r1 - r0); // 1 = borde de fuera, iluminado
+      b.pset(x, y, pal[P.ditherIndex(P.clamp(0.1 + u * 0.72 + (P.noise(a * 26, u * 2, 3) - 0.5) * 0.25), 4, x, y, 0.4)]);
+      if (u > 0.62 && u < 0.8 && P.hash(Math.floor(a * 40), 1, 9) < 0.55) b.pset(x, y, pal[4]);
     }
   }
   return b;
@@ -173,7 +168,7 @@ for (let i = 0; i < FRAMES; i++) {
 }
 for (let i = 0; i < 8; i++) { paste(heal(i), at.heal(i)); paste(splash(i), at.splash(i)); }
 paste(film(), at.film); paste(glass(), at.glass); paste(rim(RIM, 0), at.rim); paste(rim(HOT, 5), at.hot);
-[null, GOLD, PALE, GREEN, ORANGE, RED].forEach((pal, i) => paste(arcs(pal), at.arc(i)));
+paste(arc(null), at.arc(0)); paste(arc(GOLD), at.arc(1));
 writeFileSync(new URL('../assets/esfera.png', import.meta.url), P.png(sheet));
 if (process.argv.includes('--preview')) writeFileSync('/tmp/esfera-preview.png', P.png(sheet));
 console.log(`esfera.png listo (${ESF.W}x${ESF.H})`);

@@ -40,19 +40,13 @@ h3 { font-size: 15px; color: #c9a060; margin-top: 14px; }
 .msg { font-size: 22px; text-shadow: 0 0 6px #000, 0 0 2px #000; margin: 4px 0; animation: fade 3s forwards; white-space: nowrap; }
 @keyframes fade { 0% { opacity: 0; transform: translateY(8px); } 10% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
 #hud-bottom { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: flex-end; gap: 14px; }
-#life-orb { position: relative; width: 92px; height: 92px; border-radius: 50%; border: 3px solid #5a4430; background: #1a0508; overflow: hidden; box-shadow: 0 0 12px #000; }
-#life-fill { position: absolute; bottom: 0; left: 0; right: 0; background: radial-gradient(circle at 40% 30%, #ff5060, #900818); height: 100%; }
-#life-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--ui); font-size: 12px; color: #fff; text-shadow: 0 0 3px #000; }
-#life-fury { position: absolute; left: 0; right: 0; bottom: 16%; text-align: center; font-family: var(--ui); font-size: 12px; color: #ffd23a; text-shadow: 0 0 3px #000, 1px 1px 0 #000; }
 #skillbar { display: flex; gap: 6px; padding-bottom: 14px; }
 .skill { position: relative; width: 56px; height: 56px; border: 2px solid #5a4430; background: #15101a; border-radius: 4px; overflow: hidden; }
 .skill .icon { position: absolute; inset: 6px; border-radius: 50%; }
 .skill .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.72); }
 .skill .cdt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--ui); font-weight: bold; font-size: 16px; color: #fff; }
 .skill .key { position: absolute; left: 2px; bottom: 1px; font-family: var(--ui); font-size: 9px; color: #ddd; text-shadow: 0 0 2px #000; }
-#xp-bar { position: absolute; left: 106px; right: 0; bottom: 0; height: 6px; background: rgba(0,0,0,0.7); border: 1px solid #4a3a20; }
-#xp-fill { height: 100%; background: #c9a030; width: 0; }
-#loot-feed { position: absolute; left: 14px; bottom: 14px; font-family: var(--ui); font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+#loot-feed { position: absolute; left: 14px; bottom: calc(216px * var(--corner, 1) + 34px); font-family: var(--ui); font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
 .loot-line { background: rgba(0,0,0,0.65); padding: 3px 8px; animation: fade 5s forwards; }
 
 /* Paneles */
@@ -97,18 +91,26 @@ h3 { font-size: 15px; color: #c9a060; margin-top: 14px; }
 .muted { color: #887; font-family: var(--ui); font-size: 12px; }
 .results-row { display: flex; justify-content: space-between; font-family: var(--ui); font-size: 14px; }
 
+/* ---------- Esfera de vida ---------- */
+/* El centro de la esfera es la esquina de la pantalla: derecha en el celular (con muesca o barra de gestos se corre lo justo), izquierda en PC. */
+.corner { position: absolute; width: 216px; height: 216px; pointer-events: none; transform: scale(var(--corner, 1)); }
+body.touch .corner { right: max(0px, calc(env(safe-area-inset-right) - 14px)); bottom: max(0px, calc(env(safe-area-inset-bottom) - 14px)); transform-origin: bottom right; }
+body:not(.touch) .corner { left: 0; bottom: 0; transform-origin: bottom left; }
+#orb, #orb-label { position: absolute; left: 0; top: 0; pointer-events: none; }
+#orb { image-rendering: pixelated; }
+body:not(.touch) #orb { left: -48px; transform: scaleX(-1); }
+#orb-label { overflow: visible; }
+#orb-label text { font-family: var(--ui); font-size: 13px; font-weight: 600; text-anchor: middle; fill: #ffc4bc; stroke: #0d0910; stroke-width: 3px; paint-order: stroke; }
+#orb-num { position: absolute; left: 0; bottom: 74px; width: 172px; text-align: center; font-family: var(--ui); font-size: 20px; font-weight: 600; color: #fff; text-shadow: 2px 2px 0 #0d0910, -1px -1px 0 #0d0910, 1px -1px 0 #0d0910, -1px 1px 0 #0d0910; }
+#orb-fury { position: absolute; right: 8px; bottom: 100%; font-family: var(--ui); font-size: 14px; color: #ffd23a; text-shadow: 0 0 3px #000, 1px 1px 0 #000; }
+body:not(.touch) #orb-fury { right: auto; left: 8px; }
+
 /* ---------- Táctil / celular ---------- */
 canvas#game, #touch, #touch * { touch-action: none; -webkit-tap-highlight-color: transparent; }
 #touch { position: fixed; inset: 0; pointer-events: none; }
 #stick-zone { position: absolute; left: 0; top: 70px; bottom: 0; width: 55%; pointer-events: auto; }
 #stick { position: absolute; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; border: 2px solid rgba(240,217,168,0.35); background: rgba(0,0,0,0.25); pointer-events: none; }
 #stick-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: rgba(240,217,168,0.45); }
-/* Esquina derecha: el centro de la esfera de vida es la esquina de la pantalla; con muesca o barra de gestos se corre lo justo. */
-#touch-corner { position: absolute; right: max(0px, calc(env(safe-area-inset-right) - 14px)); bottom: max(0px, calc(env(safe-area-inset-bottom) - 14px)); width: 236px; height: 236px; pointer-events: none; transform: scale(var(--corner, 1)); transform-origin: bottom right; }
-#orb, #orb-label { position: absolute; left: 0; top: 0; pointer-events: none; }
-#orb { image-rendering: pixelated; }
-#orb-label text { font-family: var(--ui); font-size: 12px; font-weight: 600; text-anchor: middle; fill: #fff; stroke: #0d0910; stroke-width: 3px; paint-order: stroke; }
-#orb-fury { position: absolute; right: 8px; bottom: 100%; font-family: var(--ui); font-size: 14px; color: #ffd23a; text-shadow: 0 0 3px #000, 1px 1px 0 #000; }
 #touch-btns { position: absolute; inset: 0; pointer-events: none; }
 .tbtn { position: absolute; border-radius: 50%; pointer-events: auto; border-color: #8a6a3a; }
 .tbtn .key { left: 0; right: 0; bottom: -16px; text-align: center; font-size: 11px; }
@@ -137,7 +139,7 @@ body.horde #tbag { display: none; } /* en la Horda el equipo no cuenta: se abre 
 @media (max-width: 600px) { body.touch:not(.horde) #boss-bar { left: 64px; width: calc(90vw - 64px); transform: none; } } /* deja libre el botón */
 
 body.touch #skillbar { display: none; }
-body.touch #hud-bottom { display: none; } /* vida y experiencia van en la esfera de la esquina */
+body.touch #hud-bottom { display: none; }
 body.touch #loot-feed { left: auto; right: 12px; bottom: auto; top: 150px; font-size: 11px; align-items: flex-end; }
 body.touch canvas#game { cursor: default; }
 
@@ -183,8 +185,6 @@ h1 { font-size: 34px; text-shadow: 3px 3px 0 #3a1a10; }
 .item-card .name { font-size: 17px; font-weight: 600; }
 .skill { border-radius: 0; border: 3px solid #3a2c48; background: #0e0a12; box-shadow: 0 0 0 2px #0d0910; }
 .tbtn { border-radius: 50%; }
-#life-orb { border: 4px solid #3a2c48; box-shadow: 0 0 0 3px #0d0910; }
-#life-fill { background: repeating-linear-gradient(0deg, #b0102a 0 4px, #c81a34 4px 8px); }
 #hud-progress { border-radius: 0; border: 2px solid #0d0910; box-shadow: 0 0 0 2px #4a3a5e; height: 18px; }
 #hud-progress-fill { background: repeating-linear-gradient(90deg, #6a3ac0 0 6px, #8a5ae0 6px 12px); }
 #boss-bar { border: 2px solid #0d0910; box-shadow: 0 0 0 2px #a03020; }
@@ -407,7 +407,7 @@ img.icon-img.rough-img { height: 1.15em; width: auto; vertical-align: -0.2em; im
 body.touch #horde-build { left: max(64px, calc(env(safe-area-inset-left) + 64px)); top: 12px; }
 .horde-build { display: flex; flex-direction: column; gap: 4px; align-items: center; margin-top: 10px; }
 body.horde #hud-progress-fill { background: repeating-linear-gradient(90deg, #2a5ac0 0 6px, #3a7ae0 6px 12px); transition: none; }
-body.horde #xp-bar, body.horde #minimap { display: none; }
+body.horde #minimap { display: none; }
 body.horde #buffs { top: 14px; }
 body.horde .tb-s2 { width: 88px; height: 88px; right: 6px; bottom: 16px; }
 #choice { background: rgba(5,3,8,0.72); z-index: 20; }
