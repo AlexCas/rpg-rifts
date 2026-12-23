@@ -1,7 +1,7 @@
 // Simulación y renderizado de una grieta.
 import {
   TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED, MOB_DENSITY,
-  scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE, RIFT_DMG, LEECH,
+  scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, ELITE_HP, PACK_ELITE_HP, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE, RIFT_DMG, LEECH,
 } from './config.js';
 import { generateMap } from './map.js';
 import { rollItem, armorReduction, RARITY, isPrized, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
@@ -276,11 +276,11 @@ export class Rift {
     let prog = 0;
     if (kind === 'champion') {
       for (let i = 0; i < 4 * MOB_DENSITY; i++) {
-        const m = this.packMonster(base, this.scatter(c, TILE * 2), { elite: 'champion', affixes: aff });
+        const m = this.packMonster(base, this.scatter(c, TILE * 2), { elite: 'champion', affixes: aff, eliteHp: PACK_ELITE_HP.champion });
         prog += m.progress;
       }
     } else {
-      const m = this.packMonster(base, c, { elite: 'rare', affixes: aff });
+      const m = this.packMonster(base, c, { elite: 'rare', affixes: aff, eliteHp: PACK_ELITE_HP.rare });
       prog += m.progress;
       for (let i = 0; i < 5 * MOB_DENSITY; i++) {
         const mm = this.packMonster(base === 'brute' ? 'grunt' : base, this.scatter(c, TILE * 2), { elite: 'minion' });
@@ -304,9 +304,10 @@ export class Rift {
     let hp = d.hp * scale.hp(L), dmg = d.dmg * scale.dmg(L) * this.enemyDmgMult(), speed = d.speed, r = d.radius;
     let progress = d.progress, xp = d.xp, atkCd = d.atkCd;
     const affixes = opts.affixes || [];
-    if (opts.elite === 'champion') { hp *= 4; dmg *= 1.3; progress *= 3; xp *= 4; r *= 1.15; }
-    if (opts.elite === 'rare') { hp *= 7; dmg *= 1.5; progress = 10; xp *= 8; r *= 1.3; }
-    if (opts.elite === 'minion') { hp *= 1.6; progress *= 1.2; xp *= 1.5; }
+    if (opts.elite) hp *= opts.eliteHp ?? ELITE_HP[opts.elite];
+    if (opts.elite === 'champion') { dmg *= 1.3; progress *= 3; xp *= 4; r *= 1.15; }
+    if (opts.elite === 'rare') { dmg *= 1.5; progress = 10; xp *= 8; r *= 1.3; }
+    if (opts.elite === 'minion') { progress *= 1.2; xp *= 1.5; }
     if (affixes.includes('rapido')) { speed *= 1.5; atkCd *= 0.7; }
     if (affixes.includes('fortificado')) hp *= 1.5;
     const m = {

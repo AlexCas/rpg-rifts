@@ -83,6 +83,13 @@ export const BESTIARIES = {
   },
 };
 
+// Vida de las élites respecto a una criatura normal de su papel.
+//  - ELITE_HP: valor general (Horda, guardianes de pilar y escolta de los antiguos).
+//  - PACK_ELITE_HP: Marcados y Jefes de manada de los grupos del mapa (grietas y Atlas). Es menor porque
+//    los Marcados vienen de a 8 (MOB_DENSITY) y un grupo de los grandes llegaba a 3.6 veces la vida del Heraldo.
+export const ELITE_HP = { champion: 4, rare: 7, minion: 1.6 };
+export const PACK_ELITE_HP = { champion: 2.5, rare: 5 };
+
 export const ELITE_AFFIXES = {
   rapido: { name: 'Veloz', color: '#7fe3ff' },
   fortificado: { name: 'Pétreo', color: '#c9c9c9' },
