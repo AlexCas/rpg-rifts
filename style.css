@@ -414,6 +414,16 @@ button.up-card:hover, button.up-card:focus-visible { background: #33264a; box-sh
   #horde-build, body.touch #horde-build { left: 8px; right: 8px; top: 84px; align-items: center; }
   body.horde #boss-bar { top: 152px; }
 }
+/* Y el reloj cabe entre el botón de pausa y el minimapa; la barra del jefe va debajo de este. */
+@media (max-width: 600px) {
+  body:not(.horde) #hud-top { left: 64px; right: 128px; width: auto; transform: none; }
+  body:not(.horde) #boss-bar { top: 128px; }
+  body:not(.horde) #buffs { top: 160px; }
+  body.touch:not(.horde) #loot-feed { top: 186px; }
+}
+@media (max-height: 520px) {
+  #boss-bar { top: 88px; width: min(60vw, 440px); }
+}
 @media (max-height: 520px) {
   #choice.overlay { align-items: center; padding: 6px; }
   #choice .panel { width: min(860px, 96vw); padding: 8px 12px; }
