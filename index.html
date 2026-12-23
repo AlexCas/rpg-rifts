@@ -110,6 +110,7 @@
   <div id="touch-btns"></div>
   <button id="tpause" aria-label="Pausa">II</button>
   <button id="tportal" aria-label="Portal al campamento"></button>
+  <button id="tbag" aria-label="Inventario"><svg viewBox="0 0 12 12" width="26" height="26" shape-rendering="crispEdges" aria-hidden="true"><path fill="#e0b050" d="M4 1h4v1H4zM3 2h1v2H3zM8 2h1v2H8z"/><path fill="#8a5a30" d="M2 4h8v1h1v5h-1v1H2v-1H1V5h1z"/><path fill="#5a3418" d="M1 7h10v1H1z"/><path fill="#ffd23a" d="M5 6h2v3H5z"/></svg></button>
 </div>
 
 <!-- Menú de pausa -->
@@ -118,6 +119,8 @@
     <h2>Pausa</h2>
     <button id="btn-resume">Continuar</button>
     <button id="btn-portal">Portal al campamento</button>
+    <button data-open="equipo">Inventario</button>
+    <button data-open="stats">Personaje</button>
     <button id="btn-abandon" class="danger">Abandonar grieta</button>
   </div>
 </div>
@@ -135,8 +138,8 @@
 <!-- Campamento: botones sobre el mapa -->
 <div id="camp-ui" class="hidden">
   <div id="camp-buttons">
-    <button data-open="equipo">Inventario</button>
-    <button data-open="stats" id="btn-stats">Personaje</button>
+    <button data-open="equipo">Inventario <kbd>I</kbd></button>
+    <button data-open="stats" id="btn-stats">Personaje <kbd>P</kbd></button>
     <button data-open="clase">Clase</button>
     <button data-open="opciones">Opciones</button>
   </div>
@@ -145,7 +148,7 @@
   <button id="camp-act" class="primary hidden">Hablar</button>
 </div>
 
-<!-- Paneles del campamento (inventario, personaje, clase, opciones, herrero, encantadora, joyero, grieta) -->
+<!-- Paneles del campamento (inventario, personaje, clase, opciones, herrero, encantadora, joyero, baúl, grieta) -->
 <div id="hub" class="overlay hidden">
   <div class="panel modal">
     <div class="modal-head"><h2 id="panel-title"></h2><button id="panel-close" aria-label="Cerrar">✕</button></div>

@@ -401,6 +401,7 @@ export class Rift {
   comeBack() {
     const p = this.player;
     this.gateOpen = false;
+    if (p.form) p.form = this.spec(); // el Druida pudo elegir otro animal
     p.invuln = Math.max(p.invuln, PORTAL.grace);
     this.effects.push({ kind: 'ring', x: p.x, y: p.y, r: 80, t: 0.5, max: 0.5, color: '#46d8c8' });
   }

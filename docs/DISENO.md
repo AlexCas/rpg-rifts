@@ -210,6 +210,7 @@ src/atlas.js    Atlas: combate en los nodos, jefes de bioma y render
 src/atlasvista.js  Atlas: mapa de nodos del campamento
 src/mascotas.js  mascotas: especies, huevos, rarezas y fusión
 src/mascotavista.js  la mascota que sigue al jugador
+src/baul.js     baúl del campamento: ranuras, pestañas y precios
 src/centinela.js  Centinela: Furia de sangre y sus habilidades
 src/ultimates.js  ultimates de cada clase: efectos y dibujo
 src/sets.js     sets de los objetos Únicos y sus efectos en combate

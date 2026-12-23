@@ -6,6 +6,7 @@ import { FORMS } from './talents.js';
 import { parseGemKey } from './gemas.js';
 import { validAtlas } from './atlasmapa.js';
 import { validPets } from './mascotas.js';
+import { validStash, stashItems } from './baul.js';
 import { respaldarPartida } from './nativo.js';
 
 const KEY = 'rpg-rifts-profile-v1';
@@ -34,6 +35,7 @@ export function newCharacter(cls) {
     rough: 0, // gemas en bruto: moneda de la Horda sin fin
     gems: {}, // gemas sin engarzar: '<gema>_<calidad>' -> cantidad
     // pets: huevos, mascotas y alforja (ver src/mascotas.js); se crea con el primer huevo.
+    // stash: baúl del campamento (ver src/baul.js); se crea al abrirlo por primera vez.
     // atlas: progreso del Atlas de Umbra (ver src/atlasmapa.js); se crea al abrirlo por primera vez.
   };
 }
@@ -71,7 +73,7 @@ function migrate(p) {
     for (const ch of Object.values(p.chars)) {
       ch.gold = ch.gold || 0; ch.talents = ch.talents || {}; ch.orbs = ch.orbs || {};
       ch.rough = ch.rough || 0; ch.gems = ch.gems || {};
-      fixItems([...ch.inventory, ...Object.values(ch.equipped), ...((ch.pets && ch.pets.bag) || [])], p.balance);
+      fixItems([...ch.inventory, ...Object.values(ch.equipped), ...((ch.pets && ch.pets.bag) || []), ...stashItems(ch.stash)], p.balance);
     }
     p.balance = 4;
     return p;
@@ -148,6 +150,7 @@ function validCharacter(ch, cls) {
     && (ch.gemShop === undefined || (num(ch.gemShop.p) && Array.isArray(ch.gemShop.sold) && ch.gemShop.sold.every((i) => num(i))))
     && (ch.atlas === undefined || validAtlas(ch.atlas))
     && (ch.pets === undefined || validPets(ch.pets, validItem))
+    && (ch.stash === undefined || validStash(ch.stash, validItem))
     && ch.inventory.every(validItem)
     && Object.entries(ch.equipped).every(([slot, it]) => !it || (validItem(it) && it.slot === slot));
 }

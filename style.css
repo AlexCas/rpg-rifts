@@ -123,6 +123,10 @@ canvas#game, #touch, #touch * { touch-action: none; -webkit-tap-highlight-color:
 body.horde #tportal { display: none; }
 #portal-note { border: 2px solid #1a8a90; background: #08222a; color: #b8fff4; font-size: 14px; padding: 6px 10px; margin-bottom: 10px; }
 
+#tbag { position: absolute; left: 12px; top: 62px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; pointer-events: auto; }
+body.horde #tbag { display: none; } /* en la Horda el equipo no cuenta: se abre desde la pausa */
+@media (max-width: 600px) { body.touch:not(.horde) #boss-bar { left: 64px; width: calc(90vw - 64px); transform: none; } } /* deja libre el botón */
+
 body.touch #skillbar { display: none; }
 body.touch #hud-bottom { left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); transform: none; pointer-events: none; }
 body.touch #life-orb { width: 70px; height: 70px; }
@@ -222,12 +226,14 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
 #camp-ui { position: fixed; inset: 0; pointer-events: none; }
 #camp-buttons { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 12px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
 #camp-buttons button { font-size: 15px; padding: 8px 14px; position: relative; }
+#camp-buttons kbd { font: inherit; font-size: 12px; color: #a89ab8; }
+body.touch #camp-buttons kbd { display: none; }
 #camp-buttons button.badge::after { content: ''; position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; background: #ffd23a; border: 2px solid #0d0910; }
 #camp-gold { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; color: #ffd23a; font-size: 18px; text-shadow: 2px 2px 0 #000; }
 #camp-hint { position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); font-size: 15px; color: #e6dccb; text-shadow: 2px 2px 0 #000; white-space: nowrap; }
 #camp-hint kbd { background: #241c2e; border: 1px solid #4a3a5e; padding: 0 6px; color: #f0d9a8; }
 #camp-act { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); pointer-events: auto; font-size: 18px; }
-#touch.in-camp #touch-btns, #touch.in-camp #tpause, #touch.in-camp #tportal { display: none; }
+#touch.in-camp #touch-btns, #touch.in-camp #tpause, #touch.in-camp #tbag, #touch.in-camp #tportal { display: none; }
 #touch.in-camp #stick-zone { top: 60px; width: 60%; }
 #hub { background: rgba(5,3,8,0.7); }
 .panel.modal { position: relative; width: min(560px, 96vw); max-height: 92vh; overflow-y: auto; margin: auto; }
@@ -252,6 +258,12 @@ button.smith { background: #4a3214; box-shadow: inset 0 -3px 0 #2a1a08, inset 0 
 .sell-box { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .gold-pop { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); color: #ffd23a; font-size: 28px; text-shadow: 3px 3px 0 #000; pointer-events: none; animation: goldpop 1.4s ease-out forwards; }
 @keyframes goldpop { from { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -60px); } }
+
+/* ---------- Baúl ---------- */
+.stash-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.stash-head h3 { margin: 0; }
+.stash-head button { font-size: 13px; padding: 6px 10px; }
+.stash-head + .inv-grid { margin-top: 6px; }
 
 /* ---------- Joyero ---------- */
 .rough { color: #90d0ff; white-space: nowrap; }
@@ -311,7 +323,7 @@ img.icon-img.rough-img { height: 1.15em; width: auto; vertical-align: -0.2em; im
 /* ---------- Ventanas en horizontal (celular acostado y PC) ---------- */
 .inv-side:empty { display: none; }
 @media (orientation: landscape) and (min-width: 700px) {
-  .panel.modal[data-panel="equipo"], .panel.modal[data-panel="herrero"], .panel.modal[data-panel="encantador"], .panel.modal[data-panel="joyero"], .panel.modal[data-panel="stats"] { width: min(980px, 96vw); }
+  .panel.modal[data-panel="equipo"], .panel.modal[data-panel="herrero"], .panel.modal[data-panel="encantador"], .panel.modal[data-panel="joyero"], .panel.modal[data-panel="stats"], .panel.modal[data-panel="baul"] { width: min(980px, 96vw); }
   .panel.modal[data-panel="clase"] { width: min(900px, 96vw); }
   .inv-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 36%); gap: 16px; align-items: start; }
   .inv-side { position: sticky; top: 0; }
