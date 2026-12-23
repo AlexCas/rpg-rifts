@@ -21,6 +21,7 @@ import { druida } from './druida.mjs';
 import { oso, lobo, bisonte } from './formas.mjs';
 import { efectosDruida } from './efectos-druida.mjs';
 import { efectosNecro, siluetas } from './efectos-necro.mjs';
+import { artUltimates } from './ultimates.mjs';
 import { esqueleto } from './mobs/esqueleto.mjs';
 import { gnarlo, larva, tirador, cornupeta, heraldo } from './mobs/osario.mjs';
 import { obrera, chispa, escupidor, mantis, reina } from './mobs/colmena.mjs';
@@ -538,6 +539,10 @@ P.save(P.sheet(['pit', 'bonehand', 'boneburst', 'nreap', 'nspin', 'nwave', 'shad
 const druidFx = efectosDruida(P, hex, { ramp, fieldFrame, burst, crescent, orb, polish });
 for (const [k, fr] of Object.entries(druidFx)) entries[`fx_${k}`] = fr;
 P.save(P.sheet(Object.entries(druidFx).flatMap(([k, fr]) => fr.map((f, i) => ({ buf: f, label: i ? '' : k, scale: 2 }))), { cols: 10, gap: 4 }), '/tmp/cx/prev-druidafx.png');
+// Ultimates de las seis clases.
+const ultFx = artUltimates(P, hex, { ramp, fieldFrame, burst, polish }, { idle: entries.monje_idle, attack: entries.monje_attack });
+for (const [k, fr] of Object.entries(ultFx)) entries[`fx_${k}`] = fr;
+P.save(P.sheet(Object.entries(ultFx).flatMap(([k, fr]) => fr.map((f, i) => ({ buf: f, label: i ? '' : k, scale: 2 }))), { cols: 10, gap: 4 }), '/tmp/cx/prev-ultimates.png');
 // Antiguos
 // Azrakhar pintado con Codixel (hoja de referencia): reposo, vuelo, brazos en alto y embestida de perfil.
 // Nyxara, Morthis y Draventh (con su mandoble flotante) igual, cada uno desde su propia hoja de referencia.
@@ -584,11 +589,13 @@ for (const [k, c] of Object.entries(FAM)) {
 
 Object.assign(entries, mobEntries, campEntries, hordeEntries, petEntries);
 
-// Empaquetado simple por filas.
+// Empaquetado por filas, de más alto a más bajo para no dejar huecos: la hoja debe quedar por debajo de 4096 px
+// de alto, que es el máximo de imagen de algunos celulares.
 const MAXW = 2048;
 let x = 0, y = 0, rowH = 0;
 const meta = {}, placed = [];
-for (const [name, frames] of Object.entries(entries)) {
+for (const name of Object.keys(entries)) meta[name] = null; // conserva el orden de siempre en art.json
+for (const [name, frames] of Object.entries(entries).sort((a, b) => b[1][0].h - a[1][0].h)) {
   const fw = frames[0].w, fh = frames[0].h;
   const list = [];
   for (const f of frames) {

@@ -10,6 +10,7 @@ import { gemValue } from './gemas.js';
 import { necromancer } from './necromancer.js';
 import { druida } from './druida.js';
 import { setFx, SC, SETS } from './sets.js';
+import { ultimates, UL } from './ultimates.js';
 import { PETS, PET_NUM } from './mascotas.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -341,6 +342,7 @@ export class Rift {
     this.updateSets(dt);
     this.updateMinions(dt);
     this.updateDruid(dt);
+    this.updateUltimate(dt);
     this.updateMonsters(dt);
     this.updateProjectiles(dt);
     this.updateHazards(dt);
@@ -365,7 +367,7 @@ export class Rift {
   skillCd(i) {
     const p = this.player, st = this.st, sk = this.C.skills[i];
     if (i === 0) return 0;
-    if (i === 5) return sk.cd;
+    if (i >= 5) return sk.cd; // el Tónico y la ultimate no se acortan
     const cdr = 1 - st.cdr / 100;
     const talCd = { nova: 0.7 * this.tal('e4'), dash: 0.3 * this.tal('v2'), shout: 0.8 * this.tal('b4'), laser: 0.3 * this.tal('l2'), shadowstep: 0.4 * this.tal('n4'), grasp: 0.4 * this.tal('h4'), raise: 0.4 * this.tal('c2'), grove: 0.6 * this.tal('q2') }[sk.id] || 0;
     const eternal = i !== 4 && p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
@@ -401,7 +403,7 @@ export class Rift {
     // Sin regeneración pasiva: la vida solo se recupera con el Tónico, los orbes de vida y el robo de vida.
 
     // Fervor (Monje): tras 4 s sin golpear se pierde una carga por segundo.
-    if (p.fervor > 0) {
+    if (p.fervor > 0 && !(p.avatarT > 0)) {
       p.fervorT += dt;
       if (p.fervorT > 4) { p.fervor = Math.max(0, p.fervor - dt); }
     }
@@ -490,6 +492,7 @@ export class Rift {
       inp.pressed.has('q') || inp.pressed.has('s3'),
       inp.pressed.has('e') || inp.pressed.has('s4'),
       inp.pressed.has('r') || inp.pressed.has('s5'),
+      inp.pressed.has('f') || inp.pressed.has('s6'),
     ];
     const ctx = { aim, mx, my, target, charge: 0 };
     // Cañón de carga (l6): mantener el clic derecho carga el láser; se dispara al soltar.
@@ -550,7 +553,7 @@ export class Rift {
   // Gasta todas las cargas y devuelve el multiplicador de daño que dan.
   spendFervor() {
     const p = this.player, n = Math.floor(p.fervor);
-    p.fervor = 0;
+    if (!(p.avatarT > 0)) p.fervor = 0; // con el Avatar de Luz no se gasta
     if (n > 0) this.effects.push({ kind: 'ring', x: p.x, y: p.y - 6, r: 26 + n * 6, t: 0.3, max: 0.3, color: '#ffe080' });
     return { n, mult: 1 + n * (FERVOR_PER_CHARGE + (this.st.fervor || 0)) / 100 };
   }
@@ -588,6 +591,7 @@ export class Rift {
     const hits = this.inCone(range, arc);
     for (const m of hits) this.damageMonster(m, this.rollDamage(coef, m, spin, 'melee'), { kb: step >= 2 ? 170 : 70, from: p });
     for (const m of hits) this.gemHit(m);
+    this.avatarFist(a, coef);
     if (hits.length) {
       this.gainFervor(1 + (Math.random() < 0.15 * this.tal('p4') ? 1 : 0));
       this.shake = Math.max(this.shake, step >= 2 ? 3 : 1);
@@ -784,6 +788,8 @@ export class Rift {
       case 'wildstep': this.druidStep(mx, my); break;
       case 'grove': this.druidGrove(); break;
       case 'shift': this.druidShift(); break;
+      // ----- Ultimates (ultimates.js) -----
+      case 'astro': case 'espada': case 'torreta': case 'avatar': case 'noche': case 'arbol': this.castUltimate(id, aim); break;
       // ----- Centinela -----
       case 'slash': {
         p.swingT = 0.22; p.atkAnim = 0.24;
@@ -810,9 +816,10 @@ export class Rift {
         }
         p.slashN++;
         const third = this.tal('s3') && p.slashN % 3 === 0;
-        if (st.powers.has('eco') || third) {
+        const oath = this.inOath(); // Espada del Juramento: todos los Tajos sueltan onda
+        if (st.powers.has('eco') || third || oath) {
           this.projectiles.push({ x: p.x + Math.cos(a) * 20, y: p.y - 6 + Math.sin(a) * 20, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480,
-            r: third ? 16 : 12, coef: third ? 1.4 : 0.8, life: 0.6, owner: 'player', pierce: true, hit: new Set(), color: third ? '#ffe8b0' : '#f0e8ff', wave: true, kind: 'proj' });
+            r: third ? 16 : 12, coef: Math.max(third ? 1.4 : 0.8, oath ? UL.espada.wave : 0), life: 0.6, owner: 'player', pierce: true, hit: new Set(), color: third ? '#ffe8b0' : '#f0e8ff', wave: true, spectral: true, wfx: 'onda', kind: 'proj' });
         }
         break;
       }
@@ -1087,6 +1094,7 @@ export class Rift {
       }
     }
     this.druidKill(m);
+    this.nightKill(m);
     // Marca contagiosa (j3): la marca salta a 3 criaturas cercanas.
     if (m.mark > 0 && this.tal('j3')) {
       const near = this.monsters.filter((o) => o !== m && o.hp > 0 && dist2(o.x, o.y, m.x, m.y) < 180 * 180)
@@ -1216,7 +1224,8 @@ export class Rift {
     if (p.windT > 0) d *= 1 - SC.wind.dr;
     if (p.form) d *= this.formGuard();
     // Guardia de hueso (c3): cada esqueleto en pie amortigua los golpes.
-    if (this.tal('c3')) d *= 1 - 0.03 * this.minions.length;
+    if (this.tal('c3')) d *= 1 - 0.03 * Math.min(6, this.minions.length);
+    if (this.inOath()) d *= 1 - UL.espada.guard;
     if (kind === 'proj') d *= 1 - (this.st.projDef || 0) / 100;
     else if (kind === 'dot') d *= 1 - (this.st.res || 0) / 100;
     // Espinas (b3)
@@ -1582,6 +1591,7 @@ export class Rift {
         for (const m of this.monsters) {
           if (m.hp <= 0 || pr.hit.has(m)) continue;
           if (dist2(pr.x, pr.y, m.x, m.y) < (pr.r + m.r) ** 2) {
+            if (pr.rocket) { pr.life = 0; break; } // estalla (rocketBoom)
             pr.hit.add(m);
             const hit = this.rollDamage(pr.coef, m, false, pr.kind);
             this.damageMonster(m, hit, { kb: 70, from: { x: pr.x - pr.vx, y: pr.y - pr.vy } });
@@ -1615,6 +1625,7 @@ export class Rift {
         pr.life = 0;
       }
     }
+    for (const pr of this.projectiles) if (pr.rocket && pr.life <= 0) this.rocketBoom(pr);
     this.projectiles = this.projectiles.filter((pr) => pr.life > 0);
     this.monsters = this.monsters.filter((m) => m.hp > 0);
   }
@@ -1626,6 +1637,7 @@ export class Rift {
         h.t -= dt;
         if (h.t <= 0) {
           if (h.druid) { this.druidErupt(h); continue; }
+          if (h.ult) { this.ultErupt(h); continue; }
           if (h.pit) { if (h.kind === 'grasp') this.graspErupt(h); else this.summonBones(h.x, h.y); continue; }
           if (h.owner === 'player') {
             for (const m of this.monsters) {
@@ -1655,6 +1667,7 @@ export class Rift {
         if (h.life <= 0) {
           h.dead = true;
           if (h.druid) this.druidHazardEnd(h);
+          if (h.ult) this.ultHazardEnd(h);
           // Detonación final (m6)
           if (h.barrage && this.tal('m6')) {
             for (const m of this.monsters) if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.damageMonster(m, this.rollDamage(3, m, true), { kb: 160, from: h });
@@ -1662,6 +1675,7 @@ export class Rift {
             this.shake = Math.max(this.shake, 6);
           }
         } else if (h.druid) this.druidHazard(h, dt);
+        else if (h.ult) this.ultHazard(h, dt);
         else if (h.venom) {
           // Nube de veneno (Esmeralda): las nubes que se pisan entre sí no suman daño.
           for (const m of this.monsters) {
@@ -1969,6 +1983,7 @@ export class Rift {
     for (const h of this.hazards) {
       ctx.save();
       if (h.druid) this.renderDruidGround(ctx, h, now);
+      else if (h.ult) this.renderUltGround(ctx, h, now);
       else if (h.pit) this.renderPit(ctx, h, now);
       else if (h.t > 0) {
         const k = 1 - h.t / h.max;
@@ -2060,6 +2075,8 @@ export class Rift {
       }
       ctx.restore();
     }
+
+    this.renderNight(ctx, now);
 
     // Altares
     for (const py of this.pylons) {
@@ -2155,7 +2172,7 @@ export class Rift {
     // Decorado con volumen (Horda): se ordena con las criaturas para poder pasar por detrás.
     for (const o of this.props || []) if (o.x > camX - 80 && o.x < camX + W + 80 && o.y > camY - 20 && o.y < camY + H + 120) ents.push(o);
     for (const s of this.minions) ents.push(s);
-    for (const h of this.hazards) if ((h.kind === 'grasp' || h.druid === 'rock') && h.t <= 0) ents.push(h);
+    for (const h of this.hazards) if ((h.kind === 'grasp' || h.druid === 'rock') && h.t <= 0 || (h.ult && h.ult !== 'astro')) ents.push(h);
     ents.push(p);
     if (this.pet && this.pet.x !== null) ents.push(this.pet);
     ents.sort((a, b) => a.y - b.y);
@@ -2177,6 +2194,7 @@ export class Rift {
       if (e.prop) { this.renderProp(ctx, e); continue; }
       if (e.minion) { this.renderMinion(ctx, e, now); continue; }
       if (e.kind === 'grasp') { this.renderHand(ctx, e); continue; }
+      if (e.ult) { this.renderUltBody(ctx, e, now); continue; }
       if (e.druid) { this.renderRock(ctx, e); continue; }
       const m = e;
       ctx.save();
@@ -2311,6 +2329,7 @@ export class Rift {
         drawFx(ctx, orbName, Math.floor(now * 16) % os.frames.length, pr.x, pr.y, sc);
         continue;
       }
+      if (pr.rocket) { this.renderRocket(ctx, pr, now); continue; }
       if (pr.spectral) { this.renderSpectral(ctx, pr, now); continue; }
       if (pr.holy) {
         // Onda de luz del Monje: media luna dorada con núcleo blanco.
@@ -2433,6 +2452,7 @@ export class Rift {
 
     for (const s of this.spirits()) if (!drawFx(ctx, 'soul', Math.floor(now * 12) % 4, s.x, s.y, 2)) { ctx.fillStyle = '#9af0e0'; ctx.fillRect(s.x - 6, s.y - 6, 12, 12); }
     this.renderWisps(ctx, now);
+    this.renderUltSky(ctx, now);
     this.renderOver(ctx, now);
 
     // Luz: antorchas, jugador, proyectiles
@@ -2514,6 +2534,7 @@ export class Rift {
       const pr = 22 + Math.sin(now * 8) * 3;
       ctx.beginPath(); ctx.ellipse(p.x, p.y + 9, pr, pr * 0.4, 0, 0, Math.PI * 2); ctx.fill();
     }
+    this.renderAvatar(ctx, now);
     this.shadow(ctx, p.x, p.y + (p.form ? 11 : 9), p.form ? 36 : 14);
     // Animación: 4 pasos al caminar, rebote, respiración en reposo, retroceso al lanzar, estocada al tajar.
     let frame = p.moving ? [0, 1, 2, 1][Math.floor(p.animT * 9) % 4] : 1;
@@ -2600,6 +2621,8 @@ Object.assign(Rift.prototype, necromancer);
 Object.assign(Rift.prototype, druida);
 // Y los efectos de los sets de objetos Únicos (src/sets.js).
 Object.assign(Rift.prototype, setFx);
+// Y las ultimates de cada clase (src/ultimates.js).
+Object.assign(Rift.prototype, ultimates);
 
 export function fmt(n) {
   if (n >= 1e9) return (n / 1e9).toFixed(1) + 'B';

@@ -112,7 +112,9 @@ canvas#game, #touch, #touch * { touch-action: none; -webkit-tap-highlight-color:
 .tb-s3 { width: 64px; height: 64px; right: 14px; bottom: 104px; }
 .tb-s5 { width: 52px; height: 52px; right: 96px; bottom: 96px; }
 .tb-s4 { width: 56px; height: 56px; right: 18px; bottom: 196px; }
-.tb-s5 .key, .tb-s4 .key, .tb-s3 .key, .tb-s2 .key, .tb-s1 .key { bottom: -15px; }
+.tb-s6 { width: 60px; height: 60px; right: 88px; bottom: 170px; }
+.tb-s6 .key, .tb-s5 .key, .tb-s4 .key, .tb-s3 .key, .tb-s2 .key, .tb-s1 .key { bottom: -15px; }
+.tb-s6 .key { left: -14px; right: -14px; bottom: auto; top: 100%; line-height: 1; } /* nombre largo: dos líneas debajo */
 #tpause { position: absolute; left: 12px; top: 12px; width: 44px; height: 44px; padding: 0; pointer-events: auto; font-family: var(--ui); font-weight: bold; }
 
 body.touch #skillbar { display: none; }
@@ -459,6 +461,10 @@ button.up-card:hover, button.up-card:focus-visible { background: #33264a; box-sh
 .skill[data-n]::after { content: attr(data-n); position: absolute; right: 2px; top: 0; font-family: var(--ui); font-weight: bold; font-size: 13px; color: #7dffc0; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 .skill[data-n="0"]::after { color: #6a7a74; }
 .skill.idle .icon { opacity: 0.35; }
+/* Ultimate: borde dorado, con brillo cuando está lista. */
+.skill.ult { border-color: #a8803a; }
+.skill.ult.ready { border-color: #ffd070; animation: ult 1.6s ease-in-out infinite; }
+@keyframes ult { 50% { box-shadow: 0 0 0 2px #0d0910, 0 0 14px 3px rgba(255, 200, 90, 0.75); } }
 
 /* Druida: elección de la forma animal en su rama de talentos. */
 .forms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }

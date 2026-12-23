@@ -104,6 +104,10 @@ Cada clase tiene 3 ramas de 6 nodos encadenados (Personaje → Talentos). Se gan
 - Arcanista: Ascuas (Lluvia de Ascuas, quemaduras, suelo ardiendo, cometas), Escarcha (Anillo Gélido, ralentizar, escudo de hielo, esquirlas) y Velo (velocidad de ataque, doble Paso del Velo, saetas que rebotan).
 - Centinela: Acero (Tajo y Torbellino, onda cada tercer tajo, danza de acero), Bastión (armadura, vida, espinas, no morir durante Juramento) y Sangre (curación, daño con poca vida, Embestida que se recarga al matar, berserker).
 
+## Ultimates
+
+Una habilidad por clase con recarga fija de 1 minuto (F). La tabla con lo que hace cada una está en el README. Contra un solo objetivo durante 12 s, cada una añade entre 25 y 49 veces el daño del arma sobre el ataque básico (Centinela 25, Druida 32, Monje 37, Arcanista 38, Necromancer 45, Gunner 49), medido con equipo inicial y sin críticos. Las que menos dañan protegen o curan.
+
 ## Gunner
 
 Tercera clase, a distancia. Pistola rápida (Disparo, clic izq.), Láser (clic der., atraviesa en línea hasta un muro), Rodada (Espacio), Lluvia de balas (Q, círculo donde apuntas que golpea cada 0.25 s) y Sobrecarga (E, +60% de velocidad de ataque). Talentos: Gatillo (velocidad de ataque y daño general, ráfagas), Láser (más daño, lanzamiento más rápido, 2 y 3 haces, cañón de carga manteniendo el clic) y Metralla (área, daño, duración, vulnerabilidad, ralentización y detonación final).
@@ -192,6 +196,7 @@ src/atlas.js    Atlas: combate en los nodos, jefes de bioma y render
 src/atlasvista.js  Atlas: mapa de nodos del campamento
 src/mascotas.js  mascotas: especies, huevos, rarezas y fusión
 src/mascotavista.js  la mascota que sigue al jugador
+src/ultimates.js  ultimates de cada clase: efectos y dibujo
 src/sets.js     sets de los objetos Únicos y sus efectos en combate
 src/sprites.js  pixel art: sprites, iconos y texturas
 src/save.js     perfil y experiencia en localStorage

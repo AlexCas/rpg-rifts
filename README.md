@@ -45,9 +45,25 @@ Al publicar cambios, sube `VERSION` en `sw.js` para que los jugadores reciban lo
 | Q | Anillo Gélido (congela) |
 | E | Frenesí (+50% daño) |
 | R | Tónico |
+| F | Ultimate: Caída del Astro |
 | Esc | Pausa / abandonar |
 
 La tabla muestra las habilidades del Arcanista; las demás clases (Centinela, Gunner, Monje Sagrado, Necromancer y Druida) usan las mismas teclas con las suyas, descritas en [docs/DISENO.md](docs/DISENO.md).
+
+### Ultimates
+
+Una por clase, con F o el botón dorado en el celular. Se recargan en 1 minuto fijo: ni la reducción de enfriamiento ni los sets lo acortan. En la Horda no se usan. El código y los números (`UL`) están en `src/ultimates.js`; el arte, en `tools/ultimates.mjs`.
+
+| Clase | Ultimate | Qué hace |
+|---|---|---|
+| Arcanista | **Caída del Astro** | Tras 1.5 s cae un astro donde apuntas: daño enorme en área y suelo ardiendo 5 s |
+| Centinela | **Espada del Juramento** | Un mandoble gigante daña y aturde 2 s. Durante 8 s, dentro del círculo recibes un 40% menos de daño y cada Tajo suelta una onda de acero |
+| Gunner | **Torreta Umbra** | Cañón que dispara solo 12 s y lanza un cohete cada 3 s |
+| Monje Sagrado | **Avatar de Luz** | 10 s: un gigante repite cada Puño Radiante con más alcance y el Fervor no se gasta |
+| Necromancer | **Noche de los Muertos** | 10 s: lo que muere se levanta como esqueleto, sin contar para el máximo de 6 (hasta 16 más). Contra un jefe brota uno por segundo |
+| Druida | **Ira del Bosque** | 10 s: un árbol golpea y ralentiza a su alrededor y cura un 3% de la vida por segundo a su lado |
+
+A los jefes les hacen el daño completo, pero solo los ralentizan. Estallido de Huesos cura como máximo por 6 esqueletos.
 
 ### Necromancer
 
@@ -76,7 +92,7 @@ En cualquier forma: Espacio es **Paso Silvestre** (salto en humano, carga que go
 
 ### Celular
 
-En pantallas táctiles el juego cambia solo a un modo simplificado: joystick virtual en la mitad izquierda, ataque y apuntado automáticos contra la criatura visible más cercana, y cuatro botones grandes (Lluvia de Ascuas, Paso del Velo en la dirección del joystick, Anillo Gélido y Tónico). Para probar este modo en escritorio, abre `?touch=1`.
+En pantallas táctiles el juego cambia solo a un modo simplificado: joystick virtual en la mitad izquierda, ataque y apuntado automáticos contra la criatura visible más cercana, y seis botones (las cinco habilidades, con la movilidad en la dirección del joystick, y la ultimate). Para probar este modo en escritorio, abre `?touch=1`.
 
 En el campamento: toca un objeto para ver detalles y compararlo; doble clic para equiparlo.
 

@@ -1,10 +1,10 @@
 // Service worker: guarda el juego para jugar sin conexión.
 // Al publicar una versión nueva, sube VERSION para que los jugadores reciban los archivos nuevos.
-const VERSION = 'umbra-v53';
+const VERSION = 'umbra-v54';
 const CORE = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'src/main.js', 'src/rift.js', 'src/camp.js', 'src/loot.js', 'src/save.js', 'src/config.js',
-  'src/map.js', 'src/sprites.js', 'src/talents.js', 'src/assault.js', 'src/caballero.js', 'src/horda.js', 'src/gemas.js', 'src/necromancer.js', 'src/druida.js', 'src/sets.js',
+  'src/map.js', 'src/sprites.js', 'src/talents.js', 'src/assault.js', 'src/caballero.js', 'src/horda.js', 'src/gemas.js', 'src/necromancer.js', 'src/druida.js', 'src/sets.js', 'src/ultimates.js',
   'src/atlas.js', 'src/atlasmapa.js', 'src/atlasvista.js', 'src/mascotas.js', 'src/mascotavista.js', 'src/nativo.js',
   'assets/fuentes/pixelify-sans.woff2', 'assets/fuentes/pixelify-sans-ext.woff2',
   'assets/art.png', 'assets/art.json', 'assets/icon-192.png', 'assets/icon-512.png',
