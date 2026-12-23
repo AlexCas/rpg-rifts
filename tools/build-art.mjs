@@ -29,6 +29,7 @@ import { herrero, encantadora, joyero } from './mobs/campamento.mjs';
 import { excavador, ghoul, espectro, osgrim, RAMPAS_NECROPOLIS } from './mobs/necropolis.mjs';
 import { reptador, feral, anima, sylvanor, RAMPAS_BOSQUE } from './mobs/bosque.mjs';
 import { caminante, acechador, golem, yrmir, RAMPAS_HELADO } from './mobs/helado.mjs';
+import { mascotas, huevos } from './mobs/mascotas.mjs';
 import { biomas } from './mobs/biomas.mjs';
 import { decor } from './mobs/decor.mjs';
 import { horda } from './mobs/horda.mjs';
@@ -480,9 +481,16 @@ for (const [spr, [paint, ramps]] of Object.entries(MOBS)) {
   P.save(P.sheet(sheet, { cols: 8, gap: 6 }), `/tmp/cx/prev-${spr}.png`);
 }
 // Decorado del campamento y de los biomas del Atlas: cp_<nombre>. Las baldosas (t_) no llevan contorno.
-const campEntries = {}, biomeArt = biomas(P, hex);
+const campEntries = {}, biomeArt = { ...biomas(P, hex), ...huevos(P, hex) };
 for (const [k, fr] of Object.entries({ ...decor(P, hex), ...biomeArt })) campEntries[`cp_${k}`] = k.startsWith('t_') ? fr : fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.16 }));
 P.save(P.sheet(Object.keys(biomeArt).flatMap((k) => campEntries[`cp_${k}`].map((f, i) => ({ buf: f, label: i ? '' : k, scale: 3 }))), { cols: 12, gap: 6 }), '/tmp/cx/prev-biomas.png');
+// Mascotas: pet_<especie>_<animación>.
+const petEntries = {}, petSheet = [];
+for (const [spr, anims] of Object.entries(mascotas(P, hex))) for (const [k, fr] of Object.entries(anims)) {
+  petEntries[`pet_${spr}_${k}`] = fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.2 }));
+  petEntries[`pet_${spr}_${k}`].forEach((f, i) => petSheet.push({ buf: f, label: i ? '' : `${spr} ${k}`, scale: 4 }));
+}
+P.save(P.sheet(petSheet, { cols: 10, gap: 6 }), '/tmp/cx/prev-mascotas.png');
 // Objetos e iconos de la Horda sin fin: hd_<nombre>.
 const hordeEntries = {};
 for (const [k, fr] of Object.entries(horda(P, hex))) hordeEntries[`hd_${k}`] = fr.map((f) => polish(f, { lit: MOB_LIT, rim: 0.16 }));
@@ -574,7 +582,7 @@ for (const [k, c] of Object.entries(FAM)) {
   if (k !== 'violet') entries['fx_puff_' + k] = puff(11, 7, c.slice(0, 5), k.length + 2);
 }
 
-Object.assign(entries, mobEntries, campEntries, hordeEntries);
+Object.assign(entries, mobEntries, campEntries, hordeEntries, petEntries);
 
 // Empaquetado simple por filas.
 const MAXW = 2048;

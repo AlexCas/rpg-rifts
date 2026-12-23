@@ -4,6 +4,8 @@ import { Rift, fmt } from './rift.js';
 import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_AFFIXES, tormentMods, tormentUnlocked } from './assault.js';
 import { Horde, HORDE, PASSIVES, MAX_LV } from './horda.js';
 import { AtlasNode } from './atlas.js';
+import { PETS, PET_NUM, PET_RAR, PET_RAR_NAME, BONUS, EGG, FUSE, petBonus, parsePet, activePet, newPets, eggChance, eggSpecies, petOdds, warmEggs, hatch, fuse } from './mascotas.js';
+import { Companion } from './mascotavista.js';
 import { AtlasView } from './atlasvista.js';
 import {
   ATLAS, BIOMES, biomeAt, newAtlas, nodeKey, isDone, isOpen, isSeen, ownedMaps, mapCount, addMaps, spendMap, mergeMaps, mapLevel, nodeUnique, nodePrimal, neighbors,
@@ -18,7 +20,7 @@ import {
   GEMS, EXTRACT_COST, gemName, gemText, ownedGems, addGem, socketGem, extractGem, shopStock, shopPeriod, shopLeft, buyGem,
 } from './gemas.js';
 import { SETS, TIERS, setCounts } from './sets.js';
-import { initSprites, loadArt, loadItemArt, itemIcon, itemIconOf, gemIcon, orbIcon, skillIcon, hordeIcon, spriteURL, propURL, sprName, artLost } from './sprites.js';
+import { initSprites, loadArt, loadItemArt, itemIcon, itemIconOf, gemIcon, orbIcon, skillIcon, hordeIcon, spriteURL, propURL, petURL, sprName, artLost } from './sprites.js';
 import { Camp } from './camp.js';
 import { talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP, FORMS, specOf, branchesOf, branchPoints, chooseSpec } from './talents.js';
 import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun, exportData, parseImport, applyImport } from './save.js';
@@ -179,6 +181,9 @@ function startRift(level, ancient = null, torment = 0, horde = false, node = nul
   rift = node ? new AtlasNode({ ...opts, ...node }) : horde ? new Horde({ ...opts, rewardLevel: level }) : ancient ? new Assault(opts) : new Rift(opts);
   // Desde la profundidad que abre el Atlas, el Heraldo puede soltar un mapa.
   if (!node && !horde && !ancient && level >= ANCIENT_UNLOCK) rift.mapChance = ATLAS.riftMap;
+  const pet = activePet(profile);
+  if (pet) rift.pet = new Companion(pet.sp, pet.rar);
+  if (ancient) rift.eggDry = profile.pets ? profile.pets.dry : 0;
   paused = false;
   $('btn-abandon').textContent = node ? `Abandonar nodo (pierdes el mapa${node.tablets && node.tablets.length ? ' y las tablas' : ''})` : horde ? 'Terminar partida' : ancient ? 'Abandonar asalto' : 'Abandonar grieta';
   $('hud-progress').classList.toggle('segmented', !!ancient);
@@ -207,10 +212,7 @@ function endRift(r) {
     if (!best || r.elapsed < best) profile.best[r.level] = Math.round(r.elapsed);
     selectedLevel = Math.min(profile.maxLevel, r.level + unlocked);
   }
-  let lost = 0;
-  for (const it of r.loot) {
-    if (profile.inventory.length < INV_MAX) profile.inventory.push(it); else lost++;
-  }
+  const stash = storeLoot(r);
   addOrbs(profile, r.orbs || []);
   if (r.maps.length) addMaps(ensureAtlas(), r.maps);
   saveProfile();
@@ -229,8 +231,7 @@ function endRift(r) {
     ${mapsRow(r.maps)}
     ${unlocked ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">Desbloqueada hasta la profundidad ${profile.maxLevel} (+${unlocked})</div>` : ''}
     ${!wasOpen && ancientsOpen() ? `<div style="color:#a8b8ff;font-size:18px;margin-top:6px">¡El portal del Asalto a los antiguos y el Atlas de Umbra se han abierto en el campamento!</div>` : ''}
-    ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
-    ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
+    ${stashNotes(stash)}
     <div class="results-actions">
       <button id="btn-next" class="primary">${unlocked ? `Continuar a profundidad ${selectedLevel}` : `Reintentar profundidad ${r.level}`}</button>
       <button id="btn-town">Volver al campamento</button>
@@ -250,12 +251,15 @@ function endRift(r) {
 // Final del Asalto a los antiguos: no desbloquea profundidades ni da experiencia; solo oro y botín.
 function endAssault(r) {
   profile.gold = (profile.gold || 0) + (r.gold || 0);
-  let lost = 0;
-  for (const it of r.loot) {
-    if (profile.inventory.length < INV_MAX) profile.inventory.push(it); else lost++;
-  }
+  const stash = storeLoot(r);
   addOrbs(profile, r.orbs || []);
   const won = r.completed && !r.failed;
+  // Huevos: van al nido, y se cuenta la racha de victorias sin ninguno.
+  if (won) {
+    const ps = profile.pets || (profile.pets = newPets());
+    ps.dry = r.eggs.length ? 0 : ps.dry + 1;
+    for (const e of r.eggs) ps.eggs.push({ ...e, left: EGG.games });
+  }
   if (won) profile.ancients = { ...(profile.ancients || {}), [r.assault]: (profile.ancients?.[r.assault] || 0) + 1 };
   // Récord de Tormento por antiguo: el más alto vencido.
   const prevBest = profile.tormentBest?.[r.assault] ?? -1;
@@ -277,10 +281,10 @@ function endAssault(r) {
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${prized ? ` (${prized})` : ''}</b></div>
     ${orbsRow(r.orbs)}
+    ${r.eggs.map((e) => `<div class="results-row"><span>Huevo</span><b class="orb-list" style="color:${PETS[e.sp].color}"><span><img class="icon-img small" src="${propURL(`huevo_${e.sp}`)}" alt="">${PETS[e.sp].name}</span></b></div>`).join('')}
     ${record ? `<div class="torment-tag" style="font-size:18px;margin-top:6px">¡Nuevo récord: Tormento ${r.torment}!</div>` : ''}
     ${unlocked > prevUnlocked ? `<div class="torment-tag" style="font-size:16px;margin-top:6px">Tormento ${unlocked} desbloqueado</div>` : ''}
-    ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
-    ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
+    ${stashNotes(stash)}
     <div class="results-actions">
       <button id="btn-next" class="primary">Repetir asalto${r.torment ? ` (Tormento ${r.torment})` : ''}</button>
       <button id="btn-town">Volver al campamento</button>
@@ -295,16 +299,32 @@ function endAssault(r) {
     showHub();
   };
 }
+// Guarda el botín de una partida y acerca la eclosión de los huevos. Lo que no cabe en el inventario va a la
+// alforja del Escarabajo si acompaña (en la Horda no), y si no, se pierde.
+function storeLoot(r) {
+  const ps = profile.pets, pet = activePet(profile), out = { lost: 0, bag: 0, ready: 0 };
+  const room = pet && pet.sp === 'escarabajo' && !r.horde;
+  for (const it of r.loot) {
+    if (profile.inventory.length < INV_MAX) profile.inventory.push(it);
+    else if (room && ps.bag.length < PET_NUM.bag) { ps.bag.push(it); out.bag++; } else out.lost++;
+  }
+  // Cuenta la partida terminada, no la abandonada. La Horda no tiene final: vale si duró un minuto.
+  if (ps && (r.completed || (r.horde && r.elapsed >= 60))) out.ready = warmEggs(ps);
+  return out;
+}
+function stashNotes({ lost, bag, ready }) {
+  return `${ready ? `<div style="color:#ffd070;font-size:18px;margin-top:6px">${ready > 1 ? `¡${ready} huevos están listos` : '¡Un huevo está listo'} para abrirse en el nido del campamento!</div>` : ''}
+    ${bag ? `<div class="muted">Inventario lleno: tu Escarabajo guardó ${bag} objeto${bag > 1 ? 's' : ''} en su alforja.</div>` : ''}
+    ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
+    ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}`;
+}
 // Final de un nodo del Atlas. Si se derrotó al jefe, el nodo queda completado y abre los que están unidos a él.
 function endAtlas(r) {
   const { tier, biomeId, node, used } = r.atlas, B = BIOMES[biomeId], at = ensureAtlas();
   profile.runs++;
   const gained = addXp(profile, r.xp);
   profile.gold = (profile.gold || 0) + (r.gold || 0);
-  let lost = 0;
-  for (const it of r.loot) {
-    if (profile.inventory.length < INV_MAX) profile.inventory.push(it); else lost++;
-  }
+  const stash = storeLoot(r);
   addOrbs(profile, r.orbs || []);
   addMaps(at, r.maps);
   addTablets(at, r.tablets);
@@ -332,8 +352,7 @@ function endAtlas(r) {
     ${tabletsRow(r.tablets)}
     ${opened > 0 ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">${opened} nodo${opened > 1 ? 's nuevos' : ' nuevo'} en el Atlas</div>` : ''}
     ${won ? '' : `<div class="muted">El nodo sigue pendiente. ${used ? 'El mapa y las tablas se perdieron' : 'El mapa se perdió'}, pero conservas lo que recogiste.</div>`}
-    ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
-    ${profile.inventory.length >= INV_MAX ? '<div class="muted">Tu inventario está lleno: vende objetos en el herrero antes de seguir o perderás el botín.</div>' : ''}
+    ${stashNotes(stash)}
     <div class="results-actions">
       <button id="btn-next" class="primary">Volver al Atlas</button>
       <button id="btn-town">Volver al campamento</button>
@@ -368,10 +387,7 @@ function tabletsRow(list) {
 function endHorde(r) {
   const gained = addXp(profile, r.xp);
   profile.rough = (profile.rough || 0) + r.rough;
-  let lost = 0;
-  for (const it of r.loot) {
-    if (profile.inventory.length < INV_MAX) profile.inventory.push(it); else lost++;
-  }
+  const stash = storeLoot(r);
   addOrbs(profile, r.orbs || []);
   const old = profile.horde || { time: 0, kills: 0, runs: 0 }, time = Math.floor(r.elapsed);
   const record = time > old.time;
@@ -388,7 +404,7 @@ function endHorde(r) {
     <div class="results-row"><span>Gemas en bruto</span><b class="rough">+${r.rough}${roughIcon()}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}</b></div>
     ${orbsRow(r.orbs)}
-    ${lost ? `<div class="muted">Inventario lleno: se perdieron ${lost} objetos.</div>` : ''}
+    ${stashNotes(stash)}
     <div class="results-actions">
       <button id="btn-next" class="primary">Otra partida</button>
       <button id="btn-town">Volver al campamento</button>
@@ -610,7 +626,7 @@ function updateHud() {
 
 // ---------- Campamento ----------
 function showHub() {
-  if (!camp) camp = new Camp(profile.cls);
+  if (!camp) camp = new Camp(profile.cls, () => profile);
   camp.cls = profile.cls;
   $('camp-ui').classList.remove('hidden');
   if (touchMode) { $('touch').classList.remove('hidden'); $('touch').classList.add('in-camp'); stickEnd(); }
@@ -619,7 +635,7 @@ function showHub() {
 
 const PANEL_TITLES = {
   equipo: 'Inventario y equipo', stats: 'Personaje', clase: 'Clase', opciones: 'Opciones',
-  herrero: 'Herrero', encantador: 'Encantadora', joyero: 'Joyero', grieta: 'Grieta del Velo', asalto: 'Asalto a los antiguos', horda: 'Horda sin fin', atlas: 'Atlas de Umbra',
+  herrero: 'Herrero', encantador: 'Encantadora', joyero: 'Joyero', grieta: 'Grieta del Velo', asalto: 'Asalto a los antiguos', horda: 'Horda sin fin', atlas: 'Atlas de Umbra', nido: 'Nido y mascotas',
 };
 function openPanel(mode) {
   panel = mode;
@@ -627,7 +643,7 @@ function openPanel(mode) {
   if (mode === 'joyero') jewelTab = 'comprar';
   if (mode === 'herrero') smithTab = 'mejorar';
   selected = null;
-  importState = {};
+  importState = {}; born = null;
   sellSel.clear();
   input.keys.clear(); input.stick.x = input.stick.y = 0;
   $('hub').classList.remove('hidden');
@@ -659,7 +675,7 @@ function updateCampUI() {
   if (hint !== lastHint) { $('camp-hint').innerHTML = hint; lastHint = hint; }
   const act = $('camp-act');
   act.classList.toggle('hidden', !(touchMode && n));
-  if (n) act.textContent = n.id === 'asalto' && !ancientsOpen() ? 'Ver portal' : n.id === 'atlas' ? 'Ver Atlas' : n.id === 'grieta' || n.id === 'asalto' || n.id === 'horda' ? 'Entrar' : `Hablar: ${n.name}`;
+  if (n) act.textContent = n.id === 'asalto' && !ancientsOpen() ? 'Ver portal' : n.id === 'atlas' ? 'Ver Atlas' : n.id === 'nido' ? 'Ver nido' : n.id === 'grieta' || n.id === 'asalto' || n.id === 'horda' ? 'Entrar' : `Hablar: ${n.name}`;
 }
 
 // Icono de la gema en bruto, la moneda del Joyero.
@@ -834,6 +850,7 @@ function renderHub() {
   if (panel === 'asalto') renderAssault();
   if (panel === 'horda') renderHorde();
   if (panel === 'atlas') renderAtlas();
+  if (panel === 'nido') renderNest();
   if (panel === 'opciones') renderOptions();
 
   // Derecha: equipo e inventario
@@ -967,7 +984,7 @@ function renderHub() {
     saveProfile(); renderHub();
   };
   // Mostrar sólo la sección del panel abierto.
-  const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center', asalto: 'hub-center', horda: 'hub-center', atlas: 'hub-center', opciones: 'hub-options' }[panel] || 'hub-right';
+  const show = { stats: 'hub-left', clase: 'hub-class', grieta: 'hub-center', asalto: 'hub-center', horda: 'hub-center', atlas: 'hub-center', nido: 'hub-center', opciones: 'hub-options' }[panel] || 'hub-right';
   for (const id of ['hub-left', 'hub-class', 'hub-center', 'hub-right', 'hub-options']) $(id).classList.toggle('hidden', id !== show);
   document.querySelector('#hub .modal').dataset.panel = panel || '';
   $('panel-title').textContent = panel === 'clase' && firstRun ? 'Elige tu clase' : PANEL_TITLES[panel] || '';
@@ -1183,6 +1200,45 @@ function openNode(x, y, tier) {
   startRift(mapLevel(tier), null, 0, false, { tier, biomeId: biomeAt(at.seed, x, y), node, tablets });
 }
 
+// ---------- Nido y mascotas ----------
+let born = null; // clave de la mascota que acaba de salir del huevo o de una fusión
+function renderNest() {
+  const ps = profile.pets || newPets(), T = Math.max(0, profile.torment | 0);
+  const rarTag = (rar) => `<b style="color:${RARITY[rar].color}">${PET_RAR_NAME[rar]}</b>`;
+  const bonusText = (sp, rar) => `+${petBonus(sp, rar)}% ${BONUS[PETS[sp].bonus].name}`;
+  const eggs = ps.eggs.map((e, i) => ({ e, i })).sort((a, b) => a.e.left - b.e.left);
+  const own = Object.keys(ps.own).map((k) => ({ k, ...parsePet(k), n: ps.own[k] }))
+    .sort((a, b) => (b.k === ps.active) - (a.k === ps.active) || PET_RAR.indexOf(b.rar) - PET_RAR.indexOf(a.rar) || a.sp.localeCompare(b.sp));
+  const missing = Object.keys(PETS).filter((sp) => !own.some((o) => o.sp === sp));
+  const card = ({ k, sp, rar, n }) => {
+    const on = ps.active === k, last = rar === 'primigenio';
+    return `<div class="pet-card ${on ? 'on' : ''}" style="--c:${RARITY[rar].color}">
+      <div class="pet-pic"><img src="${petURL(sp)}" alt="">${n > 1 ? `<i>×${n}</i>` : ''}</div>
+      <div><b>${PETS[sp].name}</b><div>${rarTag(rar)} · ${bonusText(sp, rar)}</div><div class="muted">${PETS[sp].skill}.</div>
+        <div class="pet-actions"><button data-pet="${k}" ${on ? '' : 'class="primary"'}>${on ? 'Dejar en el nido' : 'Llevar conmigo'}</button>
+        ${n >= FUSE && !last ? `<button data-fuse="${k}">Fusionar ${FUSE}</button>` : ''}</div></div></div>`;
+  };
+  const b = born && parsePet(born);
+  $('hub-center').innerHTML = `
+    ${b ? `<div class="pet-born" style="--c:${RARITY[b.rar].color}"><img src="${petURL(b.sp)}" alt=""><div><b>¡${PETS[b.sp].name}!</b><div>${rarTag(b.rar)} · ${bonusText(b.sp, b.rar)}</div></div></div>` : ''}
+    <h3>Huevos${ps.eggs.length ? ` (${ps.eggs.length})` : ''}</h3>
+    ${eggs.length ? `<div class="egg-list">${eggs.map(({ e, i }) => `<div class="egg-card ${e.left ? '' : 'ready'}"><img src="${propURL(`huevo_${e.sp}`)}" alt=""><b style="color:${PETS[e.sp].color}">${PETS[e.sp].name}</b>
+      ${e.left ? `<span class="muted">Falta${e.left > 1 ? 'n' : ''} ${e.left} partida${e.left > 1 ? 's' : ''}</span>` : `<button class="primary" data-hatch="${i}">Abrir</button>`}</div>`).join('')}</div>
+      <div class="muted">Termina partidas de cualquier modo para que se abran. La rareza se descubre al abrirlos.</div>`
+    : `<div class="gr-info">El nido está vacío. Los antiguos sueltan huevos en el Asalto, desde la profundidad ${ANCIENT_UNLOCK}.</div>`}
+    ${ps.bag.length ? `<div class="pet-bag"><span>Alforja del Escarabajo: <b>${ps.bag.length}/${PET_NUM.bag}</b> objetos</span><button id="pet-bag" ${profile.inventory.length >= INV_MAX ? 'disabled' : ''}>${profile.inventory.length >= INV_MAX ? 'Inventario lleno' : 'Pasar al inventario'}</button></div>` : ''}
+    <h3>Mascotas</h3>
+    ${own.length ? `<div class="pet-list">${own.map(card).join('')}</div><div class="muted">Te acompaña una a la vez. ${FUSE} de la misma especie y rareza se fusionan en una de la rareza siguiente. En la Horda no dan bono ni habilidad.</div>` : ''}
+    ${missing.length ? `<h3>Por descubrir</h3><div class="pet-list">${missing.map((sp) => `<div class="pet-card soon"><div class="pet-pic"><img src="${petURL(sp)}" alt=""></div><div><b>${PETS[sp].name}</b><div>La suelta ${ANCIENTS[PETS[sp].from].name}</div><div class="muted">${PETS[sp].skill}.</div></div></div>`).join('')}</div>` : ''}
+    <div class="muted pet-odds">Rareza de los huevos con Tormento ${T}: ${petOdds(T).map((v, i) => `<span style="color:${RARITY[PET_RAR[i]].color}">${PET_RAR_NAME[PET_RAR[i]]} ${Number(v.toFixed(1))}%</span>`).join(' · ')}</div>`;
+  const act = (sel, fn) => { for (const el of document.querySelectorAll(sel)) el.onclick = () => { fn(el.dataset); saveProfile(); renderNest(); }; };
+  act('[data-hatch]', (d) => { born = hatch(ps, +d.hatch); });
+  act('[data-pet]', (d) => { born = null; ps.active = ps.active === d.pet ? null : d.pet; });
+  act('[data-fuse]', (d) => { born = fuse(ps, d.fuse); });
+  act('#pet-bag', () => { while (ps.bag.length && profile.inventory.length < INV_MAX) profile.inventory.push(ps.bag.shift()); });
+  if (b) $('hub').scrollTop = document.querySelector('#hub .modal').scrollTop = 0;
+}
+
 // Portal del Asalto a los antiguos: elegir antiguo. Cada uno suelta una ranura; los que faltan, "Próximamente".
 function renderAssault() {
   if (!ancientsOpen()) { renderAssaultLocked(); return; }
@@ -1192,6 +1248,7 @@ function renderAssault() {
   const maxT = tormentUnlocked(best);
   const T = Math.max(0, Math.min(maxT, profile.torment | 0));
   const M = tormentMods(T);
+  const dry = profile.pets ? profile.pets.dry : 0, eggPct = dry >= EGG.pity ? 'garantizado' : `${Math.round(eggChance(T) * 100)}%`;
   const cards = ANCIENT_SLOTS.map((slot) => {
     const id = Object.keys(ANCIENTS).find((k) => ANCIENTS[k].slot === slot);
     if (!id) {
@@ -1205,6 +1262,7 @@ function renderAssault() {
       <div>
         <b>${A.name}, ${A.title}</b>
         <div class="anc-drop"><img class="icon-img small" src="${itemIcon(slot, 'primigenio', profile.cls)}" alt=""> Suelta: <b style="color:${RARITY.primigenio.color}">${SLOTS[slot]}</b> de todas las rarezas, con probabilidad de primigenio</div>
+        <div class="anc-egg"><img class="icon-img small" src="${propURL(`huevo_${eggSpecies(id)[0]}`)}" alt=""> Huevo ${eggPct}: ${eggSpecies(id).map((k) => `<b style="color:${PETS[k].color}">${PETS[k].name}</b>`).join(' o ')}</div>
         <div class="muted">${A.desc}</div>
         <div class="muted">${A.bars} barras de vida${kills[id] ? ` · Derrotado ${kills[id]} ${kills[id] > 1 ? 'veces' : 'vez'}` : ''}${best[id] > 0 ? ` · Récord: <span class="torment-tag">Tormento ${best[id]}</span>` : ''}</div>
         <button class="primary" data-ancient="${id}">Desafiar${T ? ` · Tormento ${T}` : ''}</button>

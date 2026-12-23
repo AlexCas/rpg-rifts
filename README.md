@@ -152,6 +152,31 @@ Los premios multiplican la probabilidad: en T4 el Único pasa de 26% a 33% con u
 
 Las reglas, los biomas y el generador están en `src/atlasmapa.js`; el combate, en `src/atlas.js`; el mapa del campamento, en `src/atlasvista.js`. El arte se pinta con Codixel en `tools/mobs/` (`necropolis`, `bosque`, `helado` y `biomas`). Para probar desde la consola: `__game.startNode('necropolis' | 'bosque' | 'helado', dificultad, ['horda'])`.
 
+## Mascotas
+
+Los antiguos sueltan huevos en el Asalto. Las reglas están en `src/mascotas.js`, la que sigue al jugador en `src/mascotavista.js`, sus habilidades en `src/rift.js` (`updatePet`) y el arte en `tools/mobs/mascotas.mjs`.
+
+- **Huevos**: 25% por antiguo vencido, +2% por Tormento (máximo 60%). Tras 4 victorias seguidas sin huevo, la quinta lo garantiza. Se ve en el panel del portal.
+- **Nido**: junto a la fogata del campamento. Cada huevo se puede abrir tras terminar 2 partidas de cualquier modo; las abandonadas no cuentan, y una de la Horda vale si duró un minuto. La rareza se descubre al abrirlo.
+- **Compañía**: una a la vez, no pelea ni la atacan. Cada personaje tiene su colección (`profile.pets`). Tres de la misma especie y rareza se fusionan en una de la siguiente. En la Horda no da bono ni habilidad.
+
+| Mascota | La suelta | Bono | Habilidad |
+|---|---|---|---|
+| Cuervo de Ceniza | Azrakhar | Daño | Recoge oro y esencias de vida lejanas; revela más minimapa |
+| Basilisco de Hueso | Morthis | Daño | Señala altares, cofres y pilares en el minimapa |
+| Gárgola de Cantera | Draventh | Vida | Escudo del 8% de la vida cada 30 s, durante 8 s |
+| Escarabajo de Cripta | Draventh | Vida | Guarda hasta 10 objetos si el inventario se llena |
+| Wisp de Ánima | Morthis | Velocidad | Las esencias de vida curan un 30% más |
+| Lince de Espinas | Nyxara | Velocidad | Rastro de huellas hacia el jefe |
+
+| | Común | Encantada | Excepcional | Mítica | Primigenia |
+|---|---|---|---|---|---|
+| Daño | +2% | +4% | +6% | +9% | +12% |
+| Vida | +3% | +5% | +8% | +11% | +15% |
+| Velocidad | +2% | +3% | +4% | +6% | +8% |
+| Sin Tormento | 55% | 28% | 12% | 4.5% | 0.5% |
+| Tormento 15 o más | 30% | 32% | 24% | 11% | 3% |
+
 ## Horda sin fin
 
 Tercer portal del campamento (arco carmesí, arriba a la derecha): un modo roguelike de oleadas infinitas al estilo de los *survivors*. Su código está en `src/horda.js`.

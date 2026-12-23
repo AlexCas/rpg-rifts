@@ -490,6 +490,31 @@ button.up-card:hover, button.up-card:focus-visible { background: #33264a; box-sh
 .atlas-tier span { flex: 1; font-family: var(--ui); font-size: 12px; color: #a89a88; }
 .atlas-tier i { font-style: normal; color: #e0b8ff; }
 button:disabled { cursor: default; }
+.anc-egg { margin: 0 0 4px; }
+.panel.modal[data-panel="nido"] { width: min(860px, 96vw); }
+.pet-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; margin-bottom: 6px; }
+.pet-card { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; padding: 8px 10px; background: #17111f; border: 2px solid #0d0910; box-shadow: 0 0 0 2px #3a2c4a; font-family: var(--ui); font-size: 13px; line-height: 1.4; }
+.pet-card.on { background: #241a32; box-shadow: 0 0 0 2px var(--c); }
+.pet-card b { font-size: 15px; }
+.pet-pic { position: relative; display: grid; place-items: center; height: 84px; background: #0b080e; border: 2px solid var(--c, #2a2036); }
+.pet-pic img { width: 74px; height: 74px; object-fit: contain; image-rendering: pixelated; }
+.pet-pic i { position: absolute; right: 3px; bottom: 1px; font-style: normal; color: #ffe8b0; }
+.pet-card.soon { opacity: 0.6; }
+.pet-card.soon img { filter: brightness(0.15); }
+.pet-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pet-actions button { padding: 5px 10px; font-size: 13px; }
+.pet-born { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 12px; margin-bottom: 10px; background: #1c1428; box-shadow: 0 0 0 2px var(--c), 0 0 26px -6px var(--c); animation: petborn .5s ease-out; }
+.pet-born img { height: 104px; image-rendering: pixelated; }
+.pet-born b { font-size: 20px; }
+@keyframes petborn { from { transform: scale(.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pet-born { animation: none; } }
+.egg-list { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+.egg-card { width: 136px; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 6px; text-align: center; font-family: var(--ui); font-size: 13px; background: #17111f; border: 2px solid #0d0910; box-shadow: 0 0 0 2px #3a2c4a; }
+.egg-card.ready { box-shadow: 0 0 0 2px #ffd070; }
+.egg-card img { height: 72px; image-rendering: pixelated; }
+.egg-card button { padding: 5px 18px; margin: 0; }
+.pet-bag { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; padding: 8px 10px; background: #0b080e; border: 2px solid #2a2036; font-family: var(--ui); font-size: 13px; }
+.pet-odds { margin-top: 12px; }
 .atlas-slots { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
 .atlas-slots > button, .atlas-slots > span { flex: none; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; }
 .atlas-slots > button { box-shadow: inset 0 -3px 0 #17111f, 0 0 0 2px var(--c); }

@@ -486,7 +486,7 @@ export async function loadArt(base = 'assets/') {
       new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = base + 'art.png'; }),
     ]);
     const cut = (m) => m.f.map(([x, y]) => variant({ width: m.w, height: m.h }, (c) => c.drawImage(img, x, y, m.w, m.h, 0, 0, m.w, m.h)));
-    SPR.anim = {}; SPR.fx = {}; SPR.banim = {}; SPR.manim = {}; SPR.cp = {}; SPR.hd = {};
+    SPR.anim = {}; SPR.fx = {}; SPR.banim = {}; SPR.manim = {}; SPR.cp = {}; SPR.hd = {}; SPR.pets = {};
     for (const [name, m] of Object.entries(meta)) {
       if (name.startsWith('fx_')) { SPR.fx[name.slice(3)] = setFromFrames(cut(m)); continue; }
       // Criaturas y NPC pintados con Codixel: ma_<sprite>_<animación> (el sprite puede llevar _marcado o _jefe).
@@ -494,6 +494,9 @@ export async function loadArt(base = 'assets/') {
       if (ma) { ((SPR.manim[ma[1]] = SPR.manim[ma[1]] || {}))[ma[2]] = setFromFrames(cut(m)); continue; }
       // Decorado y baldosas del campamento.
       if (name.startsWith('cp_')) { SPR.cp[name.slice(3)] = setFromFrames(cut(m)); continue; }
+      // Mascotas: pet_<especie>_<animación>.
+      const pet = name.match(/^pet_([a-z]+)_([a-z]+)$/);
+      if (pet) { (SPR.pets[pet[1]] = SPR.pets[pet[1]] || {})[pet[2]] = setFromFrames(cut(m)); continue; }
       // Objetos e iconos de la Horda sin fin.
       if (name.startsWith('hd_')) { SPR.hd[name.slice(3)] = setFromFrames(cut(m)); continue; }
       // Animaciones de jefes: ba_<sprite>_<animación> (por ejemplo ba_demonio_fly).
@@ -537,6 +540,7 @@ export function gemIcon(g) {
 
 // Primer cuadro de un objeto pintado con Codixel (cp_) como data URL; '' si el arte no cargó.
 export const propURL = (name) => (SPR.cp && SPR.cp[name] ? iconCache[`cp_${name}`] || (iconCache[`cp_${name}`] = toURL(SPR.cp[name].frames[0])) : '');
+export const petURL = (sp) => (SPR.pets && SPR.pets[sp] ? iconCache[`pet_${sp}`] || (iconCache[`pet_${sp}`] = toURL(SPR.pets[sp].idle.frames[0])) : '');
 // Primer fotograma de un sprite como data URL (vista previa de clase).
 // Las clases, los jefes y los antiguos con arte de Codixel usan su primer cuadro de reposo, recortado al personaje.
 export function spriteURL(name) {

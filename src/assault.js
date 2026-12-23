@@ -6,6 +6,7 @@ import { Rift, fmt } from './rift.js';
 import { generateArena } from './map.js';
 import { assaultLoot, assaultOrbs, makeUnique, UNIQUE_CHANCE, UNIQUE_ORB_CHANCE } from './loot.js';
 import { SPR, drawFx } from './sprites.js';
+import { eggChance, rollEgg } from './mascotas.js';
 import { knight } from './caballero.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1034,6 +1035,11 @@ export class Assault extends Rift {
         const a = (i / items.length) * Math.PI * 2, pos = this.clampIn(m.x + Math.cos(a) * 80, m.y + Math.sin(a) * 60, 30);
         this.drops.push({ kind: 'item', item: it, x: pos.x, y: pos.y, bob: Math.random() * 6 });
       });
+      // Huevo de mascota. eggDry: victorias seguidas sin ninguno (lo pone main.js).
+      if (Math.random() < eggChance(this.torment, this.eggDry)) {
+        const pos = this.clampIn(m.x, m.y + 30, 30);
+        this.drops.push({ kind: 'egg', egg: rollEgg(this.assaultId, this.torment), x: pos.x, y: pos.y, bob: 0 });
+      }
       for (let i = 0; i < 6; i++) this.dropGold(m.x + rand(-60, 60), m.y + rand(-50, 50), 12 * this.tMods.reward);
       // Susurros: los primigenios y los únicos solo caen de los antiguos.
       const orbs = assaultOrbs(this.torment);
