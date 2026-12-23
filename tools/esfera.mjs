@@ -6,7 +6,7 @@
 //  - rastro, cristal y aro (normal y de peligro): 1 cuadro cada uno
 //  - superficie: 12 cuadros en calma y 12 agitada, cada uno con su recorte de aire
 //  - salpicadura: 8 cuadros, una sola vez al recibir daño
-//  - arcos: vacío, dorado, rojo y rastro
+//  - arcos: vacío, dorado (experiencia), rastro y los de vida: verde, naranja y rojo
 // Uso: node tools/esfera.mjs   (con --preview deja una muestra ampliada en /tmp/esfera-preview.png)
 import { createRequire } from 'module';
 import { writeFileSync } from 'fs';
@@ -27,6 +27,8 @@ const GLASS = cols(['#0b060d', '#120911', '#1b0c17', '#28101e']);
 const RIM = cols(['#0d0910', '#4a0d1e', '#8a1a30', '#c83a4c', '#f0686e', '#ffb0a8']);
 const HOT = cols(['#0d0910', '#8a1020', '#e02838', '#ff5a50', '#ffa080', '#ffe8c8']);
 const GOLD = cols(['#7a4a14', '#b87a20', '#e0a832', '#ffd25a', '#fff0b0']);
+const GREEN = cols(['#144a22', '#1f7a30', '#38b048', '#78e068', '#d8ffb8']);
+const ORANGE = cols(['#6a2408', '#b04410', '#f07020', '#ff9c48', '#ffd8a0']);
 const RED = cols(['#5a0c18', '#981a28', '#d03038', '#ff5a50', '#ffb0a0']);
 const PALE = cols(['#8a5a58', '#c09088', '#f0d0c0', '#fff0e4', '#ffffff']);
 const DARK = cols(['#0d0910', '#17111f', '#241c2e', '#3a2c48']);
@@ -171,7 +173,7 @@ for (let i = 0; i < FRAMES; i++) {
 }
 for (let i = 0; i < 8; i++) { paste(heal(i), at.heal(i)); paste(splash(i), at.splash(i)); }
 paste(film(), at.film); paste(glass(), at.glass); paste(rim(RIM, 0), at.rim); paste(rim(HOT, 5), at.hot);
-[null, GOLD, RED, PALE].forEach((pal, i) => paste(arcs(pal), at.arc(i)));
+[null, GOLD, PALE, GREEN, ORANGE, RED].forEach((pal, i) => paste(arcs(pal), at.arc(i)));
 writeFileSync(new URL('../assets/esfera.png', import.meta.url), P.png(sheet));
 if (process.argv.includes('--preview')) writeFileSync('/tmp/esfera-preview.png', P.png(sheet));
 console.log(`esfera.png listo (${ESF.W}x${ESF.H})`);

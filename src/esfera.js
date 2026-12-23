@@ -2,8 +2,8 @@
 // El arte (assets/esfera.png) lo pinta tools/esfera.mjs con Codixel; aquí se compone según la vida y se anima:
 //  - al perder vida el líquido baja de golpe, se agita, salpica y deja un rastro que se escurre
 //  - al curarse sube despacio, con chispas
-//  - con poca vida el aro late y el arco se pone rojo
-// Por fuera van dos arcos: vida y experiencia.
+//  - con poca vida el aro late
+// Por fuera van dos arcos: vida (verde, naranja o roja según lo que quede) y experiencia (dorado).
 
 // Medidas en píxeles de arte (en pantalla cada uno mide PX) y lugar de cada pieza en la hoja.
 const S = 122, R = 97, STRIP = 20, SPLASH = 40, FRAMES = 12;
@@ -22,7 +22,8 @@ export const ESF = {
   },
 };
 const PX = 2; // píxeles CSS por píxel de arte
-const LOW = 0.3; // por debajo de esta parte de la vida, aviso de peligro
+const LOW = 0.3; // por debajo de esta parte de la vida, aviso de peligro y arco rojo
+const MID = 0.6; // por debajo de esta, arco naranja
 const TOP = 16, BOTTOM = R - 1; // alto del líquido con la vida llena y vacía, dentro del cuadro de la esfera
 const O = ARC.C - R - 1; // esquina del cuadro de la esfera dentro del lienzo
 const { at } = ESF;
@@ -51,11 +52,11 @@ export class LifeOrb {
   // Píxeles de los arcos con su avance (0 a 1), para encenderlos uno a uno sin bordes borrosos.
   readArcs() {
     const c = document.createElement('canvas');
-    c.width = ARC.S * 4; c.height = ARC.S;
+    c.width = ARC.S * 6; c.height = ARC.S;
     const g = c.getContext('2d', { willReadFrequently: true });
     const [sx, sy] = at.arc(0);
     g.drawImage(this.img, sx, sy, c.width, ARC.S, 0, 0, c.width, ARC.S);
-    this.arcPx = [0, 1, 2, 3].map((i) => new Uint32Array(g.getImageData(i * ARC.S, 0, ARC.S, ARC.S).data.buffer));
+    this.arcPx = [0, 1, 2, 3, 4, 5].map((i) => new Uint32Array(g.getImageData(i * ARC.S, 0, ARC.S, ARC.S).data.buffer));
     this.arcOn = [];
     const split = (ARC.life[0] + ARC.xp[1]) / 2;
     for (let y = 0; y < ARC.S; y++) for (let x = 0; x < ARC.S; x++) {
@@ -100,8 +101,9 @@ export class LifeOrb {
     const y = this.level <= 0 ? S + STRIP : yOf(Math.max(0.04, this.level)), ty = yOf(this.trail);
     const sp = !still && this.splashT < 0.55 ? Math.min(7, Math.floor(this.splashT / 0.07)) : -1;
     const low = life > 0 && life < LOW, beat = low && (still || (this.t * 1.6) % 1 < 0.45);
+    const tone = low ? 5 : life < MID ? 4 : 3; // color del arco de vida en la hoja
     // Solo se repinta si algo cambió.
-    const key = [f, rough, y, ty, sp, beat, this.healT > 0 ? hf : -1, Math.round(this.trail * 400), Math.round(this.level * 400), Math.round(xp * 400), low].join();
+    const key = [f, rough, y, ty, sp, beat, this.healT > 0 ? hf : -1, Math.round(this.trail * 400), Math.round(this.level * 400), Math.round(xp * 400), tone].join();
     if (key === this.key) return;
     this.key = key;
 
@@ -131,17 +133,17 @@ export class LifeOrb {
     c.drawImage(this.tank, O, O);
     if (sp >= 0 && y < S) { c.globalCompositeOperation = 'source-atop'; blit(c, at.splash(sp), S, SPLASH, O, O + y - SPLASH + 2); c.globalCompositeOperation = 'source-over'; }
     blit(c, beat ? at.hot : at.rim, S, S, O, O);
-    this.drawArcs(low, xp);
+    this.drawArcs(tone, xp);
     c.drawImage(this.arcs, 0, 0);
   }
 
-  drawArcs(low, xp) {
-    const key = [Math.round(this.level * 400), Math.round(this.trail * 400), Math.round(xp * 400), low].join();
+  drawArcs(tone, xp) {
+    const key = [Math.round(this.level * 400), Math.round(this.trail * 400), Math.round(xp * 400), tone].join();
     if (key === this.arcKey) return;
     this.arcKey = key;
-    const [empty, gold, red, pale] = this.arcPx, out = new Uint32Array(empty);
+    const [empty, gold, pale] = this.arcPx, bar = this.arcPx[tone], out = new Uint32Array(empty);
     for (const p of this.arcOn) {
-      if (p.xp) { if (xp > 0 && p.u <= xp) out[p.i] = gold[p.i]; } else if (this.level > 0 && p.u <= this.level) out[p.i] = (low ? red : gold)[p.i];
+      if (p.xp) { if (xp > 0 && p.u <= xp) out[p.i] = gold[p.i]; } else if (this.level > 0 && p.u <= this.level) out[p.i] = bar[p.i];
       else if (p.u <= this.trail && this.trail > this.level) out[p.i] = pale[p.i];
     }
     this.arcs.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(out.buffer), ARC.S, ARC.S), 0, 0);
