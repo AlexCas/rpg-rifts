@@ -101,7 +101,7 @@ function resize() {
   canvas.height = Math.round(innerHeight * dpr);
   zoom = Math.max(0.62, Math.min(1, Math.min(innerWidth, innerHeight) / 560));
   // La esfera de vida se encoge en pantallas pequeñas: en el celular deja sitio al joystick y en PC, a la barra de habilidades.
-  const k = touchMode ? Math.max(0.82, Math.min(1, innerWidth / 412, innerHeight / 440)) : Math.max(0.6, Math.min(1, Math.max(0.75, innerHeight / 800), (innerWidth / 2 - 230) / 236));
+  const k = touchMode ? Math.max(0.82, Math.min(1, innerWidth / 412, innerHeight / 440)) : Math.max(0.6, Math.min(1, Math.max(0.75, innerHeight / 800), (innerWidth / 2 - 230) / 216));
   document.body.style.setProperty('--corner', k.toFixed(3));
 }
 addEventListener('resize', resize);
@@ -124,12 +124,9 @@ function buildTouch() {
   }
 }
 const orb = new LifeOrb($('orb')); // esfera de vida
-// En PC va en la esquina izquierda, en espejo: el texto y los iconos se recolocan sin invertirse.
-if (!touchMode) {
-  $('orb-path').setAttribute('d', 'M0 17A219 219 0 0 1 219 236');
-  $('orb-heart').setAttribute('transform', 'translate(206 0)');
-  $('orb-xp').setAttribute('transform', 'translate(160 0)');
-}
+// En el celular los botones tapan la esfera, así que el número de vida la bordea; en PC va dentro, y el icono de XP pasa al otro lado.
+const lifeText = $(touchMode ? 'orb-text' : 'orb-num');
+if (!touchMode) $('orb-xp').setAttribute('transform', 'translate(198 0)');
 const stick = { id: null, ox: 0, oy: 0 };
 const STICK_R = 55;
 function stickMove(x, y) {
@@ -760,11 +757,11 @@ function updateHud() {
 function updateOrb(dt) {
   const r = rift, p = r.player, hp = p.dead ? 0 : p.hp;
   orb.update(dt, hp / p.maxHp, r.horde ? r.exp / HORDE.need(r.lv) : (profile.xp + r.xp) / xpForLevel(profile.level));
-  const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
-  put('orb-text', `${fmt(hp)} / ${fmt(p.maxHp)}`);
-  // Centinela: el daño que da ahora mismo la Furia de sangre, junto a los arcos.
+  const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  put(lifeText, `${touchMode ? '♥\uFE0E ' : ''}${fmt(hp)} / ${fmt(p.maxHp)}`);
+  // Centinela: el daño que da ahora mismo la Furia de sangre, sobre la esfera.
   const blood = p.dead ? 0 : Math.round(r.bloodFury() * 100);
-  put('orb-fury', blood >= 1 ? `+${blood}%` : '');
+  put($('orb-fury'), blood >= 1 ? `+${blood}%` : '');
 }
 
 // ---------- Campamento ----------
