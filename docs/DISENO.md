@@ -20,7 +20,7 @@ ARPG web de descensos contra reloj: entrar a una grieta de la profundidad elegid
 | Potenciadores temporales | Altares de Ira, Viento, Égida y Tormenta |
 | Rarezas | Común, Encantado, Excepcional, Mítico, Único, Primigenio |
 | Sets de Únicos | Colmillo de Umbra, Vigilia de los Velados, Viento del Umbral, Coro de las Grietas |
-| Élites | Marcados (grupo de 4) y Jefes de manada con nombre y secuaces |
+| Élites | Marcados (grupo de 8, con 2.5 veces la vida normal) y Jefes de manada con nombre y secuaces (5 veces la vida normal) |
 | Afijos de élite | Veloz, Pétreo, Ascua, Escarcha, Sanguíneo, Volátil, Égida |
 | Criaturas (Osario) | Gnarlo, Larva del pozo, Osario tirador, Cornúpeta |
 | Criaturas (Colmena de Ceniza) | Obrera de ceniza, Chispa alada, Escupidor, Mantis carapacho; jefa: Reina de la Colmena |
