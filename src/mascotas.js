@@ -25,7 +25,11 @@ export const petBonus = (sp, rar) => BONUS[PETS[sp].bonus].v[PET_RAR.indexOf(rar
 export const EGG = { base: 0.25, perTorment: 0.02, cap: 0.6, pity: 4, games: 2 };
 // dry: victorias seguidas sin huevo. Tras EGG.pity, el siguiente está garantizado.
 export const eggChance = (torment, dry = 0) => (dry >= EGG.pity ? 1 : Math.min(EGG.cap, EGG.base + EGG.perTorment * torment));
-export const eggSpecies = (ancient) => Object.keys(PETS).filter((k) => PETS[k].from === ancient);
+// Un antiguo sin mascota propia (Malakar) suelta huevos de cualquiera.
+export const eggSpecies = (ancient) => {
+  const own = Object.keys(PETS).filter((k) => PETS[k].from === ancient);
+  return own.length ? own : Object.keys(PETS);
+};
 // Probabilidad de cada rareza: pasa de la primera fila a la segunda entre Tormento 0 y 15.
 const ODDS = [[55, 28, 12, 4.5, 0.5], [30, 32, 24, 11, 3]];
 export const petOdds = (t) => { const u = Math.min(1, Math.max(0, t) / 15); return ODDS[0].map((v, i) => v + (ODDS[1][i] - v) * u); };
