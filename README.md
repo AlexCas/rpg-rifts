@@ -135,6 +135,12 @@ El personaje sube solo con experiencia hasta el nivel **80** (`MAX_LEVEL` en `sr
 - **Criaturas**: hasta la dificultad 80, +17% de vida y +13% de daño por nivel (los antiguos, +12% de daño). Desde ahí, +5% y +3%.
 - **Partidas anteriores**: al cargarlas, cada personaje sube hasta su profundidad máxima (tope 80) con los puntos que falten, y el equipo de más de 80 baja a 80 (`capCharacter` y `capItem`).
 
+## Pasivas de Únicos y Primigenios
+
+Cada Único y Primigenio multiplica el daño de una habilidad al azar de la clase: básica, secundaria, control o ultimate (en el Necromancer, también Estallido de Huesos). El porcentaje es 0.4% por punto de dificultad donde cayó en los Únicos y 0.5% en los Primigenios, sin tope: un Único de dificultad 80 da +32% y uno de 130, +52%. Las piezas de la misma habilidad se suman. Las mejoras del herrero no la suben; la encantadora la pasa a otra habilidad con un Susurro de la misma calidad.
+
+Los datos están en `src/loot.js` (`addPassive`, `passives`). En combate, `Rift.using(ranura, fn)` marca el daño, los proyectiles y las zonas con la habilidad que los causó; todo efecto nuevo que golpee más tarde debe pasar por ahí. Los efectos de set y las habilidades de movilidad no llevan multiplicador.
+
 ## Asalto a los antiguos
 
 Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo (la descripción no explica las mecánicas: se descubren peleando): jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con probabilidad de un **primigenio** (8% sin Tormento; sube un 3,1% por Tormento hasta un tope del 70% en el Tormento 20, y si cae hay una probabilidad de un segundo de 1,25% por Tormento, con tope del 25%): los primigenios solo caen aquí, ya no en las grietas. Ningún antiguo suelta armas por ahora.
@@ -281,7 +287,7 @@ Calidad entre el Mítico y el Primigenio: 5 atributos, sin poder mítico, y cada
 | **Viento del Umbral** | +10% velocidad de movimiento | Tras la habilidad de movilidad: +50% velocidad de ataque y 15% menos de daño recibido, 3 s | La movilidad deja una sombra 4 s que dispara: 120% del daño del arma cada 0.4 s |
 | **Coro de las Grietas** | +20% daño de área | Cada muerte reduce 0.3 s los enfriamientos (máximo 1.5 s por segundo); contra jefes, cada 8 golpes | Cada habilidad con enfriamiento lanza una onda sobre la criatura más cercana: 125% del daño del arma |
 
-- **Dónde caen**: de los jefes del Atlas y de los antiguos, en cualquier ranura y al nivel del resto de su botín. Cada victoria sobre un antiguo da uno con un 12% de probabilidad, +2% por nivel de Tormento (`UNIQUE_CHANCE`).
+- **Dónde caen**: de los jefes del Atlas, de los antiguos y, con un 8%, de los Heraldos desde la profundidad 50, en cualquier ranura y al nivel del resto de su botín. Cada victoria sobre un antiguo da uno con un 12% de probabilidad, +2% por nivel de Tormento (`UNIQUE_CHANCE`).
 - **Susurro único**: 30% de cada antiguo vencido, con cualquier Tormento. La encantadora lo gasta para cambiar un atributo de un Único o para cambiar su set por otro al azar.
 - En la Horda sin fin los sets no cuentan. Los iconos son los de los míticos con el color del set (`recolor` en `src/sprites.js`).
 

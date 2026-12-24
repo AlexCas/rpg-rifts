@@ -1029,8 +1029,8 @@ export class Assault extends Rift {
       this.kills++;
       const look = this.spriteFor(m);
       this.effects.push({ kind: 'corpse', set: look.set, scale: look.scale, x: m.x, y: m.y + m.r * 0.6, flip: this.player.x < m.x, t: 1.2, max: 1.2 });
-      const items = assaultLoot(this.A.slot, this.itemLevel(), this.cls, this.A.primalNames, this.torment);
-      if (Math.random() < UNIQUE_CHANCE(this.torment)) items.push(makeUnique(this.itemLevel(), this.cls));
+      const items = assaultLoot(this.A.slot, this.itemLevel(), this.cls, this.A.primalNames, this.torment, this.difficulty());
+      if (Math.random() < UNIQUE_CHANCE(this.torment)) items.push(makeUnique(this.itemLevel(), this.cls, this.difficulty()));
       items.forEach((it, i) => {
         const a = (i / items.length) * Math.PI * 2, pos = this.clampIn(m.x + Math.cos(a) * 80, m.y + Math.sin(a) * 60, 30);
         this.drops.push({ kind: 'item', item: it, x: pos.x, y: pos.y, bob: Math.random() * 6 });

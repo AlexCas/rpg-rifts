@@ -12,7 +12,7 @@ import {
   TABLETS, tabletMods, revivesWith, tabletCount, ownedTablets, spendTablets, addTablets,
 } from './atlasmapa.js';
 import {
-  SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic, isPrized, changeSet, UNIQUE_CHANCE,
+  SLOTS, RARITY, powerText, PARAGON, computeStats, affixLabel, affixRole, isMythic, isPrized, changeSet, changePassive, passiveValue, UNIQUE_CHANCE,
   effAffix, roleFits, roleName, effMin, effMax, effArmor, transferResult, transferCost, transferUpgrade, upgradeCost, salvageValue, upgradeItem, reEnchant, MAX_UPGRADE,
   ORBS, orbCount, addOrbs, spendOrb, unsealPrimal, PRIMAL_ITEM_CHANCE, PRIMAL_SECOND_CHANCE,
 } from './loot.js';
@@ -912,6 +912,7 @@ function renderHub() {
         <b>${profile.paragon[k]}</b>
         <button data-para="${k}" ${!pts || (d.cap && profile.paragon[k] >= d.cap) ? 'disabled' : ''}>+</button>
       </div>`).join('')}
+    ${Object.keys(st.skill).length ? `<h3>Daño por habilidad</h3>${skillsOf().map((sk, i) => (st.skill[i] ? statRow(sk.name, `x${st.skill[i].toFixed(2)}`) : '')).join('')}` : ''}
     ${st.powers.size ? `<h3>Poderes míticos activos</h3>${[...st.powers].map((p) => `<div class="muted" style="color:#e05cff">• ${powerText(p, profile.cls)}</div>`).join('')}` : ''}
     ${Object.keys(st.sets).length ? `<h3>Sets</h3>${Object.keys(st.sets).map((k) => setBox(k, st.sets)).join('')}` : ''}
     </div></div>
@@ -1048,7 +1049,7 @@ function renderHub() {
     ${tab === 'herrero' && smithTab === 'mejorar' ? '<div class="muted tab-help">El herrero mejora un objeto hasta +10: cada nivel da +10% al daño del arma y a la armadura, y +5% a sus atributos.</div>' : ''}
     ${shop ? '<div class="muted tab-help">Marca los objetos del inventario que quieras vender y el herrero te los compra. El precio depende de la rareza, el nivel y las mejoras.</div>' : ''}
     ${gemming ? `<div class="muted tab-help">Toca un objeto con engarce para ponerle una gema. Engarzar es gratis; sacar una gema cuesta ${EXTRACT_COST} gemas en bruto y no se rompe. Los engarces aparecen en equipo dorado o mejor.</div>` : ''}
-    ${tab === 'encantador' ? '<div class="muted tab-help">La encantadora cambia un atributo del objeto por otro al azar que no tenga. Cada cambio gasta un Susurro de la misma calidad que el objeto. Los Susurros caen en las grietas; los únicos y los primigenios, solo de los antiguos. El primigenio abre la línea sellada de los objetos primigenios. El único también cambia el set de un Único por otro al azar.</div>' : ''}
+    ${tab === 'encantador' ? '<div class="muted tab-help">La encantadora cambia un atributo del objeto por otro al azar que no tenga. Cada cambio gasta un Susurro de la misma calidad que el objeto. Los Susurros caen en las grietas; los únicos y los primigenios, solo de los antiguos. El primigenio abre la línea sellada de los objetos primigenios. El único también cambia el set de un Único por otro al azar, y los dos pueden pasar su pasiva a otra habilidad.</div>' : ''}
     <div class="inv-layout"><div class="inv-main">
     ${shop ? '' : `<h3>Equipado</h3>
     <div class="equip-grid">${eqCells}</div>`}
@@ -1143,6 +1144,12 @@ function renderHub() {
     const it = selectedItem();
     if (!it || !it.set || !spendOrb(profile, 'unico')) return;
     changeSet(it); lastEnch = null;
+    saveProfile(); renderHub();
+  };
+  const bpa = $('btn-pas'); if (bpa) bpa.onclick = () => {
+    const it = selectedItem();
+    if (!it || !it.pas || !spendOrb(profile, it.rarity)) return;
+    changePassive(it, profile.cls); lastEnch = null;
     saveProfile(); renderHub();
   };
   const bun = $('btn-unseal'); if (bun) bun.onclick = () => {
@@ -1484,7 +1491,7 @@ function renderAssault() {
       </div></div>`;
   }).join('');
   $('hub-center').innerHTML = `
-    <div class="gr-info center">Tras el portal esperan los antiguos, más grandes y más crueles que los Heraldos. Ellos guardan los objetos <b style="color:${RARITY.primigenio.color}">primigenios</b> y los <b style="color:${RARITY.unico.color}">únicos</b>, que también se encuentran en el Atlas.</div>
+    <div class="gr-info center">Tras el portal esperan los antiguos, más grandes y más crueles que los Heraldos. Ellos guardan los objetos <b style="color:${RARITY.primigenio.color}">primigenios</b> y los <b style="color:${RARITY.unico.color}">únicos</b>, que también se encuentran en el Atlas. Cuanto mayor es la dificultad, más fuerte es su pasiva.</div>
     <div class="gr-info center" style="margin:6px 0 10px">Nivel de los antiguos: <b>${L}</b> <span class="muted">(tu mayor profundidad sellada +3, máximo ${MAX_LEVEL})</span> · Sin límite de tiempo</div>
     <div class="gr-info center">Botín de nivel <b>${lootLevel(profile.level, L + M.levels)}</b></div>
     ${tormentPanel(T, M, maxT)}
@@ -1633,6 +1640,14 @@ function setDelta(a, b) {
     .map((t) => ((b[k] || 0) >= t ? `<div class="delta-up">▲ Activa ${SETS[k].name} (${t})</div>` : `<div class="delta-down">▼ Pierdes ${SETS[k].name} (${t})</div>`))).join('');
 }
 
+// Multiplicadores de daño por habilidad que cambian al cambiar de equipo.
+function skillDelta(a, b) {
+  return skillsOf().map((sk, i) => {
+    const d = Math.round(((b[i] || 1) - (a[i] || 1)) * 1000) / 10;
+    return d ? `<div class="${d > 0 ? 'delta-up' : 'delta-down'}">${d > 0 ? '▲ +' : '▼ '}${d}% ${sk.name}</div>` : '';
+  }).join('');
+}
+
 function itemCard(it, extra = '', opts = {}) {
   const R = RARITY[it.rarity];
   let main = '';
@@ -1645,6 +1660,7 @@ function itemCard(it, extra = '', opts = {}) {
     ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}${(() => { const r = affixRole(a); return r ? ` <span class="role ${roleFits(r, profile.cls) ? 'mine' : ''}">${roleName(r)}</span>` : ''; })()}</span>${opts.ench ? `<button data-ench="${i}" ${opts.orbs < 1 ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
     ${it.sealed ? `<div class="aff sealed ${opts.ench ? 'ench-row' : ''}"><span>Línea sellada · se abre con un ${ORBS.primigenio.name}</span>${opts.ench ? `<button id="btn-unseal" ${orbCount(profile, 'primigenio') < 1 ? 'disabled' : ''}>Abrir</button>` : ''}</div>` : ''}
     ${it.gem ? `<div class="socket" style="color:${GEMS[it.gem.id].color}">${gemImg(it.gem, 'small')} <b>${gemName(it.gem)}</b><br>${gemText(it.gem, skillsOf())}</div>` : it.socket ? '<div class="socket">◇ Engarce vacío</div>' : ''}
+    ${it.pas ? `<div class="passive">◆ ${skillsOf()[it.pas.s].name} hace un ${passiveValue(it)}% más de daño <span class="muted">(dificultad ${it.pas.d})</span></div>` : ''}
     ${it.power ? `<div class="power">${powerText(it.power, profile.cls)}</div>` : ''}
     ${it.set ? setBox(it.set, setCounts(profile.equipped)) : ''}
     ${extra}
@@ -1684,7 +1700,7 @@ function renderSelected(st) {
   if (tab === 'encantador') {
     const O = ORBS[sel.rarity], have = orbCount(profile, sel.rarity);
     const none = !sel.affixes.length ? '<div class="muted" style="margin-top:8px">Este objeto no tiene atributos que cambiar.</div>' : '';
-    return itemCard(sel, none || `<div class="muted" style="margin-top:8px">Cambiar un atributo gasta un <b style="color:${O.color}"><img class="icon-img small" src="${orbIcon(sel.rarity)}" alt=""> ${O.name}</b> (tienes ${have})${sel.ench ? ` · encantado ${sel.ench} ${sel.ench > 1 ? 'veces' : 'vez'}` : ''}.</div>${sel.set ? `<div class="upgrade-box"><div>Cambiar su set por otro al azar (los atributos se quedan). Gasta un ${O.name}.</div><button id="btn-set" class="smith" ${have < 1 ? 'disabled' : ''}>Cambiar set</button></div>` : ''}`, { ench: true, orbs: have });
+    return itemCard(sel, none || `<div class="muted" style="margin-top:8px">Cambiar un atributo gasta un <b style="color:${O.color}"><img class="icon-img small" src="${orbIcon(sel.rarity)}" alt=""> ${O.name}</b> (tienes ${have})${sel.ench ? ` · encantado ${sel.ench} ${sel.ench > 1 ? 'veces' : 'vez'}` : ''}.</div>${sel.set ? `<div class="upgrade-box"><div>Cambiar su set por otro al azar (los atributos se quedan). Gasta un ${O.name}.</div><button id="btn-set" class="smith" ${have < 1 ? 'disabled' : ''}>Cambiar set</button></div>` : ''}${sel.pas ? `<div class="upgrade-box"><div>Pasar su pasiva a otra habilidad al azar, con el mismo porcentaje. Gasta un ${O.name}.</div><button id="btn-pas" class="smith" ${have < 1 ? 'disabled' : ''}>Cambiar habilidad</button></div>` : ''}`, { ench: true, orbs: have });
   }
   if (selected.from === 'eq') {
     const it = profile.equipped[selected.key];
@@ -1703,7 +1719,7 @@ function compareCard(it, st, extra) {
     if (Math.abs(d) < 0.5) return '';
     return `<div class="${d > 0 ? 'delta-up' : 'delta-down'}">${d > 0 ? '▲ +' : '▼ '}${fmt(Math.abs(d)) === '0' ? d.toFixed(1) : (d > 0 ? '' : '-') + fmt(Math.abs(d))} ${label}</div>`;
   };
-  const cmp = `<div style="margin-top:8px">${delta(st.dps, st2.dps, 'daño por segundo')}${delta(st.maxHp, st2.maxHp, 'vida')}${delta(st.armor, st2.armor, 'armadura')}${setDelta(st.sets, st2.sets)}</div>`;
+  const cmp = `<div style="margin-top:8px">${delta(st.dps, st2.dps, 'daño por segundo')}${delta(st.maxHp, st2.maxHp, 'vida')}${delta(st.armor, st2.armor, 'armadura')}${skillDelta(st.skill, st2.skill)}${setDelta(st.sets, st2.sets)}</div>`;
   const cur = profile.equipped[it.slot];
   return itemCard(it, cmp + extra)
     + (cur ? `<div class="muted" style="margin-top:8px">Equipado actualmente:</div>${itemCard(cur)}` : '');

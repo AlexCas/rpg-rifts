@@ -113,7 +113,27 @@ function rollAffixValue(a, item) {
   return Math.max(d ? 0.1 : 1, Number(v.toFixed(d)));
 }
 
-export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
+// ---------- Pasivas de Únicos y Primigenios ----------
+// Cada uno multiplica el daño de una habilidad: item.pas = { s: ranura de la habilidad, d: dificultad donde cayó }.
+// El porcentaje crece sin tope con esa dificultad; las piezas de la misma habilidad se suman (ver passives).
+export const PASSIVE_STEP = { unico: 0.4, primigenio: 0.5 }; // % por punto de dificultad
+// Habilidades que hacen daño por sí mismas: básica, secundaria, control y ultimate, y el Estallido del Necromancer.
+export const passiveSlots = (cls) => (cls === 'necromancer' ? [0, 1, 3, 4, 6] : [0, 1, 3, 6]);
+export const passiveValue = (it) => Math.round(PASSIVE_STEP[it.rarity] * it.pas.d * 10) / 10;
+export function addPassive(it, cls, difficulty) {
+  if (PASSIVE_STEP[it.rarity]) it.pas = { s: pick(passiveSlots(cls)), d: Math.round(difficulty) };
+}
+// La encantadora la pasa a otra habilidad al azar; el porcentaje no cambia.
+export function changePassive(it, cls) { it.pas.s = pick(passiveSlots(cls).filter((s) => s !== it.pas.s)); }
+// Multiplicador de daño de cada ranura con ese equipo: { ranura: x }.
+export function passives(equipped) {
+  const out = {};
+  for (const it of Object.values(equipped)) if (it && it.pas) out[it.pas.s] = (out[it.pas.s] || 1) + passiveValue(it) / 100;
+  return out;
+}
+
+// difficulty: la del contenido donde cae; solo cuenta para la pasiva.
+export function makeItem(slot, ilvl, rarity, cls = 'arcanista', difficulty = ilvl) {
   const R = RARITY[rarity];
   const s = scale.item(ilvl) * R.mult;
   const item = { id: uid++, slot, ilvl, rarity, affixes: [] };
@@ -132,6 +152,7 @@ export function makeItem(slot, ilvl, rarity, cls = 'arcanista') {
   }
   // Los primigenios traen una línea más, sellada: solo un Susurro primigenio la abre.
   if (rarity === 'primigenio') item.sealed = true;
+  addPassive(item, cls, difficulty);
   // Desde los excepcionales (dorados), algunos traen un engarce para una gema.
   if (rollSocket(rarity)) item.socket = true;
   const W = slot === 'arma' && WEAPONS[cls];
@@ -155,10 +176,11 @@ export function putSet(it, set) {
   it.set = set;
   it.name = `${W ? W.base : BASE[it.slot]} ${SETS[set].de} ${SETS[set].name}`;
 }
-// Solo caen de los antiguos, en cualquier ranura (no solo la del antiguo) para que se puedan reunir 6 piezas.
+// Caen de los antiguos, de los jefes del Atlas y de los Heraldos, en cualquier ranura para que se puedan reunir 6 piezas.
 export const UNIQUE_CHANCE = (t) => Math.min(1, 0.12 + 0.02 * t); // 12% sin Tormento, +2% por nivel
 export const UNIQUE_ORB_CHANCE = 0.3; // Susurro único, también de los antiguos
-export const makeUnique = (ilvl, cls) => makeItem(pick(Object.keys(SLOTS)), ilvl, 'unico', cls);
+export const HERALD_UNIQUE = 0.08; // del Heraldo, desde la profundidad ANCIENT_UNLOCK
+export const makeUnique = (ilvl, cls, difficulty) => makeItem(pick(Object.keys(SLOTS)), ilvl, 'unico', cls, difficulty);
 // La encantadora cambia el set de la pieza por otro al azar.
 export function changeSet(it) {
   putSet(it, pick(Object.keys(SETS).filter((k) => k !== it.set)));
@@ -175,7 +197,7 @@ export function rollItem(ilvl, rarityBonus = 0, cls = 'arcanista') {
 // torment: nivel de Tormento. Sube la probabilidad de primigenios y de míticos.
 export const PRIMAL_ITEM_CHANCE = (t) => Math.min(0.7, 0.08 + 0.031 * t); // 8% en T0, tope 70% en T20
 export const PRIMAL_SECOND_CHANCE = (t) => Math.min(0.25, 0.0125 * t); // 0% en T0, tope 25% en T20
-export function assaultLoot(slot, ilvl, cls = 'arcanista', primalNames = null, torment = 0) {
+export function assaultLoot(slot, ilvl, cls = 'arcanista', primalNames = null, torment = 0, difficulty = ilvl) {
   const bonus = 0.15 + 0.03 * torment;
   const rarities = ['comun', 'magico', 'raro', 'mitico', rollRarity(bonus), rollRarity(bonus)];
   if (Math.random() < PRIMAL_ITEM_CHANCE(torment)) {
@@ -183,7 +205,7 @@ export function assaultLoot(slot, ilvl, cls = 'arcanista', primalNames = null, t
     if (Math.random() < PRIMAL_SECOND_CHANCE(torment)) rarities.push('primigenio');
   }
   return rarities.map((r) => {
-    const it = makeItem(slot, ilvl, r, cls);
+    const it = makeItem(slot, ilvl, r, cls, difficulty);
     const names = Array.isArray(primalNames) ? primalNames : primalNames && primalNames[cls];
     if (r === 'primigenio' && names) it.name = pick(names);
     return it;
@@ -330,6 +352,7 @@ export function validItem(it) {
   if (!Object.hasOwn(SLOTS, it.slot) || !Object.hasOwn(RARITY, it.rarity) || !opt(it.up) || !opt(it.baseArmor) || !opt(it.origin)) return false;
   if (it.slot === 'arma' && !((it.cls === undefined || Object.hasOwn(CLASSES, it.cls)) && num(it.min) && num(it.max))) return false;
   if ((it.rarity === 'unico') !== (it.set !== undefined) || (it.set !== undefined && !validSet(it.set))) return false;
+  if (it.pas !== undefined && !(PASSIVE_STEP[it.rarity] && it.pas && [0, 1, 3, 4, 6].includes(it.pas.s) && num(it.pas.d))) return false;
   if (it.power && !Object.hasOwn(POWERS, it.power)) return false;
   if (it.gem !== undefined && !(it.socket && validGem(it.gem))) return false;
   return Array.isArray(it.affixes) && it.affixes.every((a) => a && num(a.v) && AFFIXES.some((x) => x.id === a.id));
@@ -363,6 +386,7 @@ export function computeStats(profile, equipped = profile.equipped) {
   if (profile.cls === 'druida') st.spec = specOf(profile);
   st.gems = activeGems(equipped);
   st.sets = setCounts(equipped);
+  st.skill = passives(equipped);
   const C = CLASSES[profile.cls || 'arcanista'];
   for (const slot of Object.keys(SLOTS)) {
     const it = equipped[slot];
@@ -408,7 +432,7 @@ export function computeStats(profile, equipped = profile.equipped) {
   const avg = (st.min + st.max) / 2;
   // El ataque básico de las clases a distancia es un proyectil; el de las cuerpo a cuerpo, no.
   const projMult = C.melee ? 1 : 1 + st.proj / 100;
-  st.dps = Math.round(avg * C.basicCoef * st.dmgMult * projMult * (1 + st.dmg / 100) * (1 + (st.crit / 100) * (st.critDmg / 100)) * st.attacksPerSec);
+  st.dps = Math.round(avg * C.basicCoef * (st.skill[0] || 1) * st.dmgMult * projMult * (1 + st.dmg / 100) * (1 + (st.crit / 100) * (st.critDmg / 100)) * st.attacksPerSec);
   return st;
 }
 
