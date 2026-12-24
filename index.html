@@ -120,6 +120,8 @@
   <div id="touch-corner" class="corner">
     <div id="touch-btns"></div>
   </div>
+  <!-- Mundo de juguete de Malakar: saltar y martillo -->
+  <div id="toy-btns"><button data-toy="golpe">Martillo</button><button data-toy="salto">Saltar</button></div>
   <button id="tpause" aria-label="Pausa">II</button>
   <button id="tportal" aria-label="Portal al campamento"></button>
   <button id="tbag" aria-label="Inventario"><svg viewBox="0 0 12 12" width="26" height="26" shape-rendering="crispEdges" aria-hidden="true"><path fill="#e0b050" d="M4 1h4v1H4zM3 2h1v2H3zM8 2h1v2H8z"/><path fill="#8a5a30" d="M2 4h8v1h1v5h-1v1H2v-1H1V5h1z"/><path fill="#5a3418" d="M1 7h10v1H1z"/><path fill="#ffd23a" d="M5 6h2v3H5z"/></svg></button>
@@ -140,6 +142,16 @@
 <!-- Horda sin fin: elegir mejora al subir de nivel o abrir un cofre -->
 <div id="choice" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="choice-title">
   <div class="panel" id="choice-body"></div>
+</div>
+
+<!-- Malakar: sello del sarcófago. Se resuelve girando las piezas de la carta -->
+<div id="puzzle" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="puzzle-title">
+  <div class="panel">
+    <h2 id="puzzle-title">Rompe el sello</h2>
+    <div class="gr-info">Gira las piezas hasta completar la carta</div>
+    <div id="puzzle-time"><div id="puzzle-fill"></div></div>
+    <div id="puzzle-grid"></div>
+  </div>
 </div>
 
 <!-- Resultados -->

@@ -12,6 +12,8 @@ import { azrakhar } from './azrakhar.mjs';
 import { nyxara } from './nyxara.mjs';
 import { morthis } from './morthis.mjs';
 import { caballero, mandoble } from './caballero.mjs';
+import { malakar } from './malakar.mjs';
+import { juguetes, circo } from './juguetes.mjs';
 import { arcanista } from './arcanista.mjs';
 import { centinela } from './centinela.mjs';
 import { gunner } from './gunner.mjs';
@@ -545,8 +547,8 @@ for (const [k, fr] of Object.entries(ultFx)) entries[`fx_${k}`] = fr;
 P.save(P.sheet(Object.entries(ultFx).flatMap(([k, fr]) => fr.map((f, i) => ({ buf: f, label: i ? '' : k, scale: 2 }))), { cols: 10, gap: 4 }), '/tmp/cx/prev-ultimates.png');
 // Antiguos
 // Azrakhar pintado con Codixel (hoja de referencia): reposo, vuelo, brazos en alto y embestida de perfil.
-// Nyxara, Morthis y Draventh (con su mandoble flotante) igual, cada uno desde su propia hoja de referencia.
-for (const [spr, paint, lit] of [['demonio', azrakhar, [70, 40, 50]], ['sucubo', nyxara, [70, 36, 64]], ['necro', morthis, [40, 60, 50]], ['caballero', caballero, [50, 60, 90]], ['mandoble', mandoble, [50, 60, 90]]]) {
+// Nyxara, Morthis, Draventh (con su mandoble flotante) y Malakar igual, cada uno desde su propia hoja de referencia.
+for (const [spr, paint, lit] of [['demonio', azrakhar, [70, 40, 50]], ['sucubo', nyxara, [70, 36, 64]], ['necro', morthis, [40, 60, 50]], ['caballero', caballero, [50, 60, 90]], ['mandoble', mandoble, [50, 60, 90]], ['malakar', malakar, [80, 36, 44]]]) {
   const anims = paint(P, hex), pol = (f) => polish(f, { lit, rim: 0.18 });
   const sheet = [];
   for (const [k, fr] of Object.entries(anims)) {
@@ -555,6 +557,14 @@ for (const [spr, paint, lit] of [['demonio', azrakhar, [70, 40, 50]], ['sucubo',
   }
   P.save(P.sheet(sheet, { cols: 4, gap: 6 }), `/tmp/cx/prev-${spr}.png`);
 }
+// Mundo de juguete de Malakar: personajes (animados como los antiguos) y piezas del circo.
+const toys = [];
+for (const [spr, anims] of Object.entries(juguetes(P, hex))) for (const [k, fr] of Object.entries(anims)) {
+  entries[`ba_${spr}_${k}`] = fr.map((f) => polish(f, { lit: [70, 44, 60], rim: 0.14 }));
+  entries[`ba_${spr}_${k}`].forEach((f, i) => toys.push({ buf: f, label: i ? '' : `${spr} ${k}`, scale: 3 }));
+}
+for (const [k, fr] of Object.entries(circo(P, hex))) { entries[`fx_${k}`] = fr; fr.forEach((f, i) => toys.push({ buf: f, label: i ? '' : k, scale: 3 })); }
+P.save(P.sheet(toys, { cols: 8, gap: 4 }), '/tmp/cx/prev-juguetes.png');
 entries.fx_hellfire = burst(30, 9, CRIMSON, { seed: 31, tongues: 1.15, hollow: 0.75 });
 entries.fx_streak_red = streak(40, 14, 5, CRIMSON.slice(1));
 entries.fx_streak_pink = streak(40, 14, 5, PINK.slice(1), 13);
@@ -569,6 +579,8 @@ entries.fx_darkreap = crescent(40, 7, VENOM, 1.2, { thick: 0.34, seed: 10 });
 entries.fx_bslash = crescent(40, 7, COLD, 1.1, { thick: 0.3, seed: 11 });
 entries.fx_bcleave = crescent(36, 7, BLUE, 1.7, { thick: 0.3, seed: 12 });
 entries.fx_streak_blue = streak(40, 14, 5, COLD.slice(1), 17);
+// Malakar: bastonazos del combo.
+entries.fx_jslash = crescent(38, 7, CRIMSON, 1.9, { thick: 0.3, seed: 19 });
 entries.fx_ember = orb(5, 4, CRIMSON.slice(1));
 // Centinela: tajo de Golpe Sediento, estallido de Cosecha Roja y gota de vida que vuelve a él.
 const SANGRE = ramp(['#1a0408', '#5a0814', '#a81424', '#e8303c', '#ff8a7a', '#fff0e0']);

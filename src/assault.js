@@ -9,6 +9,7 @@ import { SPR, drawFx } from './sprites.js';
 import { eggChance, rollEgg } from './mascotas.js';
 import { GEM_DROP } from './gemas.js';
 import { knight } from './caballero.js';
+import { bufon } from './malakar.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[(Math.random() * arr.length) | 0];
@@ -56,6 +57,22 @@ export const ANCIENTS = {
     moves: [],
     desc: 'Demonio encerrado en una armadura negra que arde en azul. Su mandoble lucha solo mientras él espera con los brazos cruzados.',
     primalNames: ['Guanteletes de Draventh', 'Puños del Caballero Negro', 'Manoplas del Mandoble Azul'],
+  },
+  // Su código está en src/malakar.js, y el nivel de plataformas en src/juguetes.js.
+  malakar: {
+    name: 'Malakar', title: 'el Bufón del Caos', slot: 'arma', spr: 'malakar', sprScaleArt: 2.4, r: 42, speed: 95, color: '#8f1c2a',
+    bars: 10, bufon: true,
+    thresholds: [['sarcofago', 7], ['plataformas', 5], ['sierras', 3], ['juguetes', 1]],
+    moves: [],
+    desc: 'Demonio del caos con cara de payaso. Su circo no cierra nunca, porque el público no puede irse.',
+    primalNames: {
+      arcanista: ['Cetro del Bufón', 'Varita de la Última Función'],
+      centinela: ['Mandoble de la Carcajada', 'Partepistas de Malakar'],
+      gunner: ['Rifle de Feria', 'Trueno de la Gran Carpa'],
+      monje: ['Puños del Saltimbanqui', 'Nudilleras de Cascabel'],
+      necromancer: ['Guadaña del Telón Rojo', 'Segadora de Risas'],
+      druida: ['Cayado del Circo Marchito', 'Rama del Titiritero'],
+    },
   },
 };
 // ---------- Tormento ----------
@@ -179,6 +196,7 @@ export class Assault extends Rift {
     this.guardian = g;
     this.boss = g;
     if (A.knight) this.knightInit(g);
+    if (A.bufon) this.bufonInit(g);
     this.shake = 12;
     this.onMessage(`¡${g.name} despierta!`, '#ff5040');
     if (this.torment) {
@@ -297,6 +315,11 @@ export class Assault extends Rift {
   startMech(g, kind) {
     g.done[kind] = true;
     g.shieldT = 0;
+    if (this.A.bufon) {
+      for (const m of this.monsters) if (m.role === 'escolta') { m.hp = 0; this.puffAt(m.x, m.y, 'violet'); }
+      this.startBufonMech(g, kind);
+      return;
+    }
     if (this.A.knight) {
       // Tinieblas y ceguera no detienen el combate: no son mecánicas en las que se retire.
       if (kind !== 'tinieblas' && kind !== 'ceguera') {
@@ -351,6 +374,7 @@ export class Assault extends Rift {
 
   updateGuardian(g, dt, d) {
     if (this.A.knight) { this.updateKnight(g, dt, d); return; }
+    if (this.A.bufon) { this.updateBufon(g, dt, d); return; }
     const p = this.player;
     if (g.fearCd > 0) g.fearCd -= dt;
     if (g.mech) { this.updateMech(g, dt); if (g.mech && (!FIGHTING[g.mech.kind] || g.mech.phase === 'move')) return; }
@@ -484,8 +508,29 @@ export class Assault extends Rift {
   chargeLen(g) { return g.frenzy ? CHARGE_LEN * 1.25 : CHARGE_LEN; }
 
   // ---------- Morthis: veneno, jaulas, faros, luz y oscuridad ----------
+  // Encerrado en el sarcófago de Malakar o en su mundo de juguete.
+  canPortal() { return super.canPortal() && !this.captive(); }
+  updatePlayer(dt) {
+    if (this.captive() && !this.player.dead) {
+      const p = this.player;
+      for (const k in p.cd) p.cd[k] = Math.max(0, p.cd[k] - dt);
+      p.flash = Math.max(0, p.flash - dt); p.atkAnim = p.swingT = p.castT = 0;
+      p.invuln = 0.1; p.moving = false;
+      return;
+    }
+    super.updatePlayer(dt);
+  }
+  render(ctx, W, H, minimap, zoom = 1) {
+    if (!this.toy) { super.render(ctx, W, H, minimap, zoom); return; }
+    ctx.setTransform(zoom, 0, 0, zoom, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    this.toy.render(ctx, W, H, this, this.input.auto, performance.now() / 1000);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
   markPlayer() { this.marks.push({ x: this.player.x, y: this.player.y, t: MARK_TIME }); }
   update(dt) {
+    // En el mundo de juguete la arena se queda como estaba.
+    if (this.toy) { this.updateClock(dt); this.updateToy(dt); return; }
     super.update(dt);
     if (this.state === 'complete') return;
     const p = this.player, g = this.boss;
@@ -609,6 +654,8 @@ export class Assault extends Rift {
   // Encima va un movimiento continuo hecho en el juego: flota, respira y se inclina hacia donde se mueve.
   spriteFor(m, now = 0, moving = false) {
     if (m.role === 'espada') return this.bladeLook(m);
+    if (m.role === 'juguete' && SPR.banim && SPR.banim[m.spr]) return this.mobAnim(m, SPR.banim[m.spr], now, moving, m.r);
+    if (this.A.bufon && m === this.boss && SPR.banim && SPR.banim.malakar) return this.bufonLook(m, now, moving);
     if (this.A.knight && m === this.boss && SPR.banim && SPR.banim.caballero) return this.knightLook(m, now, moving);
     const g = this.boss, A = m === g && SPR.banim && SPR.banim[this.A.spr];
     if (!A) return super.spriteFor(m, now, moving);
@@ -1021,6 +1068,11 @@ export class Assault extends Rift {
       this.bladeDefeated(m);
       return;
     }
+    if (m.role === 'juguete') {
+      this.kills++;
+      this.toyDown(m);
+      return;
+    }
     if (m.role === 'esbirro') {
       this.kills++;
       this.puffAt(m.x, m.y, 'green', 0.4);
@@ -1056,6 +1108,7 @@ export class Assault extends Rift {
     super.playerDies();
     this.player.fear = 0;
     this.knightReset();
+    this.bufonReset();
     this.marks = []; this.poisons = [];
     this.pools = []; this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = [];
   }
@@ -1069,6 +1122,7 @@ export class Assault extends Rift {
     this.horbs = []; this.mageSpot = null; this.gorb = null; this.cpillars = [];
     this.player.colorBuff = null;
     this.knightReset();
+    this.bufonReset();
     if (this.K) { this.K.blind = false; this.K.dark = null; } // para poder recoger el botín
     this.shake = 15;
     this.onMessage(`¡${this.A.name} ha caído!`, '#ffd23a');
@@ -1077,6 +1131,7 @@ export class Assault extends Rift {
 
   // ---------- Render ----------
   renderFloor(ctx, camX, camY, W, H, now) {
+    if (this.J) return this.renderCircus(ctx, camX, camY, W, H);
     const T = SPR.arena || SPR.tiles;
     const tx0 = Math.max(0, Math.floor(camX / TILE)), ty0 = Math.max(0, Math.floor(camY / TILE));
     const tx1 = Math.min(MAP_W - 1, Math.floor((camX + W) / TILE)), ty1 = Math.min(MAP_H - 1, Math.floor((camY + H) / TILE));
@@ -1137,10 +1192,11 @@ export class Assault extends Rift {
     // Bruma violeta en el centro.
     ctx.globalCompositeOperation = 'lighter';
     const grd = ctx.createRadialGradient(CX, CY, 0, CX, CY, R);
-    grd.addColorStop(0, 'rgba(90,50,180,0.16)'); grd.addColorStop(1, 'rgba(20,30,90,0)');
+    grd.addColorStop(0, this.J ? 'rgba(200,90,50,0.2)' : 'rgba(90,50,180,0.16)'); grd.addColorStop(1, 'rgba(20,30,90,0)');
     ctx.fillStyle = grd; ctx.fillRect(CX - R, CY - R, R * 2, R * 2);
     ctx.globalCompositeOperation = 'source-over';
     if (this.K) this.renderKnightUnder(ctx, g, now);
+    if (this.J) this.renderBufonUnder(ctx, g, now);
     // Áreas de color (barra 3).
     for (const pl of this.pools) {
       const C = COLORS[pl.color], fade = Math.min(1, pl.life / 0.6), pulse = 0.5 + 0.5 * Math.sin(now * 6);
@@ -1376,6 +1432,7 @@ export class Assault extends Rift {
     const g = this.boss;
     if (!g || g.hp <= 0) return;
     if (this.K) this.renderKnightOver(ctx, g, now);
+    if (this.J) this.renderBufonOver(ctx, g, now);
     // Pilares de colores (barras 7 y 2 de Nyxara).
     for (const pl of this.cpillars || []) {
       if (!pl.alive) continue;
@@ -1482,5 +1539,5 @@ const DARK_R = 320, DARK_ARC = 1.2; // conos en la oscuridad (barra 1)
 // Curación por mago vivo, en fracción de una barra por segundo. Con un juego limpio (unos 20 s para
 // los 4 magos y pilares) el jefe recupera alrededor de media barra.
 const MAGE_HEAL = 0.01;
-// Draventh (src/caballero.js) se mezcla en la clase.
-Object.assign(Assault.prototype, knight);
+// Draventh (src/caballero.js) y Malakar (src/malakar.js) se mezclan en la clase.
+Object.assign(Assault.prototype, knight, bufon);

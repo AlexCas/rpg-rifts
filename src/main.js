@@ -2,6 +2,7 @@
 import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE, RIFT_DMG, ANCIENT_UNLOCK, MAX_LEVEL, lootLevel } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_AFFIXES, tormentMods, tormentUnlocked } from './assault.js';
+import { puzzleArt } from './malakar.js';
 import { Horde, HORDE, PASSIVES, MAX_LV } from './horda.js';
 import { AtlasNode } from './atlas.js';
 import { PETS, PET_NUM, PET_RAR, PET_RAR_NAME, BONUS, EGG, FUSE, petBonus, parsePet, activePet, newPets, eggChance, eggSpecies, petOdds, warmEggs, hatch, fuse } from './mascotas.js';
@@ -72,6 +73,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'TEXTAREA' && k !== 'escape') return; // escribiendo en un campo de texto
   if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
   if (rift && rift.choice) { choiceKey(k); return; }
+  if (rift && rift.puzzle && !paused && !panel && k !== 'escape' && k !== 'i' && k !== 'p') { if (!e.repeat) rift.puzzleKey(k); return; }
   if (k === 'escape' && panel) { closePanel(); return; }
   if (k === 'escape' && rift && !rift.ended) { togglePause(); return; }
   if (k === 't' && !e.repeat && !panel) { usePortal(); return; }
@@ -588,6 +590,40 @@ function choiceKey(k) {
   else if (rift.choice.type === 'cofre' && (k === 'enter' || k === ' ')) pickUpgrade(0);
 }
 
+// ---------- Malakar: puzzle del sarcófago y mundo de juguete ----------
+let shownPuzzle = false;
+function syncBufon() {
+  const toy = !!(rift && rift.toy), P = rift && !rift.ended && !paused && !panel ? rift.puzzle : null;
+  if (document.body.classList.contains('toy') !== toy) { document.body.classList.toggle('toy', toy); input.keys.delete('salto'); }
+  if (shownPuzzle !== !!P) {
+    shownPuzzle = !!P;
+    $('puzzle').classList.toggle('hidden', !P);
+    if (P) {
+      if (touchMode) stickEnd();
+      input.mouse.left = input.mouse.right = false;
+      const art = puzzleArt();
+      $('puzzle-grid').innerHTML = P.turns.map((t, i) => `<button data-piece="${i}" aria-label="Girar pieza ${i + 1}"><i style="background-image:url(${art});background-position:${(i % 3) * 50}% ${Math.floor(i / 3) * 50}%"></i></button>`).join('');
+      for (const b of $('puzzle-grid').children) b.addEventListener('pointerdown', (e) => { e.preventDefault(); if (rift && rift.puzzle) rift.turnPiece(+b.dataset.piece); });
+      P.shown = null;
+    }
+  }
+  if (!P) return;
+  $('puzzle-fill').style.width = Math.max(0, P.t / P.max) * 100 + '%';
+  $('puzzle').classList.toggle('low', P.t < 6);
+  $('puzzle').classList.toggle('done', !!P.done);
+  const sig = P.turns.join('') + P.sel;
+  if (P.shown === sig) return;
+  // spin: vueltas acumuladas, para que la pieza siempre gire hacia el mismo lado.
+  P.spin = P.spin ? P.spin.map((s, i) => s + ((P.turns[i] - s) % 4 + 4) % 4) : P.turns.slice();
+  P.shown = sig;
+  [...$('puzzle-grid').children].forEach((b, i) => { b.firstChild.style.transform = `rotate(${P.spin[i] * 90}deg)`; b.classList.toggle('sel', !touchMode && i === P.sel); });
+}
+for (const b of document.querySelectorAll('[data-toy]')) {
+  const k = b.dataset.toy, off = () => input.keys.delete(k);
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); input.pressed.add(k); input.keys.add(k); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, off);
+}
+
 // El Asalto a los antiguos se abre al desbloquear la profundidad ANCIENT_UNLOCK de la grieta.
 const ancientsOpen = () => (profile.maxLevel || 1) >= ANCIENT_UNLOCK;
 // TEMPORAL, para pruebas: lo activa movil/arranque.js en el APK. Abre el Atlas a cualquier profundidad y deja
@@ -708,7 +744,7 @@ function updateHud() {
     t.classList.remove('low');
     const left = r.barsLeft();
     $('hud-progress-fill').style.width = (g ? Math.max(0, g.hp) / g.maxHp * 100 : 0) + '%';
-    const mech = g && g.mech ? { pilares: 'Pilares', giro: 'Giro', colores: 'Resplandor', patron: 'Patrón', guia: 'Orbes', simon: 'Conos', frenesi: 'Frenesí', jaulas: 'Jaulas', faros: 'Faros', luz: 'Luz', oscuridad: 'Oscuridad', franjas: 'Franjas', espada: 'Mandoble', suelo: 'Losas' }[g.mech.kind] : '';
+    const mech = g && g.mech ? { pilares: 'Pilares', giro: 'Giro', colores: 'Resplandor', patron: 'Patrón', guia: 'Orbes', simon: 'Conos', frenesi: 'Frenesí', jaulas: 'Jaulas', faros: 'Faros', luz: 'Luz', oscuridad: 'Oscuridad', franjas: 'Franjas', espada: 'Mandoble', suelo: 'Losas', sarcofago: 'Sarcófago', plataformas: 'Mundo de juguete', sierras: 'Sierras', juguetes: 'Juguetes' }[g.mech.kind] : '';
     $('hud-progress-text').textContent = r.state === 'complete' ? (r.died ? 'Derrota' : `Victoria${exitHint}`) : `Barra ${left} de ${r.A.bars}${mech ? ` · ${mech}` : ''}`;
     if (r.guardian && g) {
       bb.classList.remove('hidden');
@@ -1489,7 +1525,7 @@ function renderAssault() {
       <div>
         <b>${A.name}, ${A.title}</b>
         <div class="anc-drop"><img class="icon-img small" src="${itemIcon(slot, 'primigenio', profile.cls)}" alt=""> Suelta: <b style="color:${RARITY.primigenio.color}">${SLOTS[slot]}</b> de todas las rarezas, con probabilidad de primigenio</div>
-        <div class="anc-egg"><img class="icon-img small" src="${propURL(`huevo_${eggSpecies(id)[0]}`)}" alt=""> Huevo ${eggPct}: ${eggSpecies(id).map((k) => `<b style="color:${PETS[k].color}">${PETS[k].name}</b>`).join(' o ')}</div>
+        <div class="anc-egg"><img class="icon-img small" src="${propURL(`huevo_${eggSpecies(id)[0]}`)}" alt=""> Huevo ${eggPct}: ${eggSpecies(id).length > 2 ? '<b>cualquier mascota</b>' : eggSpecies(id).map((k) => `<b style="color:${PETS[k].color}">${PETS[k].name}</b>`).join(' o ')}</div>
         <div class="muted">${A.desc}</div>
         <div class="muted">${A.bars} barras de vida${kills[id] ? ` · Derrotado ${kills[id]} ${kills[id] > 1 ? 'veces' : 'vez'}` : ''}${best[id] > 0 ? ` · Récord: <span class="torment-tag">Tormento ${best[id]}</span>` : ''}</div>
         <button class="primary" data-ancient="${id}">Desafiar${T ? ` · Tormento ${T}` : ''}</button>
@@ -1766,6 +1802,7 @@ function frame(now) {
     if (!paused && !panel && !rift.ended) rift.update(dt);
     if (rift.gateOpen) leaveByPortal();
   }
+  syncBufon();
   if (rift) {
     syncChoice();
     const k = dpr * zoom;
@@ -1826,6 +1863,7 @@ canvas.addEventListener('contextrestored', () => {
   if (camp) camp.vig = null;
   for (const r of [rift, parked && parked.run]) if (r) {
     r.vignette = r.minimapBase = null;
+    if (r.J) r.J.art = null;
     r.newlyExplored = [...r.explored.keys()].filter((i) => r.explored[i]);
   }
 });
