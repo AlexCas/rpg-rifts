@@ -184,7 +184,7 @@ export const necromancer = {
         const m = s.target;
         if (before > NC.swing / 2 && s.swing <= NC.swing / 2 && m && m.hp > 0 && this.monsters.includes(m)) {
           const coef = NC.coef * (1 + 0.12 * this.tal('c1')) * (1 + (this.st.legion || 0) / 100);
-          this.damageMonster(m, this.rollDamage(coef, m, false, 'minion'), { kb: 30, from: s });
+          this.using(s.night ? 6 : 3, () => this.damageMonster(m, this.rollDamage(coef, m, false, 'minion'), { kb: 30, from: s }));
         }
         continue;
       }

@@ -84,6 +84,7 @@ h3 { font-size: 15px; color: #c9a060; margin-top: 14px; }
 .item-card .sub { color: #998; font-size: 11px; margin-bottom: 6px; }
 .item-card .aff { color: #8aa8ff; }
 .item-card .power { color: #ff9c3a; font-style: italic; margin-top: 6px; }
+.item-card .passive { color: #ffd070; margin-top: 6px; }
 .item-card .main { color: #fff; font-size: 16px; }
 .delta-up { color: #50e070; }
 .delta-down { color: #ff5050; }

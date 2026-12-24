@@ -1,6 +1,6 @@
 // Persistencia en localStorage. Cada clase tiene su propio personaje: nivel, Ascensión,
 // profundidad desbloqueada, mejores tiempos, equipo e inventario. Nada se comparte.
-import { starterGear, validItem, capItem, PARAGON } from './loot.js';
+import { starterGear, validItem, capItem, addPassive, PARAGON } from './loot.js';
 import { CLASSES, MAX_LEVEL, scale } from './config.js';
 import { FORMS } from './talents.js';
 import { parseGemKey } from './gemas.js';
@@ -10,8 +10,9 @@ import { validStash, stashItems } from './baul.js';
 import { respaldarPartida } from './nativo.js';
 
 const KEY = 'rpg-rifts-profile-v1';
-// Versión del balance de la partida guardada: 5 = nivel máximo 80 (ver capCharacter).
-const BALANCE = 5;
+// Versión del balance de la partida guardada: 5 = nivel máximo 80 (ver capCharacter);
+// 6 = pasivas de Únicos y Primigenios (ver addPassives).
+const BALANCE = 6;
 let root = null;
 
 // ¿Es la primera vez que se abre el juego en este navegador? (no hay partida guardada)
@@ -75,6 +76,11 @@ function capCharacter(ch) {
   for (const it of allItems(ch)) capItem(it);
 }
 
+// Los Únicos y Primigenios de antes reciben su pasiva según el nivel con el que cayeron.
+function addPassives(ch) {
+  for (const it of allItems(ch)) if (it && !it.pas) addPassive(it, ch.cls, it.origin || it.ilvl);
+}
+
 // Lleva una partida guardada por cualquier versión al formato actual. Devuelve null si no es una partida.
 function migrate(p) {
   if (p && p.version === 1) {
@@ -85,6 +91,7 @@ function migrate(p) {
     delete ch.version; delete ch.balance;
     for (const it of [...ch.inventory, ...Object.values(ch.equipped)]) if (it && it.slot === 'arma' && !it.cls) it.cls = cls;
     capCharacter(ch);
+    addPassives(ch);
     return { version: 2, balance: BALANCE, active: cls, chars: { [cls]: ch } };
   }
   if (p && p.version === 2 && p.chars) {
@@ -93,6 +100,7 @@ function migrate(p) {
       ch.rough = ch.rough || 0; ch.gems = ch.gems || {};
       fixItems(allItems(ch), p.balance);
       if (!(p.balance >= 5)) capCharacter(ch);
+      if (!(p.balance >= 6)) addPassives(ch);
     }
     p.balance = BALANCE;
     return p;

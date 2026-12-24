@@ -142,7 +142,7 @@ export const druida = {
       return;
     }
     // El golpe repetido (poder mítico o Terremoto) sale desde donde esté el Druida, si sigue vivo.
-    const again = (delay, fn) => setTimeout(() => { if (!this.ended && this.state !== 'complete' && !p.dead) fn(); }, delay);
+    const again = (delay, fn) => setTimeout(() => { if (!this.ended && this.state !== 'complete' && !p.dead) this.using(1, fn); }, delay);
     if (f === 'oso') {
       const F = DR.oso, coef = F.coef * (1 + 0.08 * this.tal('o1'));
       const hit = (k, r) => { this.areaHit(p.x, p.y, r, coef * k, 260); this.stompFx(p.x, p.y + 8, r, 0.5); this.shake = Math.max(this.shake, 8 * k + 2); };
@@ -287,7 +287,7 @@ export const druida = {
       if (m && d < m.r + 14) {
         s.t = 0;
         const before = this.kills;
-        this.playerBlast(m.x, m.y, DR.wispR, DR.wispCoef * (1 + 0.12 * this.tal('q1')), GREEN, true, 0, 'wispburst', { alpha: 0.75 });
+        this.using(3, () => this.playerBlast(m.x, m.y, DR.wispR, DR.wispCoef * (1 + 0.12 * this.tal('q1')), GREEN, true, 0, 'wispburst', { alpha: 0.75 }));
         // Renacer (q6): si mata, brota otro (una sola vez).
         if (this.tal('q6') && !s.reborn && this.kills > before) born.push(s);
         if (this.state === 'complete') break;
@@ -319,7 +319,7 @@ export const druida = {
     this.onMessage(`¡${FORMS[p.form].name}!`, FORMS[p.form].color);
     // Sin duración propia: el potenciador solo cuenta para el poder mítico y los espectros del Ópalo.
     if (st.powers.has('furiaEterna') || this.gem('opalo')) p.buffs.fury = 6;
-    if (this.tal('k6')) this.castRoots(p.x, p.y);
+    if (this.tal('k6')) this.using(1, () => this.castRoots(p.x, p.y));
     if (p.form === 'oso' && this.tal('o6')) { p.shield = Math.max(p.shield, p.maxHp * 0.25); p.shieldT = 6; this.text(p.x, p.y - 48, 'Corteza', '#a0e890', 14); }
   },
 

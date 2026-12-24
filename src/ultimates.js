@@ -147,7 +147,7 @@ export const ultimates = {
         p.avatarAtk = 0.26;
         this.effects.push({ kind: 'slash', x: p.x, y: p.y - 8, a: q.a, arc: U.arc * 0.85, r: range, t: 0.2, max: 0.2, dir: 1, color: '#ffe6a0' });
         this.fx('holy', p.x + Math.cos(q.a) * range * 0.65, p.y - 8 + Math.sin(q.a) * range * 0.65, 46, 0.3);
-        for (const m of this.inCone(range, U.arc, q.a)) this.damageMonster(m, this.rollDamage(q.coef * U.coef, m, true, 'melee'), { kb: 150, from: p });
+        this.using(6, () => { for (const m of this.inCone(range, U.arc, q.a)) this.damageMonster(m, this.rollDamage(q.coef * U.coef, m, true, 'melee'), { kb: 150, from: p }); });
         this.shake = Math.max(this.shake, 3);
       }
       if (p.avatarT <= 0) this.fx('holy', p.x, p.y - 30, 80, 0.5);

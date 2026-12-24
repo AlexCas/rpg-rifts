@@ -1,10 +1,10 @@
 // Simulación y renderizado de una grieta.
 import {
   TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED, MOB_DENSITY,
-  scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, ELITE_HP, PACK_ELITE_HP, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE, RIFT_DMG, LEECH, MAX_LEVEL, lootLevel,
+  scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, ELITE_HP, PACK_ELITE_HP, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE, RIFT_DMG, LEECH, MAX_LEVEL, ANCIENT_UNLOCK, lootLevel,
 } from './config.js';
 import { generateMap } from './map.js';
-import { rollItem, armorReduction, RARITY, isPrized, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
+import { rollItem, makeUnique, HERALD_UNIQUE, armorReduction, RARITY, isPrized, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
 import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTileOf, orbTile, ctx2d, makeCanvas } from './sprites.js';
 import { gemValue } from './gemas.js';
 import { necromancer } from './necromancer.js';
@@ -455,7 +455,7 @@ export class Rift {
       if (p.fervorT > 4) { p.fervor = Math.max(0, p.fervor - dt); }
     }
     p.comboT += dt;
-    this.updateSpins(dt); // Torbellino en curso
+    this.using(1, () => this.updateSpins(dt)); // Torbellino en curso
     // Salto de Campana Sagrada: vuela en arco hasta el punto y cae con el golpe.
     if (p.leap) {
       const L = p.leap;
@@ -463,7 +463,7 @@ export class Rift {
       const k = Math.min(1, L.t / L.max);
       p.x = L.sx + (L.tx - L.sx) * k; p.y = L.sy + (L.ty - L.sy) * k;
       p.invuln = Math.max(p.invuln, 0.05);
-      if (k >= 1) { p.leap = null; this.collide(p); this.landBell(p.x, p.y, L.fervor); }
+      if (k >= 1) { p.leap = null; this.collide(p); this.using(3, () => this.landBell(p.x, p.y, L.fervor)); }
       return;
     }
     // Embestida en curso: el movimiento lo controla la habilidad.
@@ -475,9 +475,10 @@ export class Rift {
       for (const m of this.monsters) {
         if (c.hit.has(m) || dist2(m.x, m.y, p.x, p.y) > (m.r + p.r + 26) ** 2) continue;
         c.hit.add(m);
-        this.damageMonster(m, this.rollDamage(c.coef ?? 2.4, m, true, 'melee'), { kb: c.kb ?? 260, from: p });
+        // La embestida del combo del bisonte es ataque básico; las demás, movilidad.
+        this.using(c.combo ? 0 : 2, () => { this.damageMonster(m, this.rollDamage(c.coef ?? 2.4, m, true, 'melee'), { kb: c.kb ?? 260, from: p }); if (c.combo) this.gemHit(m); });
         if (m.hp <= 0 && this.tal('r3')) p.cd.charge = 0;
-        if (c.combo) { this.daze(m, c.stun); this.gemHit(m); if (c.hit.size === 1) this.ramHit(); }
+        if (c.combo) { this.daze(m, c.stun); if (c.hit.size === 1) this.ramHit(); }
         else if (!m.guardian && c.stun !== 0) m.frozen = Math.max(m.frozen, c.stun ?? 0.6);
         if (c.blood) this.chargeBlood(c, m);
         if (c.wind) { this.fx('spark', m.x, m.y - 8, 14, 0.25); this.gainFervor(1); }
@@ -561,14 +562,13 @@ export class Rift {
       if (sk.id === 'detonate' && !this.minions.length) { this.text(p.x, p.y - 34, 'Sin esqueletos', '#a0ffd0', 13); return; }
       p.cd[sk.id] = i === 0 ? 1 / (st.attacksPerSec * aspdMult) : this.skillCd(i);
       const from = { x: p.x, y: p.y };
-      this.useSkill(sk.id, ctx);
-      this.gemCast(i, sk.id, aim, from);
+      this.using(i, () => { this.useSkill(sk.id, ctx); this.gemCast(i, sk.id, aim, from); });
       this.setCast(i, from);
     });
     // Láser en preparación: se dispara al terminar el tiempo de lanzamiento.
     if (p.laserCast) {
       p.laserCast.t -= dt;
-      if (p.laserCast.t <= 0) { const c = p.laserCast.charge; p.laserCast = null; this.fireLaser(c); }
+      if (p.laserCast.t <= 0) { const c = p.laserCast.charge; p.laserCast = null; this.using(1, () => this.fireLaser(c)); }
     }
 
     // Altares
@@ -706,7 +706,7 @@ export class Rift {
     if (this.tal('z3')) { const p = this.player; p.shield = Math.max(p.shield, p.maxHp * 0.2); p.shieldT = 5; }
     if (this.st.powers.has('meteoroDoble')) setTimeout(() => {
       if (this.ended || this.state === 'complete') return;
-      this.playerBlast(x, y, r, 2, '#ffe080', true, 0, 'holy');
+      this.using(3, () => this.playerBlast(x, y, r, 2, '#ffe080', true, 0, 'holy'));
       this.shake = Math.max(this.shake, 5);
     }, 600);
   }
@@ -805,7 +805,7 @@ export class Rift {
         const d = Math.min(450, Math.hypot(aim.x - p.x, aim.y - p.y));
         const tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
         this.castBarrage(tx, ty);
-        if (st.powers.has('meteoroDoble')) setTimeout(() => { if (!this.ended && this.state !== 'complete') this.castBarrage(tx + rand(-50, 50), ty + rand(-50, 50)); }, 700);
+        if (st.powers.has('meteoroDoble')) setTimeout(() => { if (!this.ended && this.state !== 'complete') this.using(3, () => this.castBarrage(tx + rand(-50, 50), ty + rand(-50, 50))); }, 700);
         break;
       }
       case 'overdrive':
@@ -1014,10 +1014,22 @@ export class Rift {
     this.effects.push({ kind: 'fx', name, x, y, scale: (r * 2) / (set.w - 4), t: life, max: life, ...opts });
     return true;
   }
+  // Ejecuta fn como parte de la habilidad de la ranura `slot`: el daño que haga y los proyectiles y zonas que
+  // deje llevan su multiplicador (ver passives en loot.js), aunque golpeen más tarde.
+  using(slot, fn) {
+    const prev = this.slot, P = this.projectiles, H = this.hazards, np = P.length, nh = H.length;
+    this.slot = slot;
+    fn();
+    this.slot = prev;
+    if (slot === undefined) return;
+    for (let i = np; i < P.length; i++) P[i].slot ??= slot;
+    for (let i = nh; i < H.length; i++) H[i].slot ??= slot;
+  }
   // kind: 'proj' (proyectil) o 'melee' (cuerpo a cuerpo), para los atributos de rol; 'herida' (set Colmillo) no hace críticos.
   rollDamage(coef, m, area, kind) {
     const st = this.st, p = this.player;
     let d = rand(st.min, st.max) * coef * (1 + st.dmg / 100) * (st.dmgMult || 1);
+    if (st.skill) d *= st.skill[this.slot] || 1;
     if (area) d *= 1 + st.area / 100;
     if (kind === 'proj') d *= 1 + (st.proj || 0) / 100;
     if (kind === 'melee' && p.form) d *= this.formDamage(m);
@@ -1106,6 +1118,7 @@ export class Rift {
     // Botín
     if (m.guardian) {
       for (let i = 0; i < 6; i++) this.dropItem(m.x + rand(-60, 60), m.y + rand(-60, 60), 0.15);
+      if (!this.atlas && this.L >= ANCIENT_UNLOCK && Math.random() < HERALD_UNIQUE) this.dropMade(m.x, m.y, makeUnique(this.itemLevel(), this.cls, this.difficulty()));
       for (let i = 0; i < 5; i++) this.dropGold(m.x + rand(-50, 50), m.y + rand(-50, 50), 8);
       for (let i = 0; i < 2; i++) this.dropOrb(m.x + rand(-50, 50), m.y + rand(-50, 50), rollOrbWeighted());
       if (!this.failed && Math.random() < this.mapChance) this.dropMap(m.x, m.y, 1);
@@ -1139,7 +1152,9 @@ export class Rift {
     this.drops.push({ kind: 'map', t, x, y, bob: Math.random() * 6 });
   }
   dropItem(x, y, bonus) {
-    const it = rollItem(this.itemLevel(), bonus, this.cls);
+    this.dropMade(x, y, rollItem(this.itemLevel(), bonus, this.cls));
+  }
+  dropMade(x, y, it) {
     if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
     this.drops.push({ kind: 'item', item: it, x, y, bob: Math.random() * 6 });
   }
@@ -1583,161 +1598,165 @@ export class Rift {
   }
 
   updateProjectiles(dt) {
-    const p = this.player;
-    for (const pr of this.projectiles) {
-      pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
-      if (this.wallAt(pr.x, pr.y)) { pr.life = 0; continue; }
-      if (pr.owner === 'player') {
-        for (const m of this.monsters) {
-          if (m.hp <= 0 || pr.hit.has(m)) continue;
-          if (dist2(pr.x, pr.y, m.x, m.y) < (pr.r + m.r) ** 2) {
-            if (pr.rocket) { pr.life = 0; break; } // estalla (rocketBoom)
-            pr.hit.add(m);
-            const hit = this.rollDamage(pr.coef, m, false, pr.kind);
-            this.damageMonster(m, hit, { kb: 70, from: { x: pr.x - pr.vx, y: pr.y - pr.vy } });
-            if (pr.bolt || pr.bullet) this.gemHit(m);
-            if (pr.frost) m.slow = Math.max(m.slow, 1.5);
-            if (pr.bolt) {
-              if (this.tal('a2') && Math.random() < 0.1 * this.tal('a2')) this.burn(m, hit.amount * 0.3, 3);
-              if (this.tal('e2') && !m.guardian) m.slow = Math.max(m.slow, 1.5);
-              if (this.tal('e2') && m.guardian) m.slow = Math.max(m.slow, 0.6);
-            }
-            // Saetas errantes (v6): rebota hacia otra criatura cercana.
-            if (pr.bounce > 0 && !pr.pierce) {
-              let nb = null, bd = 260 * 260;
-              for (const o of this.monsters) {
-                if (o.hp <= 0 || pr.hit.has(o)) continue;
-                const dd = dist2(o.x, o.y, pr.x, pr.y);
-                if (dd < bd) { bd = dd; nb = o; }
-              }
-              if (nb) {
-                pr.bounce--;
-                const sp = Math.hypot(pr.vx, pr.vy), ba = Math.atan2(nb.y - pr.y, nb.x - pr.x);
-                pr.vx = Math.cos(ba) * sp; pr.vy = Math.sin(ba) * sp; pr.life = 0.6;
-                break;
-              }
-            }
-            if (!pr.pierce) { pr.life = 0; break; }
-          }
-        }
-      } else if (!p.dead && dist2(pr.x, pr.y, p.x, p.y) < (pr.r + p.r) ** 2) {
-        this.damagePlayer(pr.dmg, pr.src, false, 'proj');
-        pr.life = 0;
-      }
-    }
-    for (const pr of this.projectiles) if (pr.rocket && pr.life <= 0) this.rocketBoom(pr);
+    for (const pr of this.projectiles) this.using(pr.slot, () => this.stepProjectile(pr, dt));
+    for (const pr of this.projectiles) if (pr.rocket && pr.life <= 0) this.using(pr.slot, () => this.rocketBoom(pr));
     this.projectiles = this.projectiles.filter((pr) => pr.life > 0);
     this.monsters = this.monsters.filter((m) => m.hp > 0);
   }
 
-  updateHazards(dt) {
+  stepProjectile(pr, dt) {
     const p = this.player;
-    for (const h of this.hazards) {
-      if (h.t > 0) {
-        h.t -= dt;
-        if (h.t <= 0) {
-          if (h.druid) { this.druidErupt(h); continue; }
-          if (h.ult) { this.ultErupt(h); continue; }
-          if (h.pit) { if (h.kind === 'grasp') this.graspErupt(h); else this.summonBones(h.x, h.y); continue; }
-          if (h.owner === 'player') {
-            for (const m of this.monsters) {
-              if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.damageMonster(m, this.rollDamage(h.coef, m, h.area), { kb: 200, from: h });
-            }
-            this.shake = Math.max(this.shake, 5);
-            if (h.kind === 'meteor') h.fxDone = this.fx(h.small ? 'comet' : 'fire', h.x, h.y, h.r, 0.55);
-            // Suelo calcinado (a3)
-            if (h.kind === 'meteor' && this.tal('a3')) {
-              this.hazards.push({ owner: 'player', x: h.x, y: h.y, r: h.r * 0.8, t: 0, max: 1, life: 3, ground: true, coef: h.coef * 0.15, tick: 0, color: '#ff5a20' });
-            }
-          } else if (h.dmg && dist2(p.x, p.y, h.x, h.y) < (h.r + p.r) ** 2) {
-            this.damagePlayer(h.dmg, null);
+    pr.x += pr.vx * dt; pr.y += pr.vy * dt; pr.life -= dt;
+    if (this.wallAt(pr.x, pr.y)) { pr.life = 0; return; }
+    if (pr.owner === 'player') {
+      for (const m of this.monsters) {
+        if (m.hp <= 0 || pr.hit.has(m)) continue;
+        if (dist2(pr.x, pr.y, m.x, m.y) < (pr.r + m.r) ** 2) {
+          if (pr.rocket) { pr.life = 0; break; } // estalla (rocketBoom)
+          pr.hit.add(m);
+          const hit = this.rollDamage(pr.coef, m, false, pr.kind);
+          this.damageMonster(m, hit, { kb: 70, from: { x: pr.x - pr.vx, y: pr.y - pr.vy } });
+          if (pr.bolt || pr.bullet) this.gemHit(m);
+          if (pr.frost) m.slow = Math.max(m.slow, 1.5);
+          if (pr.bolt) {
+            if (this.tal('a2') && Math.random() < 0.1 * this.tal('a2')) this.burn(m, hit.amount * 0.3, 3);
+            if (this.tal('e2') && !m.guardian) m.slow = Math.max(m.slow, 1.5);
+            if (this.tal('e2') && m.guardian) m.slow = Math.max(m.slow, 0.6);
           }
-          if (h.fx) h.fxDone = this.fx(h.fx, h.x, h.y, h.r, 0.5);
-          if (!h.fxDone) this.effects.push({ kind: 'ring', x: h.x, y: h.y, r: h.r, t: 0.3, max: 0.3, color: h.color });
-          // Rayo con sprite (anclado abajo) o dibujado.
-          const bs = h.boltFx && SPR.fx && SPR.fx[h.boltFx];
-          if (bs) this.effects.push({ kind: 'fx', name: h.boltFx, x: h.x, y: h.y, scale: 3.5, dy: -(bs.h * 3.5) / 2 + 6, t: 0.35, max: 0.35, add: true });
-          else if (h.bolt) this.effects.push({ kind: 'bolt', x: h.x, y: h.y, t: 0.3, max: 0.3, cols: h.bolt });
-          if (!h.life) h.dead = true;
+          // Saetas errantes (v6): rebota hacia otra criatura cercana.
+          if (pr.bounce > 0 && !pr.pierce) {
+            let nb = null, bd = 260 * 260;
+            for (const o of this.monsters) {
+              if (o.hp <= 0 || pr.hit.has(o)) continue;
+              const dd = dist2(o.x, o.y, pr.x, pr.y);
+              if (dd < bd) { bd = dd; nb = o; }
+            }
+            if (nb) {
+              pr.bounce--;
+              const sp = Math.hypot(pr.vx, pr.vy), ba = Math.atan2(nb.y - pr.y, nb.x - pr.x);
+              pr.vx = Math.cos(ba) * sp; pr.vy = Math.sin(ba) * sp; pr.life = 0.6;
+              break;
+            }
+          }
+          if (!pr.pierce) { pr.life = 0; break; }
         }
-        continue;
       }
-      if (h.life) {
-        h.life -= dt;
-        if (h.life <= 0) {
-          h.dead = true;
-          if (h.druid) this.druidHazardEnd(h);
-          if (h.ult) this.ultHazardEnd(h);
-          // Detonación final (m6)
-          if (h.barrage && this.tal('m6')) {
-            for (const m of this.monsters) if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.damageMonster(m, this.rollDamage(3, m, true), { kb: 160, from: h });
-            this.fx('fire', h.x, h.y, h.r, 0.45);
-            this.shake = Math.max(this.shake, 6);
-          }
-        } else if (h.druid) this.druidHazard(h, dt);
-        else if (h.ult) this.ultHazard(h, dt);
-        else if (h.venom) {
-          // Nube de veneno (Esmeralda): las nubes que se pisan entre sí no suman daño.
-          for (const m of this.monsters) {
-            if (m.hp <= 0 || (m.venomT || 0) > this.elapsed || dist2(m.x, m.y, h.x, h.y) > (h.r + m.r) ** 2) continue;
-            m.venomT = this.elapsed + 0.5;
-            this.damageMonster(m, this.rollDamage(h.coef * 0.5, m, true), { kb: 0, from: h });
-          }
-        } else if (h.vortex) {
-          // Vórtice (Amatista): arrastra hacia el centro y daña cada 0.5 s. Los jefes y lo que está fijo no se mueven.
-          h.tick -= dt;
-          const hurt = h.tick <= 0;
-          if (hurt) h.tick = 0.5;
-          for (const m of this.monsters) {
-            const d = Math.hypot(h.x - m.x, h.y - m.y);
-            if (m.hp <= 0 || d > h.r + m.r) continue;
-            if (!m.guardian && !m.fixed && !m.invuln && d > 12) {
-              const s = Math.min(d, (m.elite === 'rare' ? 110 : 230) * dt) / d;
-              this.move(m, (h.x - m.x) * s, (h.y - m.y) * s);
-            }
-            if (hurt) this.damageMonster(m, this.rollDamage(0.5, m, true), { kb: 0, from: h });
-          }
-        } else if (h.holy) {
-          // Suelo consagrado: daña y ralentiza cada 0.5 s.
-          h.tick -= dt;
-          if (h.tick <= 0) {
-            h.tick = 0.5;
-            for (const m of this.monsters) {
-              if (dist2(m.x, m.y, h.x, h.y) > (h.r + m.r) ** 2) continue;
-              this.damageMonster(m, this.rollDamage(h.coef, m, true, 'melee'), { kb: 0, from: h, quiet: Math.random() < 0.5 });
-              m.slow = Math.max(m.slow, 0.7);
-            }
-          }
-        } else if (h.barrage) {
-          // Lluvia de balas: golpea todo el círculo cada 0.25 s.
-          h.tick -= dt;
-          if (h.tick <= 0) {
-            h.tick = 0.25;
-            for (const m of this.monsters) {
-              if (dist2(m.x, m.y, h.x, h.y) > (h.r + m.r) ** 2) continue;
-              const slowBonus = m.slow > 0 ? 1 + 0.06 * this.tal('m5') : 1;
-              this.damageMonster(m, this.rollDamage(h.coef * slowBonus, m, true), { kb: 20, from: h, quiet: Math.random() < 0.5 });
-              if (this.tal('m3')) m.vuln = 3;
-              if (this.tal('m5')) m.slow = Math.max(m.slow, 0.6);
-            }
-            for (let k = 0; k < 3; k++) {
-              const ia = Math.random() * Math.PI * 2, id = Math.sqrt(Math.random()) * h.r * 0.9;
-              this.fx('impact', h.x + Math.cos(ia) * id, h.y + Math.sin(ia) * id, 12, 0.25);
-            }
-          }
-        } else if (h.ground) {
-          h.tick -= dt;
-          if (h.tick <= 0) {
-            h.tick = 0.5;
-            for (const m of this.monsters) {
-              if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.burn(m, this.rollDamage(h.coef, m, true).amount, 1);
-            }
-          }
-        } else if (h.dps && dist2(p.x, p.y, h.x, h.y) < (h.r + p.r * 0.5) ** 2) this.damagePlayer(h.dps * dt, null, false, 'dot');
-      }
+    } else if (!p.dead && dist2(pr.x, pr.y, p.x, p.y) < (pr.r + p.r) ** 2) {
+      this.damagePlayer(pr.dmg, pr.src, false, 'proj');
+      pr.life = 0;
     }
+  }
+
+  updateHazards(dt) {
+    for (const h of this.hazards) this.using(h.slot, () => this.stepHazard(h, dt));
     this.hazards = this.hazards.filter((h) => !h.dead);
     this.monsters = this.monsters.filter((m) => m.hp > 0);
+  }
+
+  stepHazard(h, dt) {
+    const p = this.player;
+    if (h.t > 0) {
+      h.t -= dt;
+      if (h.t <= 0) {
+        if (h.druid) { this.druidErupt(h); return; }
+        if (h.ult) { this.ultErupt(h); return; }
+        if (h.pit) { if (h.kind === 'grasp') this.graspErupt(h); else this.summonBones(h.x, h.y); return; }
+        if (h.owner === 'player') {
+          for (const m of this.monsters) {
+            if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.damageMonster(m, this.rollDamage(h.coef, m, h.area), { kb: 200, from: h });
+          }
+          this.shake = Math.max(this.shake, 5);
+          if (h.kind === 'meteor') h.fxDone = this.fx(h.small ? 'comet' : 'fire', h.x, h.y, h.r, 0.55);
+          // Suelo calcinado (a3)
+          if (h.kind === 'meteor' && this.tal('a3')) {
+            this.hazards.push({ owner: 'player', x: h.x, y: h.y, r: h.r * 0.8, t: 0, max: 1, life: 3, ground: true, coef: h.coef * 0.15, tick: 0, color: '#ff5a20' });
+          }
+        } else if (h.dmg && dist2(p.x, p.y, h.x, h.y) < (h.r + p.r) ** 2) {
+          this.damagePlayer(h.dmg, null);
+        }
+        if (h.fx) h.fxDone = this.fx(h.fx, h.x, h.y, h.r, 0.5);
+        if (!h.fxDone) this.effects.push({ kind: 'ring', x: h.x, y: h.y, r: h.r, t: 0.3, max: 0.3, color: h.color });
+        // Rayo con sprite (anclado abajo) o dibujado.
+        const bs = h.boltFx && SPR.fx && SPR.fx[h.boltFx];
+        if (bs) this.effects.push({ kind: 'fx', name: h.boltFx, x: h.x, y: h.y, scale: 3.5, dy: -(bs.h * 3.5) / 2 + 6, t: 0.35, max: 0.35, add: true });
+        else if (h.bolt) this.effects.push({ kind: 'bolt', x: h.x, y: h.y, t: 0.3, max: 0.3, cols: h.bolt });
+        if (!h.life) h.dead = true;
+      }
+      return;
+    }
+    if (h.life) {
+      h.life -= dt;
+      if (h.life <= 0) {
+        h.dead = true;
+        if (h.druid) this.druidHazardEnd(h);
+        if (h.ult) this.ultHazardEnd(h);
+        // Detonación final (m6)
+        if (h.barrage && this.tal('m6')) {
+          for (const m of this.monsters) if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.damageMonster(m, this.rollDamage(3, m, true), { kb: 160, from: h });
+          this.fx('fire', h.x, h.y, h.r, 0.45);
+          this.shake = Math.max(this.shake, 6);
+        }
+      } else if (h.druid) this.druidHazard(h, dt);
+      else if (h.ult) this.ultHazard(h, dt);
+      else if (h.venom) {
+        // Nube de veneno (Esmeralda): las nubes que se pisan entre sí no suman daño.
+        for (const m of this.monsters) {
+          if (m.hp <= 0 || (m.venomT || 0) > this.elapsed || dist2(m.x, m.y, h.x, h.y) > (h.r + m.r) ** 2) continue;
+          m.venomT = this.elapsed + 0.5;
+          this.damageMonster(m, this.rollDamage(h.coef * 0.5, m, true), { kb: 0, from: h });
+        }
+      } else if (h.vortex) {
+        // Vórtice (Amatista): arrastra hacia el centro y daña cada 0.5 s. Los jefes y lo que está fijo no se mueven.
+        h.tick -= dt;
+        const hurt = h.tick <= 0;
+        if (hurt) h.tick = 0.5;
+        for (const m of this.monsters) {
+          const d = Math.hypot(h.x - m.x, h.y - m.y);
+          if (m.hp <= 0 || d > h.r + m.r) continue;
+          if (!m.guardian && !m.fixed && !m.invuln && d > 12) {
+            const s = Math.min(d, (m.elite === 'rare' ? 110 : 230) * dt) / d;
+            this.move(m, (h.x - m.x) * s, (h.y - m.y) * s);
+          }
+          if (hurt) this.damageMonster(m, this.rollDamage(0.5, m, true), { kb: 0, from: h });
+        }
+      } else if (h.holy) {
+        // Suelo consagrado: daña y ralentiza cada 0.5 s.
+        h.tick -= dt;
+        if (h.tick <= 0) {
+          h.tick = 0.5;
+          for (const m of this.monsters) {
+            if (dist2(m.x, m.y, h.x, h.y) > (h.r + m.r) ** 2) continue;
+            this.damageMonster(m, this.rollDamage(h.coef, m, true, 'melee'), { kb: 0, from: h, quiet: Math.random() < 0.5 });
+            m.slow = Math.max(m.slow, 0.7);
+          }
+        }
+      } else if (h.barrage) {
+        // Lluvia de balas: golpea todo el círculo cada 0.25 s.
+        h.tick -= dt;
+        if (h.tick <= 0) {
+          h.tick = 0.25;
+          for (const m of this.monsters) {
+            if (dist2(m.x, m.y, h.x, h.y) > (h.r + m.r) ** 2) continue;
+            const slowBonus = m.slow > 0 ? 1 + 0.06 * this.tal('m5') : 1;
+            this.damageMonster(m, this.rollDamage(h.coef * slowBonus, m, true), { kb: 20, from: h, quiet: Math.random() < 0.5 });
+            if (this.tal('m3')) m.vuln = 3;
+            if (this.tal('m5')) m.slow = Math.max(m.slow, 0.6);
+          }
+          for (let k = 0; k < 3; k++) {
+            const ia = Math.random() * Math.PI * 2, id = Math.sqrt(Math.random()) * h.r * 0.9;
+            this.fx('impact', h.x + Math.cos(ia) * id, h.y + Math.sin(ia) * id, 12, 0.25);
+          }
+        }
+      } else if (h.ground) {
+        h.tick -= dt;
+        if (h.tick <= 0) {
+          h.tick = 0.5;
+          for (const m of this.monsters) {
+            if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.burn(m, this.rollDamage(h.coef, m, true).amount, 1);
+          }
+        }
+      } else if (h.dps && dist2(p.x, p.y, h.x, h.y) < (h.r + p.r * 0.5) ** 2) this.damagePlayer(h.dps * dt, null, false, 'dot');
+    }
   }
 
   updateDrops(dt) {
