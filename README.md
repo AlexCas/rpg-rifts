@@ -153,7 +153,7 @@ Los datos están en `src/loot.js` (`addPassive`, `passives`). En combate, `Rift.
 
 ## Asalto a los antiguos
 
-Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo (la descripción no explica las mecánicas: se descubren peleando): jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con probabilidad de un **primigenio** (8% sin Tormento; sube un 3,1% por Tormento hasta un tope del 70% en el Tormento 20, y si cae hay una probabilidad de un segundo de 1,25% por Tormento, con tope del 25%): los primigenios solo caen aquí, ya no en las grietas. Ningún antiguo suelta armas por ahora.
+Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo (la descripción no explica las mecánicas: se descubren peleando): jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con probabilidad de un **primigenio** (8% sin Tormento; sube un 3,1% por Tormento hasta un tope del 70% en el Tormento 20, y si cae hay una probabilidad de un segundo de 1,25% por Tormento, con tope del 25%): los primigenios solo caen aquí, ya no en las grietas.
 
 El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, más 3, con un máximo de 80. Tienen 10, 12 o 15 barras de vida, cada una igual a un tercio de la vida de un Heraldo de ese nivel, y una mecánica al bajar a ciertas barras. El código está en `src/assault.js`.
 
@@ -189,7 +189,15 @@ El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, m�
 - **Barra 3, tinieblas**: marca media arena (cualquiera de las cuatro mitades) y a los 2 s la cubre de tinieblas hasta el final: estar ahí mata. Él sigue peleando en la otra mitad.
 - **Barra 1, ceguera**: solo ves un círculo pequeño a tu alrededor hasta que muere.
 
-Para probar desde la consola: `__game.startAssault('demonio' | 'sucubo' | 'necro' | 'caballero', nivel)`.
+**Malakar, el Bufón del Caos** (suelta armas). Demonio del caos con aspecto de payaso de circo, rojo sangre y blanco, con cuernos de cascabeles y un bastón rematado en calavera. Pintado con Codixel en `tools/malakar.mjs`; los juguetes, el circo y el mundo de plataformas, en `tools/juguetes.mjs`. Pelea en una pista de circo. 10 barras. Su código está en `src/malakar.js` y el nivel de plataformas en `src/juguetes.js`.
+
+- **Ataques**: cartas en cono hacia el jugador, pelotas de circo que caen por toda la arena, combo de cuatro bastonazos (el último más amplio) y una finta: marca una acometida que hace su sombra, reaparece a un costado y marca la verdadera.
+- **Barra 7, sarcófago**: va al centro y encierra al jugador. Se sale completando una carta de 9 piezas giradas en 22 s (clic o toque; con teclado, flechas y Espacio). Si se acaba el tiempo quita el 60% de la vida máxima y empieza otra carta.
+- **Barra 5, mundo de juguete**: el jugador es un payasito con un martillo en un nivel de plataformas. Tiene sobre la cabeza una pelota azul, roja o verde y debe romper las 5 de ese color; entonces se abre la puerta del final. Romper otra solo hace rebotar el martillo. Tres golpes (de los juguetes o de los pinchos) matan. Los tramos y los colores se barajan en cada partida.
+- **Barra 3, sierras**: salen tres sierras fijas que dañan al tocarlas, y Malakar persigue al jugador sobre una pelota, cada vez más rápido. Es invulnerable hasta que la pelota choca con una sierra: entonces cae y queda aturdido 3 s.
+- **Barra 1, juguetes**: vuelve al centro, invulnerable, y manda soldados y cajas sorpresa. Al morir marcan un área y estallan, con daño para el jugador y para él. Cuatro explosiones que lo alcancen lo matan.
+
+Para probar desde la consola: `__game.startAssault('demonio' | 'sucubo' | 'necro' | 'caballero' | 'malakar', nivel)`.
 
 Todos los efectos de los antiguos (explosiones, tajos, rayos, proyectiles, ondas, humo, veneno, runas de color, láseres y el ojo del miedo) son sprites animados generados con Codixel en `tools/build-art.mjs` (los `fx_` de la sección «Efectos de los antiguos»). Los avisos de las áreas (zonas rojas punteadas, conos y la luz) siguen siendo formas, para que se lean bien.
 
@@ -229,7 +237,7 @@ Las reglas, los biomas y el generador están en `src/atlasmapa.js`; el combate, 
 
 Los antiguos sueltan huevos en el Asalto. Las reglas están en `src/mascotas.js`, la que sigue al jugador en `src/mascotavista.js`, sus habilidades en `src/rift.js` (`updatePet`) y el arte en `tools/mobs/mascotas.mjs`.
 
-- **Huevos**: 25% por antiguo vencido, +2% por Tormento (máximo 60%). Tras 4 victorias seguidas sin huevo, la quinta lo garantiza. Se ve en el panel del portal.
+- **Huevos**: Malakar no tiene mascota propia, así que los suyos pueden ser de cualquier especie. 25% por antiguo vencido, +2% por Tormento (máximo 60%). Tras 4 victorias seguidas sin huevo, la quinta lo garantiza. Se ve en el panel del portal.
 - **Nido**: junto a la fogata del campamento. Cada huevo se puede abrir tras terminar 2 partidas de cualquier modo; las abandonadas no cuentan, y una de la Horda vale si duró un minuto. La rareza se descubre al abrirlo.
 - **Compañía**: una a la vez, no pelea ni la atacan. Cada personaje tiene su colección (`profile.pets`). Tres de la misma especie y rareza se fusionan en una de la siguiente. En la Horda no da bono ni habilidad.
 

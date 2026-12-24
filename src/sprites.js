@@ -214,7 +214,14 @@ export const ART = {
       ['..h........h..', '..h........h..', '...h.kkkk.h...', '...hkAAAAkh...', '....kAkkAk....', '....kbkkbk....', '..kkkaAAakkk..', '.kAAaaBbaaAAk.', 'kcAaaabbaaaAck', 'kcakAAAAAAkack', 'kcakaaaaaaakck', 'kccaakaakaacck', 'kccaaa..aaacck', 'kcckak..kakcck', 'kc.kak..kak.ck', 'kb.kk....kk.bk'],
     ],
   },
-  // Su mandoble flotante.
+  // Malakar, el Bufón del Caos (solo si no carga el arte de Codixel): cuernos con cascabeles, cara blanca y rayas.
+  malakar: {
+    pal: { k: K, r: '#8f1c2a', R: '#b52c36', w: '#ece2cc', o: '#ffb030', g: '#d8a030', p: '#4c3f86' },
+    frames: [
+      ['..RRR....RRR..', '.RrkRR..RRkrR.', '.Rk.kRkkRk.kR.', '.g..kwwwwk..g.', '....kowwok....', '....kwRRwk....', '....kRkkRk....', '..kwwwwwwwwk..', '.kRwkrggrkwRk.', '.kRkkrrrrkkRk.', '.kwk.kggk.kwk.', '.....pppp.....', '....pRwwRp....', '....Rwk.wRk...', '....kwk.kwk...', '...rrk...krr..'],
+    ],
+  },
+  // Mandoble flotante de Draventh.
   mandoble: {
     pal: { k: K, s: '#626c8a', S: '#9aa6c4', b: '#3aa0ff', a: '#232838' },
     frames: [
@@ -449,7 +456,7 @@ export const sprName = (cls) => (cls === 'arcanista' || !cls ? 'player' : cls);
 const iconCache = {};
 
 // Sprites base y variantes de color (élites y altares). El generador de arte (tools/build-art.mjs) usa la misma lista.
-export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'necromancer', 'druida', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'sucubo', 'necro', 'caballero', 'mandoble', 'jaula', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
+export const SPRITE_NAMES = ['player', 'centinela', 'gunner', 'monje', 'necromancer', 'druida', 'grunt', 'swarm', 'archer', 'brute', 'guardian', 'escarabajo', 'chispa', 'escupidor', 'mantis', 'reina', 'ahogado', 'sanguijuela', 'sirena', 'cangrejo', 'leviatan', 'demonio', 'sucubo', 'necro', 'caballero', 'mandoble', 'malakar', 'jaula', 'mago', 'pilar', 'globe', 'skull', 'bones', 'torch', 'candle', 'gold', 'herrero', 'encantadora', 'tent', 'tree', 'forge', 'anvil', 'table', 'logs', 'crate', 'rock'];
 export const VARIANTS = {
   grunt_marcado: ['grunt', { o: '#3c5a9a', O: '#5a80c8', d: '#20304e' }],
   archer_marcado: ['archer', { b: '#8aa0d8', B: '#b8c8f0', d: '#4a5a88' }],
@@ -513,7 +520,7 @@ export async function loadArt(base = 'assets/') {
       // Objetos e iconos de la Horda sin fin.
       if (name.startsWith('hd_')) { SPR.hd[name.slice(3)] = setFromFrames(cut(m)); continue; }
       // Animaciones de jefes: ba_<sprite>_<animación> (por ejemplo ba_demonio_fly).
-      const ba = name.match(/^ba_([a-z]+)_([a-z]+)$/);
+      const ba = name.match(/^ba_([a-z]+)_([a-z0-9]+)$/);
       if (ba) { ((SPR.banim[ba[1]] = SPR.banim[ba[1]] || {}))[ba[2]] = setFromFrames(cut(m)); continue; }
       const mm = name.match(/^(player|centinela|gunner(?:_escopeta|_franco)?|monje|necromancer|druida|oso|lobo|bisonte)_(idle|walk|attack|special|back)$/);
       if (mm) { (SPR.anim[mm[1]] = SPR.anim[mm[1]] || {})[mm[2]] = setFromFrames(cut(m)); continue; }

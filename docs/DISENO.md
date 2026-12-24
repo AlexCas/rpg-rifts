@@ -214,6 +214,8 @@ src/rift.js     simulación y render de la grieta (jugador, IA, Heraldo, peligro
 src/atlasmapa.js  Atlas: reglas, biomas, nodos sin fin y generador de mazmorras
 src/atlas.js    Atlas: combate en los nodos, jefes de bioma y render
 src/atlasvista.js  Atlas: mapa de nodos del campamento
+src/malakar.js   antiguo Malakar: patrones, puzzle, sierras y juguetes
+src/juguetes.js  nivel de plataformas de Malakar (independiente del combate)
 src/mascotas.js  mascotas: especies, huevos, rarezas y fusión
 src/mascotavista.js  la mascota que sigue al jugador
 src/baul.js     baúl del campamento: ranuras, pestañas y precios
