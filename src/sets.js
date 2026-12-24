@@ -94,6 +94,7 @@ export const setFx = {
     if (v <= 0) return;
     p.choirUsed += v;
     this.C.skills.forEach((sk, i) => { if (i > 0 && i < 5) p.cd[sk.id] = Math.max(0, p.cd[sk.id] - v); });
+    this.gunCut(v);
     if (p.dashWindow > 0) p.dashCdLeft -= v;
   },
   // El jugador ha perdido vida (Vigilia, 4).
@@ -112,7 +113,8 @@ export const setFx = {
     const p = this.player;
     if (i === 2 && this.setOn('viento', 4)) p.windT = SC.wind.time;
     if (i === 2 && this.setOn('viento', 6)) this.shade = { x: from.x, y: from.y, t: SC.wind.shadow, tick: 0.2, flip: Math.cos(p.facing) < 0 };
-    if (i > 0 && i < 5 && this.setOn('coro', 6)) {
+    // Cambiar de arma no cuenta: casi no tiene enfriamiento.
+    if (i > 0 && i < 5 && !(i === 4 && p.gun) && this.setOn('coro', 6)) {
       const m = this.nearestTarget(SC.choir.range);
       if (m) {
         this.effects.push({ kind: 'zap', x: p.x, y: p.y - 12, x2: m.x, y2: m.y - 8, t: 0.18, color: SETS.coro.color });

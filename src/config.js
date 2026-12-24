@@ -150,17 +150,17 @@ export const CLASSES = {
     ],
   },
   gunner: {
-    name: 'Gunner', role: 'A distancia',
-    desc: 'Rifle de repetición, láser que atraviesa filas enteras y lluvias de balas para limpiar zonas. Ataca muy seguido y vive de no quedarse quieto.',
+    name: 'Pistolero', role: 'A distancia',
+    desc: 'Pistolas, escopeta y francotirador: cambia de arma con E y encadena sus combos, cada uno con su propio enfriamiento. Rápido, versátil y letal cuando desenfunda.',
     lifeMult: 1.15, armorMult: 1.1, baseAps: 3.2, basicCoef: 0.8, autoRange: 440,
     skills: [
       { id: 'shot', key: 'Clic izq.', name: 'Disparo', cd: 0 },
-      { id: 'laser', key: 'Clic der.', name: 'Láser', cd: 3.5 },
+      { id: 'combo', key: 'Clic der.', name: 'Combo de arma', cd: 5 },
       { id: 'dash', key: 'Espacio', name: 'Rodada', cd: 3 },
-      { id: 'barrage', key: 'Q', name: 'Lluvia de balas', cd: 8 },
-      { id: 'overdrive', key: 'E', name: 'Sobrecarga', cd: 15 },
+      { id: 'grenades', key: 'Q', name: 'Granadas', cd: 8 },
+      { id: 'swap', key: 'E', name: 'Cambio de arma', cd: 0.6 },
       { id: 'potion', key: 'R', name: 'Tónico', cd: 30 },
-      { id: 'torreta', key: 'F', name: 'Torreta Umbra', cd: 60, text: 'Despliegas un cañón que dispara solo durante 12 s y lanza un cohete explosivo cada 3 s.' },
+      { id: 'duelo', key: 'F', name: 'Desenfundado Letal', cd: 60, text: 'Le das la espalda a tus enemigos y, tras 1.5 s, giras y disparas a todos los que tengas de frente: las criaturas mueren, y los élites y jefes reciben un daño enorme.' },
     ],
   },
   monje: {

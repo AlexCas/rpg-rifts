@@ -10,6 +10,7 @@ import { GEMS, gemValue, gemName, gradeMult, rollGem, GEM_DROP } from './gemas.j
 import { necromancer } from './necromancer.js';
 import { druida } from './druida.js';
 import { centinela } from './centinela.js';
+import { pistolero, GU } from './pistolero.js';
 import { setFx, SC, SETS } from './sets.js';
 import { ultimates, UL } from './ultimates.js';
 import { PETS, PET_NUM } from './mascotas.js';
@@ -89,6 +90,7 @@ export class Rift {
       facing: 0, atkAnim: 0, shield: 0, shieldT: 0, spins: null, dashWindow: 0, dashCdLeft: 0,
       fervor: 0, fervorT: 0, combo: 0, comboT: 0, fistN: 0, leap: null, enlightened: false,
     };
+    if (cls === 'gunner') this.gunInit();
     this.camX = start.x; this.camY = start.y;
     this.populate(start);
     this.computeFlow();
@@ -415,19 +417,27 @@ export class Rift {
   skillCd(i) {
     const p = this.player, st = this.st, sk = this.C.skills[i];
     if (i === 0) return 0;
+    if (sk.id === 'combo') return this.gunCd();
     if (i >= 5) return sk.cd; // el Tónico y la ultimate no se acortan
     const cdr = 1 - st.cdr / 100;
-    const talCd = { nova: 0.7 * this.tal('e4'), dash: 0.3 * this.tal('v2'), cosecha: 0.8 * this.tal('b4'), laser: 0.3 * this.tal('l2'), shadowstep: 0.4 * this.tal('n4'), grasp: 0.4 * this.tal('h4'), raise: 0.4 * this.tal('c2'), grove: 0.6 * this.tal('q2') }[sk.id] || 0;
+    const talCd = { nova: 0.7 * this.tal('e4'), dash: 0.3 * this.tal('v2'), cosecha: 0.8 * this.tal('b4'), shadowstep: 0.4 * this.tal('n4'), grasp: 0.4 * this.tal('h4'), raise: 0.4 * this.tal('c2'), grove: 0.6 * this.tal('q2') }[sk.id] || 0;
     const eternal = i !== 4 && p.buffs.fury > 0 && st.powers.has('furiaEterna') ? 0.5 : 1;
     // Enfriamiento del dash (ranura 2): atributo propio, se suma a la reducción general.
     const dash = i === 2 ? 1 - (st.dashCd || 0) / 100 : 1;
     return Math.max(0.3, sk.cd - talCd) * cdr * eternal * dash;
   }
 
+  // Velocidad de ataque de los potenciadores y de la forma animal.
+  aspdMult() {
+    const p = this.player;
+    return (p.buffs.viento > 0 ? 1.4 : 1) * (p.windT > 0 ? SC.wind.aspd : 1) * this.formAps();
+  }
+
   updatePlayer(dt) {
     const p = this.player, st = this.st, inp = this.input;
     for (const k in p.cd) p.cd[k] = Math.max(0, p.cd[k] - dt);
     for (const k in p.buffs) p.buffs[k] = Math.max(0, p.buffs[k] - dt);
+    if (p.gun) this.gunTick(dt);
     p.invuln = Math.max(0, p.invuln - dt);
     p.flash = Math.max(0, p.flash - dt);
     p.castT = Math.max(0, p.castT - dt);
@@ -509,11 +519,11 @@ export class Rift {
     }
     // Inmovilizado (agarre de Draventh): no puede moverse ni usar habilidades que lo desplacen.
     if (p.rooted > 0) { p.rooted -= dt; mx = my = 0; }
-    if (this.gate) mx = my = 0; // quieto mientras abre el portal
+    if (this.gate || p.duel) mx = my = 0; // quieto mientras abre el portal o prepara el Desenfundado Letal
     p.moving = !!(mx || my);
     if (p.moving) {
       const slow = this.cls === 'centinela' && p.swingT > 0 ? 0.75 : 1;
-      const speed = 230 * (1 + st.ms / 100) * (p.buffs.viento > 0 ? 1.8 : 1) * slow * this.formSpeed() * this.playerSlow();
+      const speed = 230 * (1 + st.ms / 100) * (p.buffs.viento > 0 ? 1.8 : 1) * slow * this.formSpeed() * this.gunSlow() * this.playerSlow();
       this.move(p, mx * speed * dt, my * speed * dt);
       p.moveDir = Math.atan2(my, mx);
       p.animT += dt * Math.hypot(mx, my);
@@ -521,10 +531,10 @@ export class Rift {
     // Modo automático (celular): apunta solo al enemigo visible más cercano.
     let target = null;
     if (inp.auto) {
-      target = this.nearestTarget(this.C.autoRange);
+      target = this.nearestTarget(p.gun && !this.horde ? Math.max(this.C.autoRange, GU.arms[p.gun.w].reach) : this.C.autoRange);
       if (target) p.facing = Math.atan2(target.y - p.y, target.x - p.x);
       else if (p.moving) p.facing = p.moveDir;
-    } else {
+    } else if (!(p.duelT > 0)) {
       p.facing = Math.atan2(inp.world.y - p.y, inp.world.x - p.x);
     }
     const aim = inp.auto
@@ -536,6 +546,7 @@ export class Rift {
     if (inp.auto && target) {
       const reach = this.cls === 'monje' ? this.fistRange() : this.cls === 'necromancer' ? this.reapRange() : p.form ? this.formRange() : this.slashRange();
       basic = !this.meleeNow() || dist2(target.x, target.y, p.x, p.y) < (reach + target.r + 10) ** 2;
+      if (p.gun && p.gun.w === 'escopeta') basic = dist2(target.x, target.y, p.x, p.y) < (this.shotReach() + target.r) ** 2;
     }
     const want = [
       basic,
@@ -547,30 +558,22 @@ export class Rift {
       inp.pressed.has('f') || inp.pressed.has('s6'),
     ];
     const ctx = { aim, mx, my, target, charge: 0 };
-    // Cañón de carga (l6): mantener el clic derecho carga el láser; se dispara al soltar.
-    if (this.cls === 'gunner' && this.tal('l6')) {
-      if (inp.mouse.right && p.cd.laser <= 0 && !p.laserCast) { p.laserCharge = Math.min(1.2, (p.laserCharge || 0) + dt); want[1] = false; }
-      else if (p.laserCharge > 0) { if (!inp.mouse.right) { want[1] = true; ctx.charge = p.laserCharge; } p.laserCharge = 0; }
-    }
     // Abriendo el portal no se ataca, y la movilidad lo cancela. Sin enemigos, la ultimate no se gasta.
     if (this.gate) { if (want[2]) this.gate = null; else want.fill(false); }
     if (this.won) want[6] = false;
-    const aspdMult = (p.buffs.viento > 0 ? 1.4 : 1) * (this.cls === 'gunner' && p.buffs.fury > 0 ? 1.6 + 0.1 * this.tal('g5') : 1) * (p.windT > 0 ? SC.wind.aspd : 1) * this.formAps();
+    if (p.gun) this.gunInput(want, inp);
+    const aspdMult = this.aspdMult();
     this.C.skills.forEach((sk, i) => {
       if (!want[i] || p.cd[sk.id] > 0 || p.leap || p.charge) return;
       if (p.rooted > 0 && (i === 2 || sk.id === 'bell')) return;
       // Estallido de Huesos sin esqueletos: no se gasta.
       if (sk.id === 'detonate' && !this.minions.length) { this.text(p.x, p.y - 34, 'Sin esqueletos', '#a0ffd0', 13); return; }
-      p.cd[sk.id] = i === 0 ? 1 / (st.attacksPerSec * aspdMult) : this.skillCd(i);
+      p.cd[sk.id] = i === 0 ? 1 / (st.attacksPerSec * aspdMult * (p.gun ? GU.arms[p.gun.w].rate : 1)) : this.skillCd(i);
       const from = { x: p.x, y: p.y };
       this.using(i, () => { this.useSkill(sk.id, ctx); this.gemCast(i, sk.id, aim, from); });
       this.setCast(i, from);
     });
-    // Láser en preparación: se dispara al terminar el tiempo de lanzamiento.
-    if (p.laserCast) {
-      p.laserCast.t -= dt;
-      if (p.laserCast.t <= 0) { const c = p.laserCast.charge; p.laserCast = null; this.using(1, () => this.fireLaser(c)); }
-    }
+    if (p.gun) this.using(1, () => this.updateCombo(dt));
 
     // Altares
     for (const py of this.pylons) {
@@ -777,43 +780,14 @@ export class Rift {
         p.buffs.fury = st.powers.has('furiaEterna') ? 12 : 6;
         this.onMessage('¡Frenesí!', '#ff5050');
         break;
-      // ----- Gunner -----
-      case 'shot': {
-        p.castT = 0.08; p.atkAnim = 0.2;
-        p.shotN = (p.shotN || 0) + 1;
-        const fan = st.powers.has('torrente') || (this.tal('g3') && p.shotN % 4 === 0);
-        const gx = p.x + Math.cos(a) * 38, gy = p.y - 9 + Math.sin(a) * 38; // boca del rifle
-        for (const sp of fan ? [-0.16, 0, 0.16] : [0]) {
-          const b = a + sp + rand(-0.03, 0.03);
-          this.projectiles.push({
-            x: gx, y: gy, vx: Math.cos(b) * 900, vy: Math.sin(b) * 900, r: 4, coef: this.C.basicCoef, life: 0.6,
-            owner: 'player', pierce: st.powers.has('eco'), hit: new Set(), color: '#ffd040', kind: 'proj', bullet: true,
-          });
-        }
-        this.fx('muzzle', gx, gy, 10, 0.1);
-        // Gatillo infinito (g6)
-        if (this.tal('g6')) { p.cd.laser = Math.max(0, p.cd.laser - 0.1); p.cd.barrage = Math.max(0, p.cd.barrage - 0.1); }
+      // ----- Pistolero (pistolero.js) -----
+      case 'shot': this.gunBasic(); break;
+      case 'combo': if (this.horde) this.hordeSnipe(charge); else this.startCombo(); break;
+      case 'grenades':
+        this.throwGrenades(aim);
+        if (st.powers.has('meteoroDoble')) setTimeout(() => { if (!this.ended && this.state !== 'complete') this.using(3, () => this.throwGrenades(aim)); }, 500);
         break;
-      }
-      case 'laser':
-        // Tiempo de lanzamiento corto (Lente rápida lo acorta); con carga sale al instante.
-        p.castT = 0.25;
-        if (charge > 0) this.fireLaser(charge);
-        else p.laserCast = { t: Math.max(0.04, 0.22 - 0.05 * this.tal('l2')), charge: 0 };
-        break;
-      case 'barrage': {
-        p.castT = 0.2; p.atkAnim = 0.2;
-        const d = Math.min(450, Math.hypot(aim.x - p.x, aim.y - p.y));
-        const tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
-        this.castBarrage(tx, ty);
-        if (st.powers.has('meteoroDoble')) setTimeout(() => { if (!this.ended && this.state !== 'complete') this.using(3, () => this.castBarrage(tx + rand(-50, 50), ty + rand(-50, 50))); }, 700);
-        break;
-      }
-      case 'overdrive':
-        p.buffs.fury = (st.powers.has('furiaEterna') ? 2 : 1) * (5 + this.tal('g4'));
-        this.onMessage('¡Sobrecarga!', '#ffb040');
-        this.effects.push({ kind: 'ring', x: p.x, y: p.y, r: 50, t: 0.35, max: 0.35, color: '#ffb040' });
-        break;
+      case 'swap': this.gunSwap(); break;
       // ----- Monje Sagrado -----
       case 'fist': this.monkFist(); break;
       case 'palm': this.monkPalm(); break;
@@ -843,7 +817,7 @@ export class Rift {
       case 'grove': this.druidGrove(); break;
       case 'shift': this.druidShift(); break;
       // ----- Ultimates (ultimates.js) -----
-      case 'astro': case 'espada': case 'torreta': case 'avatar': case 'noche': case 'arbol': this.castUltimate(id, aim); break;
+      case 'duelo': case 'astro': case 'espada': case 'avatar': case 'noche': case 'arbol': this.castUltimate(id, aim); break;
       // ----- Centinela (centinela.js) -----
       case 'slash': this.sentinelSlash(); break;
       case 'whirl': this.sentinelWhirl(); break;
@@ -885,8 +859,8 @@ export class Rift {
     if (i === 3 && (v = this.gem('amatista'))) {
       // Donde cae la habilidad: a distancia si se apunta, bajo el salto de la Campana o alrededor del jugador.
       let x = p.x, y = p.y;
-      if (p.leap) { x = p.leap.tx; y = p.leap.ty; } else if (id === 'raise') { x = p.castPos.x; y = p.castPos.y; } else if (id === 'barrage') {
-        const d = Math.min(450, Math.hypot(aim.x - p.x, aim.y - p.y));
+      if (p.leap) { x = p.leap.tx; y = p.leap.ty; } else if (id === 'raise') { x = p.castPos.x; y = p.castPos.y; } else if (id === 'grenades') {
+        const d = Math.min(GU.nade.range, Math.hypot(aim.x - p.x, aim.y - p.y));
         x += Math.cos(p.facing) * d; y += Math.sin(p.facing) * d;
       }
       this.hazards.push({ owner: 'player', vortex: true, x, y, r: 190, t: 0, max: v, life: v, tick: 0.3, color: '#b060ff' });
@@ -960,34 +934,6 @@ export class Rift {
     return best;
   }
 
-  castBarrage(x, y) {
-    const r = 120 * (1 + 0.1 * this.tal('m2')), life = 2.5 + 0.5 * this.tal('m4');
-    this.hazards.push({ owner: 'player', barrage: true, x, y, r, t: 0, max: life, life, tick: 0.05, coef: 0.55 * (1 + 0.12 * this.tal('m1')), color: '#ffd040' });
-  }
-  // Láser del Gunner: uno o varios haces que atraviesan a todas las criaturas hasta chocar con un muro.
-  fireLaser(charge = 0) {
-    const p = this.player, a = p.facing;
-    const beams = 1 + (this.tal('l3') ? 1 : 0) + (this.tal('l5') >= 3 ? 1 : 0);
-    const spread = beams === 1 ? [0] : beams === 2 ? [-0.09, 0.09] : [-0.14, 0, 0.14];
-    const cmul = 1 + 1.25 * (charge / 1.2);
-    const len = 520 * (1 + 0.15 * this.tal('l4')), w = 16 * (1 + 0.15 * this.tal('l4')) * (1 + 0.8 * charge / 1.2);
-    const coef = 3 * (1 + 0.12 * this.tal('l1') + 0.06 * this.tal('l5')) * cmul;
-    const sx = p.x + Math.cos(a) * 36, sy = p.y - 9 + Math.sin(a) * 36;
-    for (const off of spread) {
-      const b = a + off, cx = Math.cos(b), cy = Math.sin(b);
-      let L = 0;
-      while (L < len && !this.wallAt(sx + cx * (L + 8), sy + cy * (L + 8))) L += 8;
-      const ex = sx + cx * L, ey = sy + cy * L;
-      for (const m of this.monsters) {
-        const t = clamp(((m.x - sx) * cx + (m.y - sy) * cy) / Math.max(1, L), 0, 1);
-        const qx = sx + cx * L * t, qy = sy + cy * L * t;
-        if (dist2(m.x, m.y, qx, qy) < (w / 2 + m.r) ** 2) this.damageMonster(m, this.rollDamage(coef, m, false, 'proj'), { kb: 90, from: p });
-      }
-      this.effects.push({ kind: 'beam', x: sx, y: sy, x2: ex, y2: ey, w, t: 0.24, max: 0.24, charged: charge > 0.3 });
-      this.fx('impact', ex, ey, 18 + w * 0.4, 0.25);
-    }
-    this.shake = Math.max(this.shake, 3 + charge * 4);
-  }
   castMeteor(x, y, delay, size = 1) {
     const r = 95 * (1 + 0.1 * this.tal('a4')) * size;
     const coef = 4 * (1 + 0.08 * this.tal('a1')) * size;
@@ -1251,6 +1197,7 @@ export class Rift {
     // Guardia de hueso (c3): cada esqueleto en pie amortigua los golpes.
     if (this.tal('c3')) d *= 1 - 0.03 * Math.min(6, this.minions.length);
     if (this.inOath()) d *= 1 - UL.espada.guard;
+    if (p.duel) d *= 1 - GU.duel.guard;
     if (kind === 'proj') d *= 1 - (this.st.projDef || 0) / 100;
     else if (kind === 'dot') d *= 1 - (this.st.res || 0) / 100;
     // Espinas (b3)
@@ -1610,7 +1557,6 @@ export class Rift {
 
   updateProjectiles(dt) {
     for (const pr of this.projectiles) this.using(pr.slot, () => this.stepProjectile(pr, dt));
-    for (const pr of this.projectiles) if (pr.rocket && pr.life <= 0) this.using(pr.slot, () => this.rocketBoom(pr));
     this.projectiles = this.projectiles.filter((pr) => pr.life > 0);
     this.monsters = this.monsters.filter((m) => m.hp > 0);
   }
@@ -1623,11 +1569,10 @@ export class Rift {
       for (const m of this.monsters) {
         if (m.hp <= 0 || pr.hit.has(m)) continue;
         if (dist2(pr.x, pr.y, m.x, m.y) < (pr.r + m.r) ** 2) {
-          if (pr.rocket) { pr.life = 0; break; } // estalla (rocketBoom)
           pr.hit.add(m);
           const hit = this.rollDamage(pr.coef, m, false, pr.kind);
           this.damageMonster(m, hit, { kb: 70, from: { x: pr.x - pr.vx, y: pr.y - pr.vy } });
-          if (pr.bolt || pr.bullet) this.gemHit(m);
+          if (pr.bolt || pr.gem) this.gemHit(m);
           if (pr.frost) m.slow = Math.max(m.slow, 1.5);
           if (pr.bolt) {
             if (this.tal('a2') && Math.random() < 0.1 * this.tal('a2')) this.burn(m, hit.amount * 0.3, 3);
@@ -1649,7 +1594,7 @@ export class Rift {
               break;
             }
           }
-          if (!pr.pierce) { pr.life = 0; break; }
+          if (!pr.pierce && !(pr.through-- > 0)) { pr.life = 0; break; }
         }
       }
     } else if (!p.dead && dist2(pr.x, pr.y, p.x, p.y) < (pr.r + p.r) ** 2) {
@@ -1670,6 +1615,7 @@ export class Rift {
       h.t -= dt;
       if (h.t <= 0) {
         if (h.druid) { this.druidErupt(h); return; }
+        if (h.nade) { this.nadeBoom(h); return; }
         if (h.ult) { this.ultErupt(h); return; }
         if (h.pit) { if (h.kind === 'grasp') this.graspErupt(h); else this.summonBones(h.x, h.y); return; }
         if (h.owner === 'player') {
@@ -1701,12 +1647,6 @@ export class Rift {
         h.dead = true;
         if (h.druid) this.druidHazardEnd(h);
         if (h.ult) this.ultHazardEnd(h);
-        // Detonación final (m6)
-        if (h.barrage && this.tal('m6')) {
-          for (const m of this.monsters) if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.damageMonster(m, this.rollDamage(3, m, true), { kb: 160, from: h });
-          this.fx('fire', h.x, h.y, h.r, 0.45);
-          this.shake = Math.max(this.shake, 6);
-        }
       } else if (h.druid) this.druidHazard(h, dt);
       else if (h.ult) this.ultHazard(h, dt);
       else if (h.venom) {
@@ -1739,23 +1679,6 @@ export class Rift {
             if (dist2(m.x, m.y, h.x, h.y) > (h.r + m.r) ** 2) continue;
             this.damageMonster(m, this.rollDamage(h.coef, m, true, 'melee'), { kb: 0, from: h, quiet: Math.random() < 0.5 });
             m.slow = Math.max(m.slow, 0.7);
-          }
-        }
-      } else if (h.barrage) {
-        // Lluvia de balas: golpea todo el círculo cada 0.25 s.
-        h.tick -= dt;
-        if (h.tick <= 0) {
-          h.tick = 0.25;
-          for (const m of this.monsters) {
-            if (dist2(m.x, m.y, h.x, h.y) > (h.r + m.r) ** 2) continue;
-            const slowBonus = m.slow > 0 ? 1 + 0.06 * this.tal('m5') : 1;
-            this.damageMonster(m, this.rollDamage(h.coef * slowBonus, m, true), { kb: 20, from: h, quiet: Math.random() < 0.5 });
-            if (this.tal('m3')) m.vuln = 3;
-            if (this.tal('m5')) m.slow = Math.max(m.slow, 0.6);
-          }
-          for (let k = 0; k < 3; k++) {
-            const ia = Math.random() * Math.PI * 2, id = Math.sqrt(Math.random()) * h.r * 0.9;
-            this.fx('impact', h.x + Math.cos(ia) * id, h.y + Math.sin(ia) * id, 12, 0.25);
           }
         }
       } else if (h.ground) {
@@ -2074,19 +1997,6 @@ export class Rift {
           ctx.fillRect(Math.round(h.x + Math.cos(a) * d) - 1, Math.round(h.y + Math.sin(a) * d - ph * 40) - 1, 3, 3);
         }
         ctx.globalAlpha = 1;
-      } else if (h.barrage) {
-        // Círculo de la lluvia y balas que caen.
-        ctx.globalAlpha = 0.18; ctx.fillStyle = '#ffd040';
-        ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 0.8; ctx.strokeStyle = '#ffd040'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.lineDashOffset = -now * 40;
-        ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-        ctx.globalAlpha = 1;
-        for (let k = 0; k < 10; k++) {
-          const ph = (now * 3.2 + k * 0.37) % 1, ia = k * 2.39996 + Math.floor(now * 3.2 + k * 0.37) * 1.7, id = Math.sqrt(((k * 0.618) % 1)) * h.r * 0.9;
-          const bx = Math.round(h.x + Math.cos(ia) * id), by = Math.round(h.y + Math.sin(ia) * id - (1 - ph) * 90);
-          ctx.fillStyle = '#fff0a0'; ctx.fillRect(bx - 1, by - 9, 3, 9);
-          ctx.fillStyle = '#ffb030'; ctx.fillRect(bx - 1, by - 15, 3, 6);
-        }
       } else if (h.life && SPR.fx && SPR.fx.flame) {
         // Suelo ardiendo: brasas y llamas de Codixel repartidas por el área.
         const fs = SPR.fx.flame, n = Math.max(3, Math.round(h.r / 18));
@@ -2363,7 +2273,6 @@ export class Rift {
         drawFx(ctx, orbName, Math.floor(now * 16) % os.frames.length, pr.x, pr.y, sc);
         continue;
       }
-      if (pr.rocket) { this.renderRocket(ctx, pr, now); continue; }
       if (pr.spectral) { this.renderSpectral(ctx, pr, now); continue; }
       if (pr.holy) {
         // Onda de luz del Monje: media luna dorada con núcleo blanco.
@@ -2387,7 +2296,7 @@ export class Rift {
     // Efectos
     for (const e of this.effects) {
       ctx.save();
-      if (this.renderNecroFx(ctx, e, now)) { /* dibujado */ } else if (e.kind === 'ring') {
+      if (this.renderNecroFx(ctx, e, now) || this.renderGunFx(ctx, e)) { /* dibujado */ } else if (e.kind === 'ring') {
         const k = 1 - e.t / e.max;
         ctx.globalAlpha = 1 - k; ctx.strokeStyle = e.color; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.6 + 0.4 * k), 0, Math.PI * 2); ctx.stroke();
@@ -2433,16 +2342,6 @@ export class Rift {
           ctx.arc(e.x, e.y, e.r - i * 6, Math.min(a0, a1), Math.max(a0, a1));
           ctx.stroke();
         }
-      } else if (e.kind === 'beam') {
-        // Haz en bandas: halo, cuerpo y núcleo blanco, que se adelgaza al apagarse.
-        const k = e.t / e.max, ang = Math.atan2(e.y2 - e.y, e.x2 - e.x), L = Math.hypot(e.x2 - e.x, e.y2 - e.y);
-        ctx.translate(e.x, e.y); ctx.rotate(ang);
-        const w = e.w * (0.4 + 0.6 * k) * (1 + Math.sin(now * 60) * 0.06);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.35 * k; ctx.fillStyle = e.charged ? '#ff9a30' : '#ff3050'; ctx.fillRect(0, -w * 0.9, L, w * 1.8);
-        ctx.globalAlpha = 0.9 * k; ctx.fillStyle = e.charged ? '#ffc060' : '#ff6080'; ctx.fillRect(0, -w / 2, L, w);
-        ctx.globalAlpha = k; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, -w * 0.18, L, Math.max(2, w * 0.36));
-        for (let i = 0; i < L; i += 24) { ctx.fillStyle = '#fff0f0'; ctx.fillRect(i + ((now * 900) % 24), -w * 0.6 + ((i * 7) % Math.max(1, w * 1.2)), 3, 3); }
       } else if (e.kind === 'cone') {
         // Palma del Juicio: abanico de luz que se abre y se apaga; más brillante con más Fervor.
         const k = 1 - e.t / e.max, R = e.r * (0.55 + 0.45 * Math.min(1, k * 2.5));
@@ -2487,6 +2386,7 @@ export class Rift {
     for (const s of this.spirits()) if (!drawFx(ctx, 'soul', Math.floor(now * 12) % 4, s.x, s.y, 2)) { ctx.fillStyle = '#9af0e0'; ctx.fillRect(s.x - 6, s.y - 6, 12, 12); }
     this.renderWisps(ctx, now);
     this.renderUltSky(ctx, now);
+    if (p.gun) this.renderGrenades(ctx, now);
     this.renderOver(ctx, now);
 
     // Luz: antorchas, jugador, proyectiles
@@ -2533,7 +2433,7 @@ export class Rift {
 
   renderPlayer(ctx, now) {
     const p = this.player;
-    const A = SPR.anim && SPR.anim[p.form || sprName(this.cls)];
+    const A = SPR.anim && (SPR.anim[p.form || this.gunSprite()] || SPR.anim[p.form || sprName(this.cls)]);
     let set = SPR[sprName(this.cls)];
     const flip = Math.cos(p.facing) < 0;
     if (p.dead) {
@@ -2570,6 +2470,7 @@ export class Rift {
     }
     this.renderAvatar(ctx, now);
     this.renderBlood(ctx, now);
+    this.renderGunAura(ctx, now);
     this.shadow(ctx, p.x, p.y + (p.form ? 11 : 9), p.form ? 36 : 14);
     // Animación: 4 pasos al caminar, rebote, respiración en reposo, retroceso al lanzar, estocada al tajar.
     let frame = p.moving ? [0, 1, 2, 1][Math.floor(p.animT * 9) % 4] : 1;
@@ -2577,7 +2478,8 @@ export class Rift {
     if (A) {
       // Arte de Codixel (tools/<clase>.mjs): el paso, el rebote y la respiración ya vienen en los cuadros.
       scale = CLASS_SCALE; y = p.y + 15;
-      if (p.atkAnim > 0) { set = (p.special && A.special) || A.attack; frame = Math.max(0, Math.min(set.frames.length - 1, Math.floor((1 - p.atkAnim / (p.atkMax || 0.24)) * set.frames.length))); }
+      if (p.duel && A.back) { set = A.back; frame = Math.floor(now * 9) % set.frames.length; }
+      else if (p.atkAnim > 0) { set = (p.special && A.special) || A.attack; frame = Math.max(0, Math.min(set.frames.length - 1, Math.floor((1 - p.atkAnim / (p.atkMax || 0.24)) * set.frames.length))); }
       else if (p.moving) { set = A.walk; frame = Math.floor(p.animT * 14) % set.frames.length; }
       else { set = A.idle; frame = Math.floor(now * 6) % set.frames.length; }
     } else if (p.moving) { y -= Math.abs(Math.sin(p.animT * 9 * Math.PI / 2)) * 3; rot = Math.sin(p.animT * 9 * Math.PI / 2) * 0.04; }
@@ -2604,15 +2506,7 @@ export class Rift {
         if (k < n) { ctx.fillStyle = '#fffbe8'; ctx.fillRect(bx - 2, by - 2, 2, 2); }
       }
     }
-    // Carga del láser: una chispa que crece en la boca del cañón.
-    if (p.laserCharge > 0) {
-      const k = p.laserCharge / 1.2, gx = p.x + Math.cos(p.facing) * 38, gy = p.y - 9 + Math.sin(p.facing) * 38;
-      ctx.globalAlpha = 0.6 + 0.4 * Math.sin(now * 30);
-      ctx.fillStyle = k >= 1 ? '#ffffff' : '#ff9a30';
-      const r = 3 + k * 9; ctx.fillRect(Math.round(gx - r), Math.round(gy - r), Math.round(r * 2), Math.round(r * 2));
-      ctx.fillStyle = '#fff0c0'; ctx.fillRect(Math.round(gx - r / 2), Math.round(gy - r / 2), Math.round(r), Math.round(r));
-      ctx.globalAlpha = 1;
-    }
+    if (p.gun) this.renderGunHud(ctx, now);
     ctx.restore();
   }
 
@@ -2656,6 +2550,8 @@ Object.assign(Rift.prototype, necromancer);
 Object.assign(Rift.prototype, druida);
 // Y las del Centinela (src/centinela.js).
 Object.assign(Rift.prototype, centinela);
+// Y las armas del Pistolero (src/pistolero.js).
+Object.assign(Rift.prototype, pistolero);
 // Y los efectos de los sets de objetos Únicos (src/sets.js).
 Object.assign(Rift.prototype, setFx);
 // Y las ultimates de cada clase (src/ultimates.js).

@@ -2,7 +2,7 @@
 import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE, RIFT_DMG, ANCIENT_UNLOCK, MAX_LEVEL, lootLevel } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_AFFIXES, tormentMods, tormentUnlocked } from './assault.js';
-import { Horde, HORDE, PASSIVES, MAX_LV } from './horda.js';
+import { Horde, HORDE, PASSIVES, MAX_LV, hordeWeapons } from './horda.js';
 import { AtlasNode } from './atlas.js';
 import { PETS, PET_NUM, PET_RAR, PET_RAR_NAME, BONUS, EGG, FUSE, petBonus, parsePet, activePet, newPets, eggChance, eggSpecies, petOdds, warmEggs, hatch, fuse } from './mascotas.js';
 import { Companion } from './mascotavista.js';
@@ -544,7 +544,7 @@ const startHorde = () => startRift(Math.max(1, profile.maxLevel), null, 0, true)
 let shownChoice = null, choiceAt = 0, shownBuild = '';
 const upgradeIcon = (c) => {
   if (c.kind === 'pasivo') return itemIcon(PASSIVES[c.id].slot, 'raro', profile.cls);
-  if (c.kind === 'arma') return c.id === 'basico' ? skillIcon(skillsOf()[0].id) : c.id === 'clase' ? skillIcon(skillsOf()[1].id) : hordeIcon(c.id);
+  if (c.kind === 'arma') return c.id === 'basico' ? skillIcon(skillsOf()[0].id) : c.id === 'clase' ? skillIcon(hordeWeapons(profile.cls).clase.icon) : hordeIcon(c.id);
   return c.kind === 'vida' ? skillIcon('potion') : hordeIcon('gema');
 };
 // Iconos de armas y pasivos con su nivel; las evolucionadas llevan estrella.
@@ -731,14 +731,14 @@ function updateHud() {
   } else bb.classList.add('hidden');
   }
   const st = r.st;
-  const maxCd = {}, look = r.cls === 'druida' ? r.druidSkills() : null;
+  const maxCd = {}, look = r.cls === 'druida' ? r.druidSkills() : p.gun ? r.gunSkills() : null;
   r.C.skills.forEach((sk, i) => { maxCd[sk.id] = r.skillCd(i); });
   for (const el of document.querySelectorAll('[data-skill]')) {
     const id = el.dataset.skill;
     const left = p.cd[id] || 0, max = maxCd[id];
     el.querySelector('.cd').style.height = max && left > 0 ? Math.min(100, (left / max) * 100) + '%' : '0%';
     el.querySelector('.cdt').textContent = max && left > 0.05 ? (left < 1 ? left.toFixed(1) : Math.ceil(left)) : '';
-    // Druida: icono y nombre según la forma.
+    // Druida y Pistolero: icono y nombre según la forma o el arma.
     if (look && look[id] && el.dataset.look !== look[id][0]) {
       el.dataset.look = look[id][0];
       el.querySelector('.icon').src = skillIcon(look[id][0]);
@@ -746,6 +746,8 @@ function updateHud() {
     }
     // Necromancer: cuántos esqueletos hay en pie; sin ellos, Estallido de Huesos se ve apagado.
     if (id === 'raise') { if (el.dataset.n !== String(r.minions.length)) el.dataset.n = r.minions.length; }
+    // Pistolero: usos que le quedan al combo de la escopeta.
+    if (id === 'combo') { if (p.gun.w === 'escopeta') el.dataset.n = p.gun.arms.escopeta.n; else delete el.dataset.n; }
     if (max >= 60) el.classList.toggle('ready', !(left > 0) && !p.dead);
     if (id === 'detonate') el.classList.toggle('idle', !r.minions.length);
   }

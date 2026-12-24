@@ -113,8 +113,8 @@ const SIG = {
     tal: (l) => ({ a1: 3 * (l - 1), a3: l >= 3 ? 1 : 0, a6: l >= 5 ? 1 : 0, a4: l >= EVO ? 4 : 0 }) },
   centinela: { three: 'Llega más lejos.', five: 'Sigue girando: 4 golpes más.', evo: ['Huracán de acero', 'Gira el doble y llega aún más lejos.'], reach: 130, cd: 3.2,
     tal: (l) => ({ s4: 2 * (l - 1), s5: l >= EVO ? 5 : l >= 3 ? 2 : 0, s6: l >= 5 ? 1 : 0 }) },
-  gunner: { three: 'Dispara dos haces.', five: 'Dispara tres haces.', evo: ['Rayo solar', 'Haces cargados: más anchos y con más del doble de daño.'], reach: 480, cd: 3.2,
-    tal: (l) => ({ l1: 2 * (l - 1), l3: l >= 3 ? 1 : 0, l5: l >= 5 ? 3 : 0, l4: l >= EVO ? 3 : 0 }) },
+  gunner: { three: 'Dispara dos balas.', five: 'Dispara tres balas.', evo: ['Bala de Umbra', 'Tiros cargados: más anchos y con más del doble de daño.'], reach: 480, cd: 3.2, name: 'Tiro perforante', icon: 'combo_franco',
+    tal: (l) => ({ hDmg: 24 * (l - 1) + (l >= 5 ? 18 : 0), hBeams: l >= 5 ? 3 : l >= 3 ? 2 : 1, hLen: l >= EVO ? 3 : 0 }) },
   monje: { three: 'Más alcance y las marcas saltan al morir.', five: 'Hace estallar las marcas.', evo: ['Juicio final', 'Golpea en las cuatro direcciones.'], reach: 140, cd: 2.8,
     tal: (l) => ({ j1: 2 * (l - 1), j2: l >= 3 ? 3 : 0, j3: l >= 3 ? 1 : 0, j6: l >= 5 ? 1 : 0 }) },
   necromancer: { three: 'Cada mano deja un esqueleto que pelea a tu lado.', five: 'Brotan dos manos más a los lados.', evo: ['Necrópolis', 'La mano brota dos veces, cubre más y atrapa a las criaturas.'], reach: 380, cd: 3.2,
@@ -128,7 +128,7 @@ export function hordeWeapons(cls) {
   const [b, s] = CLASSES[cls].skills, B = BASIC_LV[cls], S = SIG[cls];
   return {
     basico: { name: b.name, skill: b.id, passive: 'furia', lv: ['Tu ataque básico.', '+30% de daño.', B.three, '+30% de daño y +15% de velocidad.', B.five], evo: B.evo },
-    clase: { name: s.name, skill: s.id, passive: 'expansion', lv: ['Tu habilidad de clase se lanza sola.', '+25% de daño y se lanza antes.', S.three, '+25% de daño y se lanza antes.', S.five], evo: S.evo },
+    clase: { name: S.name || s.name, skill: s.id, icon: S.icon || s.id, passive: 'expansion', lv: ['Tu habilidad de clase se lanza sola.', '+25% de daño y se lanza antes.', S.three, '+25% de daño y se lanza antes.', S.five], evo: S.evo },
     ...WEAPONS,
   };
 }
@@ -481,7 +481,7 @@ export class Horde extends Rift {
     st.talents = { ...(s ? SIG[this.cls].tal(s) : {}) };
     if (evo) Object.assign(st.talents, { arcanista: { a2: 4 }, centinela: { s5: Math.max(4, st.talents.s5 || 0) }, monje: { p6: 1 }, necromancer: { n3: 1 } }[this.cls]);
     // Expansión también agranda la habilidad de clase.
-    const reach = { arcanista: 'a4', centinela: 's5', gunner: 'l4', monje: 'j2', necromancer: 'h2', druida: 'k4' }[this.cls];
+    const reach = { arcanista: 'a4', centinela: 's5', gunner: 'hLen', monje: 'j2', necromancer: 'h2', druida: 'k4' }[this.cls];
     st.talents[reach] = (st.talents[reach] || 0) + P('expansion');
     const max = Math.round(B.maxHp * (1 + 0.15 * P('vigor'))), p = this.player;
     p.hp += Math.max(0, max - p.maxHp); p.maxHp = st.maxHp = max;

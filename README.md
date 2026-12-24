@@ -51,7 +51,7 @@ Al publicar cambios, sube `VERSION` en `sw.js` para que los jugadores reciban lo
 | T | Portal al campamento |
 | Esc | Pausa / abandonar |
 
-La tabla muestra las habilidades del Arcanista; las demás clases (Centinela, Gunner, Monje Sagrado, Necromancer y Druida) usan las mismas teclas con las suyas, descritas en [docs/DISENO.md](docs/DISENO.md).
+La tabla muestra las habilidades del Arcanista; las demás clases (Centinela, Pistolero, Monje Sagrado, Necromancer y Druida) usan las mismas teclas con las suyas, descritas en [docs/DISENO.md](docs/DISENO.md).
 
 ### Ultimates
 
@@ -61,12 +61,22 @@ Una por clase, con F o el botón dorado en el celular. Se recargan en 1 minuto f
 |---|---|---|
 | Arcanista | **Caída del Astro** | Tras 1.5 s cae un astro donde apuntas: daño enorme en área y suelo ardiendo 5 s |
 | Centinela | **Espada del Juramento** | Un mandoble gigante daña y aturde 2 s. Durante 8 s, dentro del círculo recibes un 40% menos de daño y cada Tajo suelta una onda de acero |
-| Gunner | **Torreta Umbra** | Cañón que dispara solo 12 s y lanza un cohete cada 3 s |
+| Pistolero | **Desenfundado Letal** | Da la espalda 1.5 s (quieto y con la mitad del daño recibido) y dispara a todo lo que tiene de frente: las criaturas mueren, los élites y jefes reciben 30 y 60 veces el daño del arma |
 | Monje Sagrado | **Avatar de Luz** | 10 s: un gigante repite cada Puño Radiante con más alcance y el Fervor no se gasta |
 | Necromancer | **Noche de los Muertos** | 10 s: lo que muere se levanta como esqueleto, sin contar para el máximo de 6 (hasta 16 más). Contra un jefe brota uno por segundo |
 | Druida | **Ira del Bosque** | 10 s: un árbol golpea y ralentiza a su alrededor y cura un 3% de la vida por segundo a su lado |
 
 A los jefes les hacen el daño completo, pero solo los ralentizan. Estallido de Huesos cura como máximo por 6 esqueletos.
+
+### Pistolero
+
+Su código está en `src/pistolero.js`, con los números en `GU`; el arte, en `tools/gunner.mjs`. En las partidas guardadas la clase se sigue llamando `gunner`.
+
+| Arma (cambia con E) | Disparo (clic izq.) | Combo (clic der.) |
+|---|---|---|
+| Pistolas | Rápido | Mantén el clic: 5 s de fuego rápido y 5 s de enfriamiento. Si lo sueltas antes, el enfriamiento es más corto. En celular, un toque lo empieza y otro lo corta |
+| Escopeta | 6 perdigones de corto alcance; cada uno atraviesa a una criatura | Dos disparos rápidos y uno lento más fuerte. Dos usos, cada uno se recarga en 5 s |
+| Francotirador | Lento, al instante y a un solo objetivo | Dos disparos rápidos y uno cargado. 5 s de enfriamiento |
 
 ### Necromancer
 
