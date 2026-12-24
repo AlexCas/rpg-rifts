@@ -537,11 +537,10 @@ export function hordeIcon(name) {
 }
 
 // Icono de una gema engarzable según su calidad (1 a 3).
+export const gemTile = (g) => { const set = SPR.hd && SPR.hd[`gema_${g.id}`]; return set ? set.frames[g.q - 1] : null; };
 export function gemIcon(g) {
-  const set = SPR.hd && SPR.hd[`gema_${g.id}`];
-  if (!set) return '';
-  const f = set.frames[g.q - 1];
-  return f.url || (f.url = toURL(f));
+  const f = gemTile(g);
+  return f ? f.url || (f.url = toURL(f)) : '';
 }
 
 // Primer cuadro de un objeto pintado con Codixel (cp_) como data URL; '' si el arte no cargó.
