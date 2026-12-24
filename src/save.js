@@ -3,7 +3,7 @@
 import { starterGear, validItem, capItem, addPassive, PARAGON } from './loot.js';
 import { CLASSES, MAX_LEVEL, scale } from './config.js';
 import { FORMS } from './talents.js';
-import { parseGemKey } from './gemas.js';
+import { parseGemKey, gemGrade, SHOP_GRADE } from './gemas.js';
 import { validAtlas } from './atlasmapa.js';
 import { validPets } from './mascotas.js';
 import { validStash, stashItems } from './baul.js';
@@ -11,8 +11,9 @@ import { respaldarPartida } from './nativo.js';
 
 const KEY = 'rpg-rifts-profile-v1';
 // Versión del balance de la partida guardada: 5 = nivel máximo 80 (ver capCharacter);
-// 6 = pasivas de Únicos y Primigenios (ver addPassives).
-const BALANCE = 6;
+// 6 = pasivas de Únicos y Primigenios (ver addPassives);
+// 7 = grados de gemas (ver addGrades).
+const BALANCE = 7;
 let root = null;
 
 // ¿Es la primera vez que se abre el juego en este navegador? (no hay partida guardada)
@@ -36,7 +37,7 @@ export function newCharacter(cls) {
     talents: {}, // id de talento -> rango
     orbs: {}, // Susurros: calidad -> cantidad (montones, no ocupan el inventario)
     rough: 0, // gemas en bruto: moneda de la Horda sin fin
-    gems: {}, // gemas sin engarzar: '<gema>_<calidad>' -> cantidad
+    gems: {}, // gemas sin engarzar: '<gema>_<calidad>_<grado>' -> cantidad
     // pets: huevos, mascotas y alforja (ver src/mascotas.js); se crea con el primer huevo.
     // stash: baúl del campamento (ver src/baul.js); se crea al abrirlo por primera vez.
     // atlas: progreso del Atlas de Umbra (ver src/atlasmapa.js); se crea al abrirlo por primera vez.
@@ -81,6 +82,13 @@ function addPassives(ch) {
   for (const it of allItems(ch)) if (it && !it.pas) addPassive(it, ch.cls, it.origin || it.ilvl);
 }
 
+// Las gemas de antes reciben el grado de la profundidad máxima del personaje, hasta el que vende el Joyero.
+function addGrades(ch) {
+  const g = Math.min(SHOP_GRADE, gemGrade(ch.maxLevel || 1));
+  ch.gems = Object.fromEntries(Object.entries(ch.gems || {}).map(([k, n]) => [k.split('_').length === 2 ? `${k}_${g}` : k, n]));
+  for (const it of allItems(ch)) if (it && it.gem && !it.gem.g) it.gem.g = g;
+}
+
 // Lleva una partida guardada por cualquier versión al formato actual. Devuelve null si no es una partida.
 function migrate(p) {
   if (p && p.version === 1) {
@@ -92,6 +100,7 @@ function migrate(p) {
     for (const it of [...ch.inventory, ...Object.values(ch.equipped)]) if (it && it.slot === 'arma' && !it.cls) it.cls = cls;
     capCharacter(ch);
     addPassives(ch);
+    addGrades(ch);
     return { version: 2, balance: BALANCE, active: cls, chars: { [cls]: ch } };
   }
   if (p && p.version === 2 && p.chars) {
@@ -101,6 +110,7 @@ function migrate(p) {
       fixItems(allItems(ch), p.balance);
       if (!(p.balance >= 5)) capCharacter(ch);
       if (!(p.balance >= 6)) addPassives(ch);
+      if (!(p.balance >= 7)) addGrades(ch);
     }
     p.balance = BALANCE;
     return p;

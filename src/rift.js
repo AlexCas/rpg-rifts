@@ -5,8 +5,8 @@ import {
 } from './config.js';
 import { generateMap } from './map.js';
 import { rollItem, makeUnique, HERALD_UNIQUE, armorReduction, RARITY, isPrized, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
-import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTileOf, orbTile, ctx2d, makeCanvas } from './sprites.js';
-import { gemValue } from './gemas.js';
+import { SPR, drawFx, sprName, CLASS_SCALE, MOB_SCALE, itemTileOf, orbTile, gemTile, ctx2d, makeCanvas } from './sprites.js';
+import { GEMS, gemValue, gemName, gradeMult, rollGem, GEM_DROP } from './gemas.js';
 import { necromancer } from './necromancer.js';
 import { druida } from './druida.js';
 import { centinela } from './centinela.js';
@@ -51,6 +51,7 @@ export class Rift {
     this.loot = [];
     this.orbs = []; // Susurros recogidos (calidades)
     this.maps = []; // mapas del Atlas recogidos (dificultades)
+    this.gemLoot = []; // gemas engarzables recogidas: { id, q, g }
     this.eggs = []; // huevos de mascota recogidos: { sp, rar }
     this.pet = null; // mascota que acompaña (Companion)
     this.petT = 3; // hasta la próxima vez que actúa su habilidad
@@ -860,6 +861,8 @@ export class Rift {
   // ---------- Gemas engarzadas (gemas.js) ----------
   // Valor de una gema del equipo, o 0 si no se lleva.
   gem(id) { const q = this.st.gems && this.st.gems[id]; return q ? gemValue(id, q) : 0; }
+  // Multiplicador por el grado, para las gemas que potencian su propio efecto.
+  gemPower(id) { return gradeMult(this.st.grades && this.st.grades[id]); }
   // Efectos al usar la habilidad de la ranura i. from: dónde estaba el jugador antes de usarla.
   gemCast(i, id, aim, from) {
     const p = this.player;
@@ -921,7 +924,7 @@ export class Rift {
     return true;
   }
   venomCloud(x, y) {
-    this.hazards.push({ owner: 'player', venom: true, x, y, r: 46, t: 0, max: 3, life: 3, coef: this.gem('esmeralda') / 100, color: '#30d070' });
+    this.hazards.push({ owner: 'player', venom: true, x, y, r: 46, t: 0, max: 3, life: 3, coef: this.gem('esmeralda') / 100 * this.gemPower('esmeralda'), color: '#30d070' });
   }
   // Espectros del Ópalo: giran alrededor del jugador mientras dura el potenciador de la ranura 4.
   spirits() {
@@ -943,7 +946,7 @@ export class Rift {
     for (const s of this.spirits()) for (const m of this.monsters) {
       if (m.hp <= 0 || (m.spiritT || 0) > this.elapsed || dist2(m.x, m.y, s.x, s.y) > (m.r + 18) ** 2) continue;
       m.spiritT = this.elapsed + 0.45;
-      this.damageMonster(m, this.rollDamage(1, m, true), { kb: 90, from: p });
+      this.damageMonster(m, this.rollDamage(this.gemPower('opalo'), m, true), { kb: 90, from: p });
     }
   }
 
@@ -1045,7 +1048,7 @@ export class Rift {
     if (m.rotT > 0) d *= 1 + 0.05 * this.tal('h5');
     if (m.mark > 0) d *= 1.15 + 0.05 * this.tal('j4');
     if (this.tal('p5') && p.fervor >= FERVOR_MAX) d *= 1 + 0.05 * this.tal('p5');
-    if (p.sunT > 0) d *= 1 + this.gem('citrino') / 100;
+    if (p.sunT > 0) d *= 1 + this.gem('citrino') / 100 * this.gemPower('citrino');
     d *= this.setDamage(m);
     if (p.buffs.ira > 0) d *= 5;
     const critChance = st.crit + (m.frozen > 0 ? 6 * this.tal('e5') : 0);
@@ -1121,6 +1124,7 @@ export class Rift {
       if (!this.atlas && this.L >= ANCIENT_UNLOCK && Math.random() < HERALD_UNIQUE) this.dropMade(m.x, m.y, makeUnique(this.itemLevel(), this.cls, this.difficulty()));
       for (let i = 0; i < 5; i++) this.dropGold(m.x + rand(-50, 50), m.y + rand(-50, 50), 8);
       for (let i = 0; i < 2; i++) this.dropOrb(m.x + rand(-50, 50), m.y + rand(-50, 50), rollOrbWeighted());
+      if (Math.random() < (this.atlas ? GEM_DROP.atlas : GEM_DROP.rift)) this.dropGem(m.x, m.y);
       if (!this.failed && Math.random() < this.mapChance) this.dropMap(m.x, m.y, 1);
       this.completeRift();
       return;
@@ -1144,6 +1148,12 @@ export class Rift {
   dropOrb(x, y, q) {
     if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
     this.drops.push({ kind: 'orb', q, x, y, bob: Math.random() * 6 });
+  }
+  // Gema engarzable, con el grado de esta dificultad.
+  dropGem(x, y) {
+    x += rand(-50, 50); y += rand(-50, 50);
+    if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
+    this.drops.push({ kind: 'gem', gem: rollGem(this.difficulty()), x, y, bob: Math.random() * 6 });
   }
   // Mapa del Atlas de dificultad t.
   dropMap(x, y, t) {
@@ -1202,6 +1212,7 @@ export class Rift {
       else if (d.kind === 'map') this.maps.push(d.t);
       else if (d.kind === 'tablet') this.tablets.push(d.id);
       else if (d.kind === 'egg') this.eggs.push(d.egg);
+      else if (d.kind === 'gem') this.gemLoot.push(d.gem);
     }
     this.drops = [];
     this.onEnd(this.result(completed));
@@ -1209,7 +1220,7 @@ export class Rift {
   result(completed) {
     return {
       completed, failed: this.failed, died: !!this.died, level: this.L, elapsed: this.elapsed, timeLeft: Math.max(0, this.time),
-      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold, orbs: this.orbs, maps: this.maps, tablets: this.tablets, eggs: this.eggs,
+      kills: this.kills, deaths: this.player.deaths, xp: Math.round(this.xp), loot: this.loot, gold: this.gold, orbs: this.orbs, maps: this.maps, tablets: this.tablets, eggs: this.eggs, gems: this.gemLoot,
       assault: this.assaultId || null, torment: this.torment || 0,
     };
   }
@@ -1764,7 +1775,7 @@ export class Rift {
     if (p.dead) return;
     for (const d of this.drops) {
       d.bob += dt * 4;
-      const r = d.kind === 'item' ? 45 : d.kind === 'gold' || d.kind === 'orb' || d.kind === 'rough' || d.kind === 'map' || d.kind === 'tablet' || d.kind === 'egg' ? 80 : 55;
+      const r = d.kind === 'item' ? 45 : d.kind === 'gold' || d.kind === 'orb' || d.kind === 'rough' || d.kind === 'map' || d.kind === 'tablet' || d.kind === 'egg' || d.kind === 'gem' ? 80 : 55;
       if (dist2(p.x, p.y, d.x, d.y) < r * r) this.collect(d);
     }
     this.drops = this.drops.filter((d) => !d.taken);
@@ -1787,6 +1798,9 @@ export class Rift {
     } else if (d.kind === 'egg') {
       this.eggs.push(d.egg);
       this.onMessage(`¡Huevo de ${PETS[d.egg.sp].name}!`, PETS[d.egg.sp].color);
+    } else if (d.kind === 'gem') {
+      this.gemLoot.push(d.gem);
+      this.onMessage(gemName(d.gem), GEMS[d.gem.id].color);
     } else if (d.kind === 'tablet') {
       this.tablets.push(d.id);
       this.onMessage(d.name, d.color);
@@ -2121,14 +2135,15 @@ export class Rift {
         ctx.restore();
         if (SPR.hd && SPR.hd.gema) this.drawSprite(ctx, SPR.hd.gema, 0, d.x, y, big ? 4 : 3, false);
         else { ctx.fillStyle = '#3a7ae0'; ctx.fillRect(d.x - 6, y - 12, 12, 12); }
-      } else if (d.kind === 'map' || d.kind === 'tablet' || d.kind === 'egg') {
-        // Mapa o tabla del Atlas, o huevo: flota bajo un haz de su color.
-        const isMap = d.kind === 'map', egg = d.kind === 'egg' && PETS[d.egg.sp], col = isMap ? '#a050ff' : egg ? egg.color : d.color;
-        const tag = isMap ? `Mapa T${d.t}` : egg ? `Huevo de ${egg.name}` : d.name, art = SPR.cp && SPR.cp[isMap ? 'mapa' : egg ? `huevo_${d.egg.sp}` : `tabla_${d.id}`];
+      } else if (d.kind === 'map' || d.kind === 'tablet' || d.kind === 'egg' || d.kind === 'gem') {
+        // Mapa o tabla del Atlas, huevo o gema: flota bajo un haz de su color.
+        const isMap = d.kind === 'map', egg = d.kind === 'egg' && PETS[d.egg.sp], gem = d.kind === 'gem' && d.gem, col = isMap ? '#a050ff' : egg ? egg.color : gem ? GEMS[gem.id].color : d.color;
+        const tag = isMap ? `Mapa T${d.t}` : egg ? `Huevo de ${egg.name}` : gem ? gemName(gem) : d.name, tile = gem && gemTile(gem), art = SPR.cp && SPR.cp[isMap ? 'mapa' : egg ? `huevo_${d.egg.sp}` : `tabla_${d.id}`];
         const grd = ctx.createLinearGradient(d.x, d.y - 160, d.x, d.y);
         grd.addColorStop(0, 'rgba(0,0,0,0)'); grd.addColorStop(1, `${col}aa`);
         ctx.fillStyle = grd; ctx.fillRect(d.x - 6, d.y - 160, 12, 160);
-        if (art) this.drawSprite(ctx, art, 0, d.x, d.y + 12 + Math.round(Math.sin(d.bob) * 3), 2, false);
+        if (tile) ctx.drawImage(tile, Math.round(d.x - 18), Math.round(d.y - 22 + Math.sin(d.bob) * 3), 36, 36);
+        else if (art) this.drawSprite(ctx, art, 0, d.x, d.y + 12 + Math.round(Math.sin(d.bob) * 3), 2, false);
         else { ctx.fillStyle = '#e6d2a2'; ctx.fillRect(d.x - 10, d.y - 10, 20, 20); }
         ctx.font = '12px "Pixelify Sans", system-ui'; ctx.textAlign = 'center';
         ctx.fillStyle = '#000'; ctx.fillText(tag, d.x + 1, d.y - 35);

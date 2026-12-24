@@ -17,7 +17,7 @@ import {
   ORBS, orbCount, addOrbs, spendOrb, unsealPrimal, PRIMAL_ITEM_CHANCE, PRIMAL_SECOND_CHANCE,
 } from './loot.js';
 import {
-  GEMS, EXTRACT_COST, gemName, gemText, ownedGems, addGem, socketGem, extractGem, shopStock, shopPeriod, shopLeft, buyGem,
+  GEMS, EXTRACT_COST, gemName, gemText, gemBoostText, SHOP_GRADE, ownedGems, addGem, socketGem, extractGem, shopStock, shopPeriod, shopLeft, buyGem,
 } from './gemas.js';
 import { SETS, TIERS, setCounts } from './sets.js';
 import { initSprites, loadArt, loadItemArt, itemIcon, itemIconOf, gemIcon, orbIcon, skillIcon, hordeIcon, spriteURL, propURL, petURL, sprName, artLost } from './sprites.js';
@@ -302,7 +302,7 @@ function claimWaiting() {
 // inventario va a la alforja del Escarabajo si acompaña (en la Horda no); si tampoco cabe, se queda en la partida,
 // y con `final` se pierde.
 function bank(run, final = false) {
-  const who = run.owner, s = run.sum || (run.sum = { xp: 0, gained: 0, gold: 0, loot: [], orbs: [], maps: [], tablets: [], eggs: [], bag: 0, ready: 0 });
+  const who = run.owner, s = run.sum || (run.sum = { xp: 0, gained: 0, gold: 0, loot: [], orbs: [], maps: [], tablets: [], eggs: [], gems: [], bag: 0, ready: 0 });
   if (maxed(who)) run.xp = 0; // en el nivel máximo ya no se gana experiencia
   const xp = Math.round(run.xp);
   s.xp += xp; s.gained += addXp(who, xp); run.xp = 0;
@@ -313,6 +313,8 @@ function bank(run, final = false) {
     addMaps(at, run.maps); s.maps.push(...run.maps); run.maps = [];
     addTablets(at, run.tablets); s.tablets.push(...run.tablets); run.tablets = [];
   }
+  for (const g of run.gemLoot) addGem(who, g);
+  s.gems.push(...run.gemLoot); run.gemLoot = [];
   if (run.eggs.length) { // los huevos van al nido
     const ps = who.pets || (who.pets = newPets());
     for (const e of run.eggs) ps.eggs.push({ ...e, left: EGG.games });
@@ -382,6 +384,7 @@ function endRift(r) {
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${legs ? ` (${legs} mítico${legs > 1 ? 's' : ''})` : ''}</b></div>
     ${orbsRow(r.orbs)}
+    ${gemsRow(r.gems)}
     ${mapsRow(r.maps)}
     ${unlocked ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">Desbloqueada hasta la profundidad ${profile.maxLevel} (+${unlocked})</div>` : ''}
     ${!wasOpen && ancientsOpen() ? `<div style="color:#a8b8ff;font-size:18px;margin-top:6px">¡El portal del Asalto a los antiguos y el Atlas de Umbra se han abierto en el campamento!</div>` : ''}
@@ -425,6 +428,7 @@ function endAssault(r) {
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${prized ? ` (${prized})` : ''}</b></div>
     ${orbsRow(r.orbs)}
+    ${gemsRow(r.gems)}
     ${r.eggs.map((e) => `<div class="results-row"><span>Huevo</span><b class="orb-list" style="color:${PETS[e.sp].color}"><span><img class="icon-img small" src="${propURL(`huevo_${e.sp}`)}" alt="">${PETS[e.sp].name}</span></b></div>`).join('')}
     ${r.record ? `<div class="torment-tag" style="font-size:18px;margin-top:6px">¡Nuevo récord: Tormento ${r.torment}!</div>` : ''}
     ${r.unlocked ? `<div class="torment-tag" style="font-size:16px;margin-top:6px">Tormento ${r.unlocked} desbloqueado</div>` : ''}
@@ -473,6 +477,7 @@ function endAtlas(r) {
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${prized ? ` (${prized})` : ''}</b></div>
     ${orbsRow(r.orbs)}
+    ${gemsRow(r.gems)}
     ${mapsRow(r.maps)}
     ${tabletsRow(r.tablets)}
     ${opened > 0 ? `<div style="color:#c9a0ff;font-size:18px;margin-top:6px">${opened} nodo${opened > 1 ? 's nuevos' : ' nuevo'} en el Atlas</div>` : ''}
@@ -1562,22 +1567,26 @@ function orbsRow(list) {
   for (const q of list) n[q] = (n[q] || 0) + 1;
   return `<div class="results-row"><span>Susurros</span><b class="orb-list">${Object.keys(ORBS).filter((q) => n[q]).map((q) => `<span title="${ORBS[q].name}"><img class="icon-img small" src="${orbIcon(q)}" alt="">×${n[q]}</span>`).join(' ')}</b></div>`;
 }
+// Gemas engarzables recogidas en una partida.
+function gemsRow(list) {
+  return list && list.length ? `<div class="results-row"><span>Gemas</span><b class="orb-list">${list.map((g) => `<span style="color:${GEMS[g.id].color}">${gemImg(g, 'small')}${gemName(g)}</span>`).join(' ')}</b></div>` : '';
+}
 // ---------- Joyero ----------
 const gemImg = (g, cls = '') => `<img class="icon-img ${cls}" src="${gemIcon(g)}" alt="">`;
 // Existencias de esta media hora: 5 gemas distintas que cambian solas.
 function jewelShop() {
   const now = Date.now(), have = profile.rough || 0;
-  return `<div class="muted tab-help">Cada gema da un efecto nuevo a una habilidad cuando la engarzas en tu equipo. Se pagan con gemas en bruto, que se ganan en la Horda sin fin.</div>
+  return `<div class="muted tab-help">Cada gema da un efecto nuevo a una habilidad cuando la engarzas en tu equipo. Se pagan con gemas en bruto, que se ganan en la Horda sin fin. El grado multiplica el daño: aquí es el de tu profundidad máxima, hasta ${SHOP_GRADE}. Los mayores solo caen de Heraldos, jefes del Atlas y antiguos.</div>
     <div class="gem-timer">Nuevas gemas en <b id="gem-left">${clock(shopLeft(now) / 1000)}</b></div>
     <div class="gem-list">${shopStock(profile, now).map((g, i) => `
       <div class="gem-card ${g.sold ? 'sold' : ''}" style="--gc:${GEMS[g.id].color}">${gemImg(g)}
-        <div><b>${gemName(g)}</b><span>${gemText(g, skillsOf())}</span></div>
+        <div><b>${gemName(g)}</b><span>${gemText(g, skillsOf())}</span><span class="boost">${gemBoostText(g, skillsOf())}</span></div>
         <button class="smith" data-buy="${i}" data-period="${shopPeriod(now)}" ${g.sold || have < g.price ? 'disabled' : ''}>${g.sold ? 'Vendida' : `${g.price}${roughIcon()}`}</button></div>`).join('')}</div>
     ${ownedGems(profile).length ? `<h3>Gemas sin engarzar</h3>${gemStrip()}` : ''}`;
 }
 function gemStrip() {
   const list = ownedGems(profile);
-  return list.length ? `<div class="orb-strip">${list.map((g) => `<div class="orb-stack" title="${gemName(g)}. ${gemText(g, skillsOf())}" style="border-color:${GEMS[g.id].color}">${gemImg(g)}<span class="cnt">${g.n}</span></div>`).join('')}</div>`
+  return list.length ? `<div class="orb-strip">${list.map((g) => `<div class="orb-stack" title="${gemName(g)}. ${gemText(g, skillsOf())} ${gemBoostText(g, skillsOf())}" style="border-color:${GEMS[g.id].color}">${gemImg(g)}<span class="cnt">${g.n}</span></div>`).join('')}</div>`
     : '<div class="muted">No tienes gemas sin engarzar.</div>';
 }
 // Lo que el Joyero puede hacer con el objeto elegido.
@@ -1588,7 +1597,7 @@ function gemBox(it) {
   if (!list.length) return '<div class="muted" style="margin-top:8px">No tienes gemas. Compra una en la otra pestaña.</div>';
   const worn = Object.values(profile.equipped).filter((x) => x && x.gem).map((x) => x.gem.id);
   return `<div class="gem-list">${list.map((g, i) => `<div class="gem-card" style="--gc:${GEMS[g.id].color}">${gemImg(g)}
-    <div><b>${gemName(g)}${g.n > 1 ? ` ×${g.n}` : ''}</b><span>${gemText(g, skillsOf())}</span>${worn.includes(g.id) ? '<span class="warn">Ya llevas una igual: solo cuenta la mejor.</span>' : ''}</div>
+    <div><b>${gemName(g)}${g.n > 1 ? ` ×${g.n}` : ''}</b><span>${gemText(g, skillsOf())}</span><span class="boost">${gemBoostText(g, skillsOf())}</span>${worn.includes(g.id) ? '<span class="warn">Ya llevas una igual: solo cuentan la mejor calidad y el mejor grado.</span>' : ''}</div>
     <button class="smith" data-gem="${i}">Engarzar</button></div>`).join('')}</div>`;
 }
 // Cuenta atrás de la tienda; al llegar a cero se muestran las gemas nuevas.
@@ -1659,7 +1668,7 @@ function itemCard(it, extra = '', opts = {}) {
     ${main}
     ${it.affixes.map((a, i) => `<div class="aff ${opts.ench ? 'ench-row' : ''} ${lastEnch && lastEnch.id === it.id && lastEnch.i === i ? 'fresh' : ''}"><span>${affixLabel(effAffix(it, a))}${(() => { const r = affixRole(a); return r ? ` <span class="role ${roleFits(r, profile.cls) ? 'mine' : ''}">${roleName(r)}</span>` : ''; })()}</span>${opts.ench ? `<button data-ench="${i}" ${opts.orbs < 1 ? 'disabled' : ''}>Cambiar</button>` : ''}</div>`).join('')}
     ${it.sealed ? `<div class="aff sealed ${opts.ench ? 'ench-row' : ''}"><span>Línea sellada · se abre con un ${ORBS.primigenio.name}</span>${opts.ench ? `<button id="btn-unseal" ${orbCount(profile, 'primigenio') < 1 ? 'disabled' : ''}>Abrir</button>` : ''}</div>` : ''}
-    ${it.gem ? `<div class="socket" style="color:${GEMS[it.gem.id].color}">${gemImg(it.gem, 'small')} <b>${gemName(it.gem)}</b><br>${gemText(it.gem, skillsOf())}</div>` : it.socket ? '<div class="socket">◇ Engarce vacío</div>' : ''}
+    ${it.gem ? `<div class="socket" style="color:${GEMS[it.gem.id].color}">${gemImg(it.gem, 'small')} <b>${gemName(it.gem)}</b><br>${gemText(it.gem, skillsOf())}<br>${gemBoostText(it.gem, skillsOf())}</div>` : it.socket ? '<div class="socket">◇ Engarce vacío</div>' : ''}
     ${it.pas ? `<div class="passive">◆ ${skillsOf()[it.pas.s].name} hace un ${passiveValue(it)}% más de daño <span class="muted">(dificultad ${it.pas.d})</span></div>` : ''}
     ${it.power ? `<div class="power">${powerText(it.power, profile.cls)}</div>` : ''}
     ${it.set ? setBox(it.set, setCounts(profile.equipped)) : ''}

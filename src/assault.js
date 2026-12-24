@@ -7,6 +7,7 @@ import { generateArena } from './map.js';
 import { assaultLoot, assaultOrbs, makeUnique, UNIQUE_CHANCE, UNIQUE_ORB_CHANCE } from './loot.js';
 import { SPR, drawFx } from './sprites.js';
 import { eggChance, rollEgg } from './mascotas.js';
+import { GEM_DROP } from './gemas.js';
 import { knight } from './caballero.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1041,6 +1042,7 @@ export class Assault extends Rift {
         this.drops.push({ kind: 'egg', egg: rollEgg(this.assaultId, this.torment), x: pos.x, y: pos.y, bob: 0 });
       }
       for (let i = 0; i < 6; i++) this.dropGold(m.x + rand(-60, 60), m.y + rand(-50, 50), 12 * this.tMods.reward);
+      if (Math.random() < GEM_DROP.assault) this.dropGem(m.x, m.y);
       // Susurros: los primigenios y los únicos solo caen de los antiguos.
       const orbs = assaultOrbs(this.torment);
       if (Math.random() < UNIQUE_ORB_CHANCE) orbs.push('unico');

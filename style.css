@@ -284,6 +284,7 @@ img.icon-img.rough-img { height: 1.15em; width: auto; vertical-align: -0.2em; im
 .gem-card b { display: block; font-size: 16px; font-weight: 600; color: var(--gc); }
 .gem-card span { display: block; font-size: 13px; line-height: 1.35; color: #cfc4dc; }
 .gem-card .warn { color: #ffb070; }
+.gem-card .boost { color: #ffd070; }
 .gem-card button { min-width: 74px; padding: 8px 10px; font-size: 14px; white-space: nowrap; }
 .gem-card.sold > :not(button) { opacity: 0.35; }
 .inv-side .gem-card { grid-template-columns: 36px 1fr; }

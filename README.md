@@ -261,7 +261,9 @@ El **Joyero** está al norte del campamento. Su código está en `src/gemas.js` 
 - **Gemas en bruto** (`profile.rough`): moneda que solo se gana en la Horda sin fin. Cada clase tiene las suyas.
 - **Tienda**: 5 gemas distintas que cambian cada 30 minutos de reloj, también con el juego cerrado; recargar no las cambia. Calidades menor (40), mayor (100) y radiante (220).
 - **Engarces**: desde los objetos excepcionales (dorados), algunos caen con un engarce: 12% de los excepcionales, 18% de los míticos y de los únicos y 25% de los primigenios (`SOCKET_CHANCE`). El icono lleva una montura dorada en la esquina, vacía o con el color de su gema.
-- **Engarzar** es gratis; sacar una gema cuesta 10 gemas en bruto y no se rompe. Al vender un objeto, su gema vuelve a la bolsa. Las gemas iguales no se acumulan: cuenta la mejor.
+- **Grado**: además de su calidad, cada gema tiene un grado, uno por cada 10 puntos de dificultad donde cae y sin tope. Cada grado da +3% de daño a una habilidad: básica (Rubí, Topacio), secundaria (Zafiro), control (Amatista) o ultimate (Diamante); Esmeralda, Citrino y Ópalo potencian su propio efecto. Multiplica lo que sumen las pasivas de los Únicos y Primigenios, y en una misma habilidad cuenta solo la gema de mayor grado.
+- **Dónde salen**: Heraldos 10%, jefes del Atlas 25% y antiguos 35% (`GEM_DROP`). El Joyero vende el grado de la profundidad máxima del personaje, hasta el 8.
+- **Engarzar** es gratis; sacar una gema cuesta 10 gemas en bruto y no se rompe. Al vender un objeto, su gema vuelve a la bolsa. Las gemas iguales no se acumulan: cuentan la mejor calidad y el mejor grado.
 
 | Gema | Habilidad | Efecto nuevo |
 |---|---|---|

@@ -1,7 +1,7 @@
 // Generación de objetos, afijos, poderes legendarios y cálculo de estadísticas.
 import { scale, CLASSES, MAX_LEVEL } from './config.js';
 import { tr, specOf } from './talents.js';
-import { rollSocket, activeGems, validGem } from './gemas.js';
+import { rollSocket, activeGems, activeGrades, boostSkills, validGem } from './gemas.js';
 import { activePet, petBonus, PETS } from './mascotas.js';
 import { SETS, SC, setCounts, validSet } from './sets.js';
 
@@ -386,7 +386,8 @@ export function computeStats(profile, equipped = profile.equipped) {
   if (profile.cls === 'druida') st.spec = specOf(profile);
   st.gems = activeGems(equipped);
   st.sets = setCounts(equipped);
-  st.skill = passives(equipped);
+  st.grades = activeGrades(equipped);
+  st.skill = boostSkills(passives(equipped), st.grades);
   const C = CLASSES[profile.cls || 'arcanista'];
   for (const slot of Object.keys(SLOTS)) {
     const it = equipped[slot];
