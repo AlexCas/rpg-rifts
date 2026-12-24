@@ -1,6 +1,6 @@
 // Ultimates: la habilidad de la ranura 6 (F), una por clase, con un enfriamiento fijo de 1 minuto. Se mezcla en la
 // clase Rift (ver el final de src/rift.js), así que `this` es la grieta, el asalto o un nodo del Atlas. En la Horda
-// no se usan. Lo que queda en el suelo (astro, espada, torreta y árbol) son peligros del jugador con `ult`.
+// no se usan. Lo que queda en el suelo (astro, espada y árbol) son peligros del jugador con `ult`.
 import { SPR, drawFx, CLASS_SCALE } from './sprites.js';
 
 const dist2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
@@ -10,13 +10,12 @@ const TAU = Math.PI * 2;
 export const UL = {
   astro: { range: 450, r: 300, delay: 1.5, coef: 26, burn: 5, burnCoef: 1.2 },
   espada: { back: 30, delay: 0.35, r: 190, life: 8, coef: 10, stun: 2, guard: 0.4, wave: 1.2 },
-  torreta: { range: 160, r: 480, life: 12, every: 0.25, coef: 0.7, rocketEvery: 3, rocketR: 95, rocketCoef: 4 },
   avatar: { life: 10, delay: 0.12, coef: 1.2, reach: 2.2, arc: 2.6 },
   noche: { life: 10, max: 16, every: 1 }, // max: esqueletos de la noche a la vez
   arbol: { range: 200, delay: 0.4, r: 230, life: 10, every: 1, coef: 3, slow: 1.2, heal: 0.03 },
 };
 // Color de cada una, para el suelo, los mensajes y el aviso de tiempo.
-export const ULT_COLOR = { astro: '#ff8a3a', espada: '#ffd070', torreta: '#ffb040', avatar: '#ffe080', noche: '#46e09c', arbol: '#4df08c' };
+export const ULT_COLOR = { astro: '#ff8a3a', espada: '#ffd070', duelo: '#ffb040', avatar: '#ffe080', noche: '#46e09c', arbol: '#4df08c' };
 
 export const ultimates = {
   castUltimate(id, aim) {
@@ -27,12 +26,8 @@ export const ultimates = {
     if (id === 'astro') { const q = this.aimPoint(aim, U.range); put(q.x, q.y, U.delay, U.burn); }
     else if (id === 'espada') { put(p.x, this.wallAt(p.x, p.y - U.back) ? p.y : p.y - U.back, U.delay, U.life); } // detrás, para no taparlo
     else if (id === 'arbol') { const q = this.aimPoint(aim, U.range, true); put(q.x, q.y, U.delay, U.life); }
-    else if (id === 'torreta') {
-      const q = this.aimPoint(aim, U.range, true);
-      put(q.x, q.y, 0, U.life);
-      Object.assign(this.hazards[this.hazards.length - 1], { a: p.facing, rocketT: 0.8, recoil: 0 });
-      this.fx('dust', q.x, q.y + 4, 44, 0.4);
-    } else if (id === 'avatar') {
+    else if (id === 'duelo') this.startDuel(); // pistolero.js
+    else if (id === 'avatar') {
       p.avatarT = U.life; p.avatarHits = [];
       this.fx('holy', p.x, p.y, 110, 0.6);
       this.shake = Math.max(this.shake, 6);
@@ -77,22 +72,6 @@ export const ultimates = {
       if (h.tick > 0) return;
       h.tick += 0.5;
       for (const m of this.monsters) if (dist2(m.x, m.y, h.x, h.y) < (h.r + m.r) ** 2) this.burn(m, this.rollDamage(U.burnCoef, m, true).amount, 1);
-    } else if (h.ult === 'torreta') {
-      h.recoil = Math.max(0, h.recoil - dt); h.rocketT -= dt;
-      const m = this.nearestFrom(h, U.r);
-      if (!m) { h.tick = Math.max(h.tick, 0); return; }
-      h.a = Math.atan2(m.y - h.y, m.x - h.x);
-      const shot = (o) => this.projectiles.push({ x: h.x + Math.cos(h.a) * 30, y: h.y - 20 + Math.sin(h.a) * 24, owner: 'player', pierce: false, hit: new Set(), kind: 'proj', ...o });
-      // La boca queda por encima del suelo: apunta desde ahí para no pasar por encima de la criatura.
-      const a = Math.atan2(m.y - (h.y - 20 + Math.sin(h.a) * 24), m.x - (h.x + Math.cos(h.a) * 30));
-      if (h.rocketT <= 0) {
-        h.rocketT = U.rocketEvery; h.recoil = 0.12;
-        shot({ vx: Math.cos(a) * 420, vy: Math.sin(a) * 420, r: 9, coef: 0, life: 1.3, color: '#ff8a3a', rocket: true });
-      }
-      if (h.tick <= 0) {
-        h.tick = U.every; h.recoil = 0.12;
-        shot({ vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, r: 5, coef: U.coef, life: 0.65, color: '#ffd040', fx: 'bullet' });
-      }
     } else if (h.ult === 'arbol') {
       // Cura mientras el Druida está cerca.
       if (!p.dead && dist2(p.x, p.y, h.x, h.y) < h.r * h.r) {
@@ -114,16 +93,8 @@ export const ultimates = {
   },
   ultHazardEnd(h) {
     if (h.ult === 'espada') this.fx('holy', h.x, h.y - 20, 60, 0.4);
-    else if (h.ult === 'torreta') this.fx('fire', h.x, h.y - 10, 40, 0.4);
     else if (h.ult === 'arbol') this.fx('hojas', h.x, h.y - 60, 110, 0.6);
   },
-  // Cohete de la torreta: estalla al chocar o al acabar su vuelo.
-  rocketBoom(pr) {
-    const U = UL.torreta;
-    this.playerBlast(pr.x, pr.y, U.rocketR, U.rocketCoef, '#ff8a3a', true, 0, 'fire');
-    this.shake = Math.max(this.shake, 4);
-  },
-
   // Dentro del círculo de la Espada del Juramento.
   inOath() {
     const p = this.player;
@@ -137,7 +108,8 @@ export const ultimates = {
   },
   updateUltimate(dt) {
     const p = this.player;
-    if (this.state === 'complete' || p.dead) { p.avatarT = p.nightT = 0; return; }
+    if (this.state === 'complete' || p.dead) { p.avatarT = p.nightT = 0; p.duel = p.duelShots = null; return; }
+    if (p.gun) this.updateDuel(dt);
     if (p.avatarT > 0) {
       p.avatarT -= dt; p.avatarAtk = Math.max(0, (p.avatarAtk || 0) - dt);
       const U = UL.avatar, due = [];
@@ -193,7 +165,6 @@ export const ultimates = {
       }
       return;
     }
-    if (h.ult === 'torreta') { this.shadow(ctx, h.x, h.y + 6, 26); return; }
     // Espada y árbol: círculo de runas del tamaño real de la zona.
     const oath = h.ult === 'espada', n = oath ? 16 : 20;
     ctx.globalAlpha = 0.13 * fade; ctx.fillStyle = c;
@@ -217,7 +188,7 @@ export const ultimates = {
       }
     }
   },
-  // Espada, torreta y árbol: se ordenan por profundidad con las criaturas.
+  // Espada y árbol: se ordenan por profundidad con las criaturas.
   renderUltBody(ctx, h, now) {
     ctx.save();
     const put = (name, frame, x, y, s, flip = false) => { const set = SPR.fx && SPR.fx[name]; if (set) this.drawSprite(ctx, set, Math.min(set.frames.length - 1, frame), x, y, s, flip); return !!set; };
@@ -232,23 +203,7 @@ export const ultimates = {
       // Se transparenta si el jugador queda detrás.
       if (this.player.y < h.y && this.player.y > h.y - 230 && Math.abs(this.player.x - h.x) < 100) ctx.globalAlpha = 0.55;
       if (h.t <= 0 && !put('ancestral', fr, h.x, h.y + 16, 2)) { ctx.fillStyle = '#5e4226'; ctx.fillRect(h.x - 14, h.y - 150, 28, 160); }
-    } else if (h.ult === 'torreta') {
-      const blink = h.life < 2 && Math.sin(now * 24) < 0, k = Math.min(1, (h.full - h.life) / 0.25);
-      ctx.globalAlpha = blink ? 0.6 : 1;
-      if (!put('torreta', Math.floor(now * 6) % 4, h.x, h.y + 12 - (1 - k) * 90, 2)) { ctx.fillStyle = '#5a5670'; ctx.fillRect(h.x - 16, h.y - 26, 32, 36); }
-      // Cañón: gira hacia el objetivo y retrocede al disparar.
-      const flip = Math.cos(h.a) < 0, back = h.recoil > 0 ? 5 : 0;
-      ctx.translate(Math.round(h.x), Math.round(h.y - 24 - (1 - k) * 90));
-      ctx.rotate(h.a); if (flip) ctx.scale(1, -1);
-      drawFx(ctx, 'canon', h.recoil > 0.05 ? 1 : 0, 14 - back, 0, 2);
     }
-    ctx.restore();
-  },
-  // Cohete en vuelo.
-  renderRocket(ctx, pr, now) {
-    ctx.save();
-    ctx.translate(pr.x, pr.y); ctx.rotate(Math.atan2(pr.vy, pr.vx));
-    if (!drawFx(ctx, 'cohete', Math.floor(now * 16) % 3, 0, 0, 2)) { ctx.fillStyle = pr.color; ctx.fillRect(-9, -4, 18, 8); }
     ctx.restore();
   },
   // Gigante de luz detrás del Monje.

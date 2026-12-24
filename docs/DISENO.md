@@ -106,7 +106,7 @@ Cada clase tiene 3 ramas de 6 nodos encadenados (Personaje → Talentos). Se gan
 
 ## Ultimates
 
-Una habilidad por clase con recarga fija de 1 minuto (F). La tabla con lo que hace cada una está en el README. Contra un solo objetivo durante 12 s, cada una añade entre 25 y 49 veces el daño del arma sobre el ataque básico (Centinela 25, Druida 32, Monje 37, Arcanista 38, Necromancer 45, Gunner 49), medido con equipo inicial y sin críticos. Las que menos dañan protegen o curan.
+Una habilidad por clase con recarga fija de 1 minuto (F). La tabla con lo que hace cada una está en el README. Contra un solo objetivo durante 12 s, cada una añade entre 25 y 57 veces el daño del arma sobre el ataque básico (Centinela 25, Druida 32, Monje 37, Arcanista 38, Necromancer 45, Pistolero 57), medido con equipo inicial y sin críticos. Las que menos dañan protegen o curan.
 
 ## Centinela
 
@@ -122,9 +122,15 @@ En la Horda sin fin las habilidades no cuestan vida, la Furia rinde un 40% y no 
 
 Daño por segundo contra un objetivo, en veces el daño del arma, con equipo neutro: antes 4.2; ahora 5.3 con la vida llena y 6.6 a la mitad (Monje 7.0). Contra diez: antes 19.5; ahora 25.6 y 31.8 (Monje 24.3). Los números están en `CE`, en `src/centinela.js`.
 
-## Gunner
+## Pistolero
 
-Tercera clase, a distancia. Pistola rápida (Disparo, clic izq.), Láser (clic der., atraviesa en línea hasta un muro), Rodada (Espacio), Lluvia de balas (Q, círculo donde apuntas que golpea cada 0.25 s) y Sobrecarga (E, +60% de velocidad de ataque). Talentos: Gatillo (velocidad de ataque y daño general, ráfagas), Láser (más daño, lanzamiento más rápido, 2 y 3 haces, cañón de carga manteniendo el clic) y Metralla (área, daño, duración, vulnerabilidad, ralentización y detonación final).
+Tercera clase, a distancia (`gunner` en el código). Lleva tres armas y cambia entre ellas con E. El arma decide el Disparo y el combo del clic derecho (la tabla está en el README). Cada combo tiene su propio enfriamiento, que corre aunque lleve otra arma: rotar las tres es la forma de hacer más daño. Q lanza 3 granadas donde apunta y Espacio rueda. Cambiar de arma corta el combo en curso.
+
+Daño por segundo contra un objetivo, en veces el daño del arma, con equipo neutro y granadas: solo pistolas 4.7 (igual que la clase anterior), solo escopeta 6.2 a quemarropa y 3.5 a media distancia, solo francotirador 6.1 y rotando las tres 7.0 (Monje 7.0). Contra diez: antes 13; ahora 11 con pistolas y 17 con escopeta o rotando.
+
+Talentos: Pistolas (velocidad de ataque y daño general, combo más largo y rápido, ◆ abanico cada cuarto Disparo y ◆ cada Disparo acorta los enfriamientos), Francotirador (daño, tiro cargado más rápido, ◆ que atraviesa, daño a lo lejano y a élites y ◆ se recarga si mata) y Metralla (daño y alcance de la escopeta, daño y área de las granadas, ◆ vulnerabilidad y ◆ tercer uso del combo de escopeta). Usan los mismos identificadores que los anteriores, así que los puntos repartidos se conservan.
+
+En la Horda pelea solo con las pistolas, y su habilidad de clase es Tiro perforante, con el mismo daño que tenía el láser.
 
 ## Monje Sagrado
 
@@ -172,7 +178,7 @@ Balance: una simulación (objetos de nivel 30, sin talentos, contra el Heraldo y
 
 Dos atributos de objeto valen mucho para una clase y poco para la otra, para que el encantamiento tenga decisiones de rol. En la ficha del objeto llevan la etiqueta de la clase a la que favorecen.
 
-- Daño de proyectiles (5–12%): saetas del Arcanista, balas y láser del Gunner, esquirlas y ondas de acero.
+- Daño de proyectiles (5–12%): saetas del Arcanista, balas del Pistolero, esquirlas y ondas de acero.
 - Robo de vida cuerpo a cuerpo (0.5–1.5%): Tajo, Torbellino y Embestida del Centinela, y los golpes del Monje.
 - Daño por carga de Fervor (3–8%): solo para el Monje Sagrado; se suma al 30% por carga que gastan Palma y Campana.
 - Daño de los esqueletos y de su estallido (8–18%): solo para el Necromancer.

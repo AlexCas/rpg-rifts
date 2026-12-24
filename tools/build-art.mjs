@@ -16,7 +16,7 @@ import { malakar } from './malakar.mjs';
 import { juguetes, circo } from './juguetes.mjs';
 import { arcanista } from './arcanista.mjs';
 import { centinela } from './centinela.mjs';
-import { gunner } from './gunner.mjs';
+import { gunner, efectosGunner } from './gunner.mjs';
 import { monje } from './monje.mjs';
 import { necromancer } from './necromancer.mjs';
 import { druida } from './druida.mjs';
@@ -537,6 +537,8 @@ entries.fx_impact = burst(8, 5, DUST, { seed: 14, tongues: 0.9, hollow: 0.7 });
 for (const [k, fr] of Object.entries(efectosNecro(P, hex, { ramp, fieldFrame, burst, crescent, polish }))) entries[`fx_${k}`] = fr;
 entries.fx_sombra = siluetas(P, hex, entries.necromancer_walk[2]);
 P.save(P.sheet(['pit', 'bonehand', 'boneburst', 'nreap', 'nspin', 'nwave', 'shade', 'sombra', 'lifemote'].flatMap((k) => entries[`fx_${k}`].map((f, i) => ({ buf: f, label: i ? '' : k, scale: 3 }))), { cols: 10, gap: 4 }), '/tmp/cx/prev-necrofx.png');
+// Pistolero: fogonazo de la escopeta y granada.
+for (const [k, fr] of Object.entries(efectosGunner(P, hex, { ramp, fieldFrame, polish }))) entries[`fx_${k}`] = fr;
 // Druida: raíces, pozo, espíritus del bosque y los golpes de cada animal.
 const druidFx = efectosDruida(P, hex, { ramp, fieldFrame, burst, crescent, orb, polish });
 for (const [k, fr] of Object.entries(druidFx)) entries[`fx_${k}`] = fr;

@@ -1,5 +1,5 @@
 // Arte de las ultimates (src/ultimates.js) hecho en código con Codixel: astro y su explosión, Espada del Juramento y su onda,
-// torreta con su cañón y su cohete, gigante de luz del Monje y árbol ancestral con sus raíces.
+// gigante de luz del Monje y árbol ancestral con sus raíces.
 import { brush, shader, TAU } from './mobs/comun.mjs';
 
 // monje: cuadros ya pintados del Monje ({ idle, attack }), de los que sale el gigante de luz.
@@ -55,32 +55,6 @@ export function artUltimates(P, hex, { ramp, fieldFrame, burst, polish }, monje)
     if (x < 0 || t <= 0 || Math.abs(dy) > 16) return 0;
     return Math.sqrt(t) * (0.75 + 0.5 * fbm(dy * 0.3 + i * 1.3, dx * 0.3 - i, 2, 18)) + (d > 14.5 ? 0.12 : -0.1);
   }, STEEL, { cut: 0.2 }));
-
-  // Torreta: trípode y núcleo de Umbra que late. El cañón va aparte porque gira.
-  out.torreta = [0, 1, 2, 3].map((i) => {
-    const g = brush(P, hex, 40, 34), c = ['#c03060', '#ff5080', '#ff9ab0', '#ff5080'][i];
-    for (const [x, y] of [[5, 32], [35, 32], [20, 33]]) { g.line([20, 18], [x, y], '#34304a', 4); g.line([19, 17], [x - 1, y - 1], '#7a7694', 1); g.rect(x - 3, y - 1, x + 3, y, '#54506c'); }
-    g.poly([[11, 9], [29, 9], [32, 15], [28, 22], [12, 22], [8, 15]], '#4a4660');
-    g.poly([[11, 9], [29, 9], [30, 12], [10, 12]], '#9a96b4');
-    g.rect(11, 19, 29, 21, '#a8781e'); g.line([11, 19], [29, 19], '#ffd070');
-    g.blob(20, 15.5, 4, '#241a3c'); g.blob(20, 15.5, 2.8, c); g.px(19, 14, '#ffffff');
-    return polish(g.b, { rim: 0.15 });
-  });
-  out.canon = [0, 1].map((f) => {
-    const g = brush(P, hex, 40, 16);
-    g.poly([[3, 3], [15, 2], [17, 5], [17, 11], [15, 14], [3, 13]], '#4a4660'); g.line([4, 4], [15, 3], '#a8a4c4');
-    for (const y of [4.5, 9]) { g.rect(16, y, 31, y + 2, '#6a6684'); g.line([16, y], [31, y], '#c4c0dc'); g.rect(29, y - 1, 32, y + 3, '#34304a'); }
-    g.rect(6, 6, 12, 10, '#a8781e'); g.rect(7, 7, 11, 8, '#ffd070');
-    if (f) for (const y of [5.5, 10]) { g.blob(35, y, 3.4, '#ff9a30'); g.blob(34.5, y, 2, '#fff0a0'); }
-    return polish(g.b, { rim: 0.12 });
-  });
-  out.cohete = [0, 1, 2].map((i) => {
-    const g = brush(P, hex, 26, 10);
-    g.poly([[9, 3], [9, 8], [3 - i, 5.5]], '#ff7a2a'); g.poly([[9, 4], [9, 7], [5 + (i % 2), 5.5]], '#fff0a0');
-    g.rect(9, 3, 18, 7, '#c4c0dc'); g.line([9, 7], [18, 7], '#6a6684'); g.poly([[18, 3], [18, 8], [24, 5.5]], '#d03040');
-    g.poly([[9, 3], [12, 3], [8, 0]], '#8a1a24'); g.poly([[9, 7], [12, 7], [8, 9]], '#8a1a24');
-    return g.b;
-  });
 
   // Gigante de luz: el Monje en oro, claro arriba y deshecho en chispas hacia los pies.
   const GOLD = ['#8a5a10', '#d09020', '#ffc850', '#ffe8a0', '#ffffff'].map(hex);

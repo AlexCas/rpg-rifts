@@ -18,7 +18,7 @@ export const GEMS = {
   esmeralda: { name: 'Esmeralda venenosa', color: '#30d070', slot: 2, v: [35, 50, 70], text: (v) => `deja a tu paso nubes de veneno que infligen un ${v}% del daño del arma por segundo.` },
   citrino: { name: 'Citrino solar', color: '#ff9a40', slot: 2, v: [15, 20, 30], text: (v) => `durante los 3 s siguientes haces un ${v}% más de daño.` },
   amatista: { name: 'Amatista del vacío', color: '#b060ff', slot: 3, v: [1.5, 2, 2.6], text: (v) => `abre un vórtice que arrastra y daña a las criaturas durante ${v} s.` },
-  opalo: { name: 'Ópalo espectral', color: '#9af0e0', slot: 4, v: [2, 3, 5], text: (v, sk) => `${sk.id === 'detonate' ? 'durante 6 s' : sk.id === 'shift' ? 'al convertirte en animal, durante 6 s' : 'mientras dura'}, ${v} espectros giran a tu alrededor y golpean lo que tocan.` },
+  opalo: { name: 'Ópalo espectral', color: '#9af0e0', slot: 4, v: [2, 3, 5], text: (v, sk) => `${sk.id === 'detonate' ? 'durante 6 s' : sk.id === 'shift' ? 'al convertirte en animal, durante 6 s' : sk.id === 'swap' ? 'durante 6 s (una vez cada 12 s)' : 'mientras dura'}, ${v} espectros giran a tu alrededor y golpean lo que tocan.` },
   diamante: { name: 'Diamante del alba', color: '#e8f4ff', slot: 5, v: [30, 45, 65], text: (v) => `te da un escudo del ${v}% de tu vida durante 6 s y empuja a las criaturas cercanas.` },
 };
 

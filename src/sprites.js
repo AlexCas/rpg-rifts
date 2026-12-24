@@ -28,7 +28,7 @@ export const ART = {
       ['....kkkkk....k..', '...kAAAAAk..ksk.', '..kAAaaaAAk.ksk.', '..kakkkkkak.ksk.', '..kakekekak.ksk.', '..kaAkkkAak.ksk.', '.kkkaAAAakkkksk.', 'kAAkTTTTTkAkSSS.', 'kaakTTSTTkakhk..', 'kaakTTTTTkk.k...', '.kkkTTTTTk......', '...kaaaaak......', '...kaAkAak......', '.kaak...kaak....', '.kbbk....kbbk...', '.kkk......kkk...'],
     ],
   },
-  // Gunner: abrigo largo, sombrero de ala ancha, gafas que brillan y rifle al hombro.
+  // Pistolero: abrigo largo, sombrero de ala ancha, gafas que brillan y rifle al hombro.
   gunner: {
     pal: { k: K, h: '#2a2226', H: '#4a3a40', s: '#c08a68', g: '#ff9a40', r: '#a02838', c: '#4a3a32', C: '#74604a', m: '#6a6a78', M: '#c8c8d8', b: '#1e1618', w: '#6b4a2a' },
     frames: [
@@ -329,7 +329,17 @@ const ICONS = {
 };
 
 // Iconos de habilidades (12x12).
+// Colores de los iconos del Pistolero.
+const ARMAS = { k: K, m: '#565664', M: '#d0d0dc', w: '#a8683a', W: '#7e4a24', y: '#ffe080', f: '#ff9a30', r: '#d84030', b: '#7ad8ff', h: '#5e5248', H: '#3c342f' };
 const SKILL_ICONS = {
+  arma_pistolas: { pal: ARMAS, rows: ['............', '............', '.kkkkkkkkkkk', 'kkMMMMMMMMMk', 'kmmyymmmmkkk', 'kmmyymkkk...', 'kwwkkmk.....', 'kwwk.kk.....', 'kwWk........', 'kwWk........', '.kk.........', '............'] },
+  arma_escopeta: { pal: ARMAS, rows: ['............', '...kkkkkkkkk', '.kkwmMMMMMMk', 'kwwwmmmmmmmk', 'kwWkkwwwkkkk', 'kWk..kkk....', 'kk..........', '.....kk.kk.k', '....krrkrrkr', '....krrkrrkr', '....kyykyyky', '.....kk.kk.k'] },
+  arma_franco: { pal: ARMAS, rows: ['..........kk', '.........kMk', '..kk....kMk.', '.kbmk..kMk..', '..kmmkkMk...', '...kmwMk....', '....kwwk....', '...kwwkk....', '..kwwkmk....', '.kwWk.k.....', 'kwWk........', '.kkk........'] },
+  combo_pistolas: { pal: ARMAS, rows: ['............', 'kkkkk..f....', 'kMMMkffyyyyy', 'kmkkk..f....', 'kwk.........', 'kwk.........', '.kkkkkk..f..', '.kMMMMkffyyy', '.kmmkkk..f..', '.kwwk.......', '.kwWk.......', '..kk........'] },
+  combo_escopeta: { pal: ARMAS, rows: ['............', '.........f.y', '......f.y.f.', 'kkkkk.ffy..y', 'kMMMkfyyyff.', 'kmmmkyyyyyyf', 'kMMMkyyyyyyf', 'kkkkkfyyyff.', '.kwwk.ffy..y', '.kkkk.f.y.f.', '.........f.y', '............'] },
+  combo_franco: { pal: ARMAS, rows: ['.....kk.....', '...krrrrk...', '..rrkrrkrr..', '.rrk.rr.krr.', '.rk..kk..kr.', 'krrrk.ykrrrk', 'krrrky.krrrk', '.rk..kk..kr.', '.rrk.rr.krr.', '..rrkrrkrr..', '...krrrrk...', '.....kk.....'] },
+  grenades: { pal: ARMAS, rows: ['.......kk.y.', '.....kkwwk.f', '....kyykkwfy', '...kkyykk.f.', '..kmMMmmmk..', '.kmMMmmmmmk.', '.kMMmmkmmmk.', '.kmmkkkkkmk.', '.kmmmmkmmmk.', '..kmmmmmmk..', '...kmmmmk...', '....kkkk....'] },
+  duelo: { pal: ARMAS, rows: ['.f........f.', '..f.kkkk.f..', '.y.khhhhk.y.', 'f..kHHHHk..f', '..kkwwwwkk..', 'khhhhhhhhhhk', '.kkkkkkkkkk.', '...kykkyk...', '.f.kkkkkk.f.', 'f..kwwwwk..f', '.yfkWWWWkfy.', '..ffkkkkff..'] },
   bolt: { pal: { k: K, a: '#5a3aa0', b: '#9a7aff', c: '#e8dcff' }, rows: ['............', '.......kkk..', '......kbbak.', '.....kbccbk.', '....kbcck...', '...kbcck....', '..kabck.....', '.kaabk......', '.kaak.......', '..kk........', '............'] },
   meteor: { pal: { k: K, a: '#a02a10', b: '#ff7a2a', c: '#ffe080' }, rows: ['k...........', '.k..k.......', '..kk.k......', '...kkkkk....', '...kabbak...', '..kabbcbak..', '..kbbcccbk..', '..kabcccbk..', '..kabbcbak..', '...kaabak...', '....kkkk....'] },
   dash: { pal: { k: K, a: '#5a3a90', b: '#c9a0ff', c: '#ffffff' }, rows: ['............', '...kkkkk....', '..kbbbbbk...', '.kbk...kbk..', '.kb..kk.bk..', '.kb.kck.bk..', '.kb.kbbbk...', '..kbk.......', '...kbbbbbk..', '....kkkkk...', '............'] },
@@ -340,10 +350,6 @@ const SKILL_ICONS = {
   charge: { pal: { k: K, a: '#6a1820', b: '#c03040', c: '#ffd0a0' }, rows: ['............', '......kk....', '......kbk...', 'kkkkkkkbbk..', 'kcccccbbbbk.', 'kbbbbbbbbbbk', 'kbbbbbbbbbbk', 'kcccccbbbbk.', 'kkkkkkkbbk..', '......kbk...', '......kk....', '............'] },
   cosecha: { pal: { k: K, a: '#7a1018', b: '#e02a38', c: '#ffb0a0' }, rows: ['.....kk.....', '....kbbk....', '....kbbk....', '...kbbbbk...', '..kbcbbbbk..', '..kbcbbbak..', '..kbbbbbak..', '...kbbaak...', '.kk.kkkk.kk.', 'kbbk....kbbk', '.kabbbbbbak.', '..kkkkkkkk..'] },
   oath: { pal: { k: K, a: '#8a6a20', b: '#c9a040', c: '#fff0a0' }, rows: ['....kkkk....', '...kbccbk...', '..kbcbbcbk..', '..kbbbbbbk..', '..kbbcbbbk..', '..kbccccbk..', '..kbbcbbbk..', '..kbbcbbbk..', '...kbbbbk...', '....kbbk....', '.....kk.....'] },
-  shot: { pal: { k: K, a: '#8a6a20', b: '#ffd040', c: '#fff8d0' }, rows: ['............', '............', '..........k.', '.kkkkkk..kbk', 'kccccbbk.kck', 'kbbbbbbbkk..', 'kaaaaabk....', '.kkkkkk.....', '............', '.k.k.k......', '............', '............'] },
-  laser: { pal: { k: K, a: '#a01830', b: '#ff4060', c: '#ffffff' }, rows: ['............', '............', '............', 'kk..........', 'kbkkkkkkkkkk', 'kcbbbbbbbbbb', 'kccccccccccc', 'kcbbbbbbbbbb', 'kbkkkkkkkkkk', 'kk..........', '............', '............'] },
-  barrage: { pal: { k: K, a: '#8a6a20', b: '#ffd040', c: '#fff8d0' }, rows: ['.b...b...b..', '.c...c...c..', '.b..b..b..b.', '...c..c..c..', '..b..b...b..', '..c..c...c..', '............', '..kkkkkkkk..', '.kaabbbbaak.', 'kabbccccbbak', '.kaabbbbaak.', '..kkkkkkkk..'] },
-  overdrive: { pal: { k: K, a: '#a05010', b: '#ff9a30', c: '#fff0a0' }, rows: ['......kk....', '.....kbk....', '....kbbk....', '...kbbk.....', '..kbcbkkkk..', '.kbcccccbk..', '..kkkkcbk...', '....kbbk....', '...kbbk.....', '...kbk......', '...kk.......', '............'] },
   fist: { pal: { k: K, a: '#a06a10', b: '#ffc040', c: '#fff4c0' }, rows: ['............', '...kkkkk....', '..kbcbcbk...', '..kbbbbbbk..', '.kkbbbbbbk..', 'kcbkbbbbbk..', 'kbbbbbbbak..', '.kbbbbbaak..', '..kaaaaak...', '...kkkkk.c..', '.......c.c..', '........c...'] },
   palm: { pal: { k: K, a: '#a06a10', b: '#ffd060', c: '#ffffff' }, rows: ['....c..c....', '.c..kkkk..c.', '..kkbkbkbk..', '..kbkbkbkbk.', '..kbbbbbbbk.', 'kkkbbbbbbbk.', 'kbbbbcbbbk..', '.kbbccbbbk..', '..kbbbbbk...', '...kaaak....', '...kaaak....', '...kkkkk....'] },
   windstep: { pal: { k: K, a: '#6a8ab0', b: '#c8e4ff', c: '#ffffff' }, rows: ['............', '.kkkkkkk....', 'kcccccccck..', '.kkkkkkkbbk.', '.........bk.', '.kkkkkk..bk.', 'kbbbbbbk.bk.', '.kkkkkbbbk..', '.....kkkk...', '.kkkkkkkk...', 'kaaaaaaaak..', '.kkkkkkkk...'] },
@@ -370,12 +376,13 @@ const SKILL_ICONS = {
   form_bisonte: { pal: { k: K, m: '#2a1a14', o: '#6c4d32', h: '#ece4c8', g: '#4df08c', n: '#5a4438' }, rows: ['kk........kk', 'khk.kkkk.khk', 'khhkmmmmkhhk', '.khkmmmmkhk.', '..kommmmok..', '..kogmmgok..', '..koommook..', '...konnok...', '...knnnnk...', '...knkknk...', '....kmmk....', '....kmk.....'] },
   astro: { pal: { k: K, a: '#a02a10', b: '#ff7a2a', c: '#ffe080', w: '#ffffff' }, rows: ['bb.....bb...', '.cbb....cb..', '..ccb.kkkkk.', 'b..ckkabbbak', '.bbkabbccbbk', '..ckabccwcbk', '...kbbcwwcbk', 'b..kabccccbk', '.b.kaabbbbak', '....kaaabak.', '.b...kkkkk..', '..b.........'] },
   espada: { pal: { k: K, a: '#8a6a20', b: '#ffd070', c: '#ffffff', m: '#c8c8dc', w: '#6b4a2a' }, rows: ['.....kk.....', '....kwwk....', '....kwwk....', '.kkkkbbkkkk.', '.kbbbccbbbk.', '.kkkkmmkkkk.', '....kcmk....', '....kcmk....', 'b...kcmk...b', '.bb.kcmk.bb.', '...bbccbb...', '.abbbbbbbba.'] },
-  torreta: { pal: { k: K, a: '#4a4660', b: '#8a86a4', c: '#ffd040', w: '#ff7a2a' }, rows: ['............', '...kkkk.....', '..kbbbbkkkkk', '..kbccbbbbbw', '..kbccbaaaaw', '..kabbakkkkk', '...kkkk.....', '....kak.....', '...kbabk....', '..kbkakbk...', '.kbk.k.kbk..', '.kk.....kk..'] },
   avatar: { pal: { k: K, a: '#a06a10', b: '#ffc040', c: '#fff4c0' }, rows: ['....cccc....', '...c.kk.c...', '..c.kcck.c..', '....kcck....', '..kkkbbkkk..', '.kcbbccbbck.', 'kcbkbccbkbck', 'kbk.kbbk.kbk', 'kck.kbbk.kck', '.k.kbkkbk.k.', '...kbk.kbk..', '..aaaaaaaa..'] },
   noche: { pal: { k: K, a: '#1f7a64', b: '#46e09c', c: '#f2ebce', d: '#a89c7c' }, rows: ['..kkkk......', '.kbbkk...b..', 'kbbk........', 'kbbk..kkkk..', 'kbbbkkcccck.', '.kbbkckcckck', '..kkkccccccd', 'b....kckckk.', '..k..kdkdk..', '.kck.kkk.kck', 'kcdck.b.kcdc', 'aabaabbaabaa'] },
   arbol: { pal: { k: K, a: '#1f6a2e', b: '#5cc04a', c: '#c8ffa0', w: '#5e4226', v: '#86653a', g: '#4df08c' }, rows: ['...kkkkkk...', '..kbbcbbbk..', '.kbcbbabcbk.', 'kbbabbbbbabk', 'kabbbcbabbak', '.kaabwbwaak.', '..kkkwwkkk..', '....kwvk....', '....kgvk....', '...kwwvwk...', '.kkwkwvkwkk.', 'kwwk.kk.kwwk'] },
   potion: { pal: { k: K, a: '#900818', b: '#ff3050', c: '#ffc0c8', g: '#a8a0b0', w: '#6b4a2a' }, rows: ['....kkkk....', '....kwwk....', '....kggk....', '...kg..gk...', '..kgbbbbgk..', '.kgbbcbbbgk.', '.kgbcbbbbgk.', '.kgbbbbbagk.', '.kgabbbaagk.', '..kgaaaagk..', '...kkkkkk...'] },
 };
+// Antes de entrar a una partida, sus habilidades enseñan las pistolas.
+Object.assign(SKILL_ICONS, { shot: SKILL_ICONS.arma_pistolas, combo: SKILL_ICONS.combo_pistolas, swap: SKILL_ICONS.arma_escopeta });
 export function skillIcon(id) {
   const key = 'skill_' + id;
   if (!iconCache[key]) iconCache[key] = toURL(build(SKILL_ICONS[id].rows, SKILL_ICONS[id].pal));
@@ -515,7 +522,7 @@ export async function loadArt(base = 'assets/') {
       // Animaciones de jefes: ba_<sprite>_<animación> (por ejemplo ba_demonio_fly).
       const ba = name.match(/^ba_([a-z]+)_([a-z0-9]+)$/);
       if (ba) { ((SPR.banim[ba[1]] = SPR.banim[ba[1]] || {}))[ba[2]] = setFromFrames(cut(m)); continue; }
-      const mm = name.match(/^(player|centinela|gunner|monje|necromancer|druida|oso|lobo|bisonte)_(idle|walk|attack|special)$/);
+      const mm = name.match(/^(player|centinela|gunner(?:_escopeta|_franco)?|monje|necromancer|druida|oso|lobo|bisonte)_(idle|walk|attack|special|back)$/);
       if (mm) { (SPR.anim[mm[1]] = SPR.anim[mm[1]] || {})[mm[2]] = setFromFrames(cut(m)); continue; }
       if (SPR[name]) SPR[name] = setFromFrames(cut(m));
     }
