@@ -1,5 +1,5 @@
 // Punto de entrada: entrada, bucle principal, HUD y el campamento (hub).
-import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE, RIFT_DMG, ANCIENT_UNLOCK } from './config.js';
+import { RIFT_TIME, PROGRESS_GOAL, CLASSES, PYLONS, scale, FERVOR_PER_CHARGE, RIFT_DMG, ANCIENT_UNLOCK, MAX_LEVEL, lootLevel } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { Assault, ANCIENTS, ANCIENT_SLOTS, TORMENT_AFFIXES, tormentMods, tormentUnlocked } from './assault.js';
 import { Horde, HORDE, PASSIVES, MAX_LV } from './horda.js';
@@ -24,7 +24,7 @@ import { initSprites, loadArt, loadItemArt, itemIcon, itemIconOf, gemIcon, orbIc
 import { Camp } from './camp.js';
 import { STASH, ensureStash, slotCost, tabCost, buySlots, buyTab, moveItem } from './baul.js';
 import { talentPoints, spentPoints, rank, canLearn, learn, respecCost, TALENT_CAP, FORMS, specOf, branchesOf, branchPoints, chooseSpec } from './talents.js';
-import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, peekCharacter, isFirstRun, exportData, parseImport, applyImport } from './save.js';
+import { loadProfile, saveProfile, resetProfile, addXp, xpForLevel, maxed, peekCharacter, isFirstRun, exportData, parseImport, applyImport } from './save.js';
 import { PORTAL, gateIcon } from './portal.js';
 import { LifeOrb } from './esfera.js';
 import { NATIVO, alPulsarAtras, compartirArchivo } from './nativo.js';
@@ -173,7 +173,7 @@ function startRift(level, ancient = null, torment = 0, horde = false, node = nul
   dropParked(); // una partida nueva cierra el portal de la anterior
   const stats = computeStats(profile);
   const opts = {
-    level, stats, input, cls: profile.cls,
+    level, charLevel: profile.level, stats, input, cls: profile.cls,
     // ?bestiario=osario|colmena|abismo fuerza un bestiario (para probar); si no, cada grieta elige uno al azar.
     bestiary: params.get('bestiario'),
     ancient, torment,
@@ -303,6 +303,7 @@ function claimWaiting() {
 // y con `final` se pierde.
 function bank(run, final = false) {
   const who = run.owner, s = run.sum || (run.sum = { xp: 0, gained: 0, gold: 0, loot: [], orbs: [], maps: [], tablets: [], eggs: [], bag: 0, ready: 0 });
+  if (maxed(who)) run.xp = 0; // en el nivel máximo ya no se gana experiencia
   const xp = Math.round(run.xp);
   s.xp += xp; s.gained += addXp(who, xp); run.xp = 0;
   s.gold += run.gold; who.gold = (who.gold || 0) + run.gold; run.gold = 0;
@@ -358,7 +359,6 @@ function endRift(r) {
   if (r.assault) { endAssault(r); return; }
   if (r.atlas) { profile.runs++; endAtlas(r); return; }
   profile.runs++;
-  const gained = r.gained;
   let unlocked = 0;
   const wasOpen = ancientsOpen();
   if (r.completed && !r.failed) {
@@ -378,7 +378,7 @@ function endRift(r) {
     <div class="results-row"><span>Profundidad</span><b>${r.level}</b></div>
     <div class="results-row"><span>Tiempo</span><b>${clock(r.elapsed)}${r.completed && !r.failed ? ` (sobraron ${clock(r.timeLeft)})` : ''}</b></div>
     <div class="results-row"><span>Enemigos eliminados</span><b>${r.kills}</b></div>
-    <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
+    ${xpRow(r)}
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${legs ? ` (${legs} mítico${legs > 1 ? 's' : ''})` : ''}</b></div>
     ${orbsRow(r.orbs)}
@@ -458,7 +458,7 @@ function winAtlas(run) {
 }
 // Resumen de un nodo del Atlas, al caer, al abandonar o al salir por el portal tras completarlo.
 function endAtlas(r) {
-  const { tier, biomeId, used } = r.atlas, B = BIOMES[biomeId], { gained, opened } = r;
+  const { tier, biomeId, used } = r.atlas, B = BIOMES[biomeId], { opened } = r;
   const won = r.completed && !r.failed;
   saveProfile();
   const primals = r.loot.filter((i) => i.rarity === 'primigenio').length, uniq = r.loot.filter((i) => i.set).length;
@@ -469,7 +469,7 @@ function endAtlas(r) {
     <div class="results-row"><span>Mapa</span><b>T${tier} · Nivel ${r.level}${used ? ` · ${used} tabla${used > 1 ? 's' : ''}` : ''}</b></div>
     <div class="results-row"><span>Tiempo</span><b>${clock(r.elapsed)}</b></div>
     <div class="results-row"><span>Enemigos eliminados</span><b>${r.kills}</b></div>
-    <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
+    ${xpRow(r)}
     <div class="results-row"><span>Oro</span><b style="color:#ffd23a">+${fmt(r.gold || 0)}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}${prized ? ` (${prized})` : ''}</b></div>
     ${orbsRow(r.orbs)}
@@ -485,6 +485,11 @@ function endAtlas(r) {
   $('results').classList.remove('hidden');
   $('btn-town').onclick = leaveRun;
   $('btn-next').onclick = () => { leaveRun(); openPanel('atlas'); };
+}
+// Experiencia ganada y niveles subidos, o que ya no quedan más.
+function xpRow({ xp, gained }) {
+  const up = gained ? ` · ¡${gained} nivel${gained > 1 ? 'es' : ''}!` : '', top = maxed(profile);
+  return `<div class="results-row"><span>Experiencia</span><b>${top && !xp ? '' : `+${fmt(xp)}${up}`}${top ? `${xp ? ' · ' : ''}Nivel máximo (${MAX_LEVEL})` : ''}</b></div>`;
 }
 // Mapas recogidos en una partida.
 function mapsRow(list) {
@@ -503,7 +508,6 @@ function tabletsRow(list) {
 }
 // Final de la Horda: siempre se cobra lo ganado y se guarda el récord de la clase.
 function endHorde(r) {
-  const gained = r.gained;
   profile.rough = (profile.rough || 0) + r.rough;
   const old = profile.horde || { time: 0, kills: 0, runs: 0 }, time = Math.floor(r.elapsed);
   const record = time > old.time;
@@ -516,7 +520,7 @@ function endHorde(r) {
     <div class="horde-build">${buildIcons(r.horde.build)}</div>
     <div class="results-row"><span>Nivel alcanzado</span><b>${r.horde.level}</b></div>
     <div class="results-row"><span>Enemigos eliminados</span><b>${r.kills}</b></div>
-    <div class="results-row"><span>Experiencia</span><b>+${fmt(r.xp)}${gained ? ` · ¡${gained} rango${gained > 1 ? 's' : ''} de Ascensión!` : ''}</b></div>
+    ${xpRow(r)}
     <div class="results-row"><span>Gemas en bruto</span><b class="rough">+${r.rough}${roughIcon()}</b></div>
     <div class="results-row"><span>Objetos</span><b>${r.loot.length}</b></div>
     ${orbsRow(r.orbs)}
@@ -589,10 +593,11 @@ const atlasOpen = () => !!MAPAS_LIBRES || ancientsOpen();
 // El Atlas se abre a la vez que el Asalto. La primera vez trae un mapa T1 de regalo.
 const ensureAtlas = () => profile.atlas || (profile.atlas = newAtlas());
 
-// Nivel de los antiguos: 3 por encima de la mayor profundidad que el personaje ha sellado.
+// Nivel de los antiguos: 3 por encima de la mayor profundidad que el personaje ha sellado, hasta MAX_LEVEL.
+// Desde ahí la dificultad sube solo con el Tormento.
 function assaultLevel() {
   const sealed = Object.keys(profile.best || {}).map(Number).filter((n) => n > 0);
-  return Math.max(0, ...sealed) + 3;
+  return Math.min(MAX_LEVEL, Math.max(0, ...sealed) + 3);
 }
 
 function togglePause() {
@@ -756,7 +761,7 @@ function updateHud() {
 // Vida y experiencia en la esfera de la esquina.
 function updateOrb(dt) {
   const r = rift, p = r.player, hp = p.dead ? 0 : p.hp;
-  orb.update(dt, hp / p.maxHp, r.horde ? r.exp / HORDE.need(r.lv) : (profile.xp + r.xp) / xpForLevel(profile.level));
+  orb.update(dt, hp / p.maxHp, r.horde ? r.exp / HORDE.need(r.lv) : maxed(profile) ? 1 : (profile.xp + r.xp) / xpForLevel(profile.level));
   const put = (el, text) => { if (el.textContent !== text) el.textContent = text; };
   put(lifeText, `${touchMode ? '♥\uFE0E ' : ''}${fmt(hp)} / ${fmt(p.maxHp)}`);
   // Centinela: el daño que da ahora mismo la Furia de sangre, sobre la esfera.
@@ -846,7 +851,7 @@ function renderTalents() {
       <span>Puntos de talento: <b>${spentPoints(profile)}/${total}</b>${free ? ` <span style="color:#ffd23a">(${free} libres)</span>` : ''}</span>
       <button id="tal-reset" ${inRun() || !spentPoints(profile) || profile.gold < cost ? 'disabled' : ''}>Reiniciar (${fmt(cost)} oro)</button>
     </div>
-    <div class="muted" style="margin-bottom:8px">Ganas 1 punto por rango de Ascensión (desde el 2, máximo ${TALENT_CAP}). Cada nodo pide al menos 1 punto en el anterior.${inRun() ? ' Reiniciar los talentos y cambiar de forma animal solo se puede en el campamento.' : ''}</div>
+    <div class="muted" style="margin-bottom:8px">Ganas 1 punto por nivel (desde el 2, máximo ${TALENT_CAP}). Cada nodo pide al menos 1 punto en el anterior.${inRun() ? ' Reiniciar los talentos y cambiar de forma animal solo se puede en el campamento.' : ''}</div>
     ${fb ? `<div class="forms">${Object.entries(FORMS).map(([k, f]) => `<button class="${k === fb.id ? 'on' : ''}" data-form="${k}" ${k !== fb.id && (inRun() || perBranch(fb)) ? 'disabled' : ''} style="--bc:${f.color}"><img class="icon-img" src="${skillIcon(`form_${k}`)}" alt=""><b>${f.name}</b></button>`).join('')}</div>
     <div class="muted" style="margin-bottom:8px">${FORMS[fb.id].text}<br>${perBranch(fb) ? 'Para cambiar de forma, reinicia los talentos.' : 'Elige tu forma animal: solo puedes tener una. Cambiarla es gratis mientras no tengas puntos en su rama.'}</div>` : ''}
     <div class="tabs tal-branches">${branches.map((br, i) => `<button class="tab ${br === b ? 'on' : ''}" data-branch="${i}" style="--bc:${br.color}">${br.name} <span class="muted">${perBranch(br)}</span></button>`).join('')}</div>
@@ -873,7 +878,7 @@ function renderHub() {
   const pts = profile.unspent;
   const charTabs = `<div class="tabs"><button class="tab ${charTab === 'stats' ? 'on' : ''}" data-ctab="stats">Estadísticas${pts ? ' •' : ''}</button><button class="tab ${charTab === 'talentos' ? 'on' : ''}" data-ctab="talentos">Talentos${freeTalents() > 0 ? ' •' : ''}</button></div>`;
   $('hub-left').innerHTML = charTabs + (charTab === 'talentos' ? renderTalents() : `
-    <div class="muted">${CLASSES[profile.cls].name} · Rango de Ascensión ${profile.level} · XP ${fmt(profile.xp)}/${fmt(xpForLevel(profile.level))}</div>
+    <div class="muted">${CLASSES[profile.cls].name} · Nivel ${profile.level}${maxed(profile) ? ' (máximo)' : ` · XP ${fmt(profile.xp)}/${fmt(xpForLevel(profile.level))}`}</div>
     <div class="char-cols"><div>
     <h3>Daño por segundo (${skillsOf()[0].name})</h3>
     <div class="big-dps">${fmt(st.dps)}</div>
@@ -944,7 +949,7 @@ function renderHub() {
         <img class="icon-img" src="${spriteURL(sprName(k))}" alt="">
         <b>${c.name}</b><span>${c.role}</span>
         <span class="muted cdesc">${c.desc}</span>
-        <span>${(() => { const ch = peekCharacter(k); return ch ? `Rango ${ch.level} · Prof. ${ch.maxLevel}` : 'Nueva'; })()}</span>
+        <span>${(() => { const ch = peekCharacter(k); return ch ? `Nivel ${ch.level} · Prof. ${ch.maxLevel}` : 'Nueva'; })()}</span>
       </button>`).join('')}</div>
     <div style="margin-bottom:10px"></div>
     <h3></h3><button id="btn-reset" class="danger" style="font-size:12px;padding:4px 10px">Borrar progreso de esta clase</button>
@@ -986,7 +991,7 @@ function renderHub() {
     <div class="gr-info center">
       Vida de criaturas: <b>x${scale.hp(L).toFixed(1)}</b> · Daño de criaturas: <b>x${(scale.dmg(L) * RIFT_DMG).toFixed(1)}</b><br>
       Profundidad máxima: <b>${profile.maxLevel}</b>${best ? ` · Mejor tiempo: <b>${clock(best)}</b>` : ''}<br>
-      Tiempo límite: <b>${clock(RIFT_TIME)}</b>
+      Botín de nivel <b>${lootLevel(profile.level, L)}</b> · Tiempo límite: <b>${clock(RIFT_TIME)}</b>
     </div>
     <div class="center" style="margin-top:18px"><button id="btn-start" class="primary">Abrir la grieta</button></div>
     <div class="keys">
@@ -1161,7 +1166,7 @@ let importState = {}; // { next: partida leída y a la espera de confirmar, erro
 
 function renderOptions() {
   const { next, error } = importState;
-  const sum = (ch) => (ch ? `Rango ${ch.level} · Prof. ${ch.maxLevel} · ${fmt(ch.gold)} oro` : '—');
+  const sum = (ch) => (ch ? `Nivel ${ch.level} · Prof. ${ch.maxLevel} · ${fmt(ch.gold)} oro` : '—');
   $('hub-options').innerHTML = next ? `
     <h3>Importar progreso</h3>
     <div class="gr-info">${firstRun ? 'Se cargará esta partida:' : 'Esto reemplaza el progreso de <b>todas</b> las clases de este dispositivo y no se puede deshacer.'}</div>
@@ -1215,7 +1220,7 @@ function confirmImport() {
   if (camp) camp.cls = profile.cls;
   if (touchMode) buildTouch();
   closePanel();
-  toast(`Progreso importado. Juegas con ${CLASSES[profile.cls].name}, rango ${profile.level}.`);
+  toast(`Progreso importado. Juegas con ${CLASSES[profile.cls].name}, nivel ${profile.level}.`);
 }
 
 // En el celular se abre el menú de compartir si acepta el archivo; si no, se descarga.
@@ -1266,7 +1271,7 @@ function renderHorde() {
       Cada minuto llega un élite con un <b style="color:#ffd040">cofre</b>, y cada cinco, un Heraldo.<br>
       Un arma de nivel 5 <b style="color:#ffd040">evoluciona</b> al abrir un cofre si tienes el pasivo que pide.<br>
       Aquí no hay oro: ganas <b style="color:#90d0ff">gemas en bruto</b>${roughIcon()} para comprar gemas al Joyero, al norte del campamento.<br>
-      La experiencia y el botín son para tu personaje, al nivel de tu profundidad (${profile.maxLevel}).
+      La experiencia es la de tu profundidad máxima (${profile.maxLevel}) y el botín cae a nivel ${lootLevel(profile.level, profile.maxLevel)}.
     </div>`;
   $('btn-horde').onclick = startHorde;
 }
@@ -1480,7 +1485,8 @@ function renderAssault() {
   }).join('');
   $('hub-center').innerHTML = `
     <div class="gr-info center">Tras el portal esperan los antiguos, más grandes y más crueles que los Heraldos. Ellos guardan los objetos <b style="color:${RARITY.primigenio.color}">primigenios</b> y los <b style="color:${RARITY.unico.color}">únicos</b>, que también se encuentran en el Atlas.</div>
-    <div class="gr-info center" style="margin:6px 0 10px">Nivel de los antiguos: <b>${L}</b> <span class="muted">(tu mayor profundidad sellada +3)</span> · Sin límite de tiempo</div>
+    <div class="gr-info center" style="margin:6px 0 10px">Nivel de los antiguos: <b>${L}</b> <span class="muted">(tu mayor profundidad sellada +3, máximo ${MAX_LEVEL})</span> · Sin límite de tiempo</div>
+    <div class="gr-info center">Botín de nivel <b>${lootLevel(profile.level, L + M.levels)}</b></div>
     ${tormentPanel(T, M, maxT)}
     <div class="ancient-list">${cards}</div>`;
   for (const b of document.querySelectorAll('[data-ancient]')) b.onclick = () => startRift(L, b.dataset.ancient, T);
@@ -1536,7 +1542,7 @@ function tormentPanel(T, M, maxT) {
     <div class="gr-info center muted">${maxT ? `Desbloqueado hasta Tormento ${maxT} · vence a un antiguo en Tormento ${maxT} para abrir el Tormento ${maxT + 1}` : 'Vence a un antiguo para desbloquear el Tormento 1'}</div>
     <div class="gr-info center">Objeto <b style="color:${RARITY.unico.color}">Único</b> de cualquier ranura: <b>${Math.round(UNIQUE_CHANCE(T) * 100)}%</b></div>
     ${T ? `<div class="gr-info center">Antiguo: <b>x${M.hp.toFixed(1)}</b> vida · <b>x${M.dmg.toFixed(1)}</b> daño · <b>${M.affixes}</b> afijo${M.affixes > 1 ? 's' : ''} al azar</div>
-    <div class="gr-info center">Botín: objetos de nivel <b>+${M.ilvl}</b> · más primigenios y Susurros · <b>${pct(M.reward)}</b> oro${extras.length ? ` · <b style="color:${RARITY.primigenio.color}">${extras.join(', ')}</b>` : ''}</div>
+    <div class="gr-info center">Dificultad <b>${assaultLevel() + M.levels}</b> · Botín: más primigenios y Susurros · <b>${pct(M.reward)}</b> oro${extras.length ? ` · <b style="color:${RARITY.primigenio.color}">${extras.join(', ')}</b>` : ''}</div>
     <div class="gr-info center muted">Afijos posibles: ${aff}</div>`
     : '<div class="gr-info center muted">Sube el Tormento cuando tu equipo supere a los antiguos: más vida, más daño y afijos al azar, a cambio de mejor botín.</div>'}
   </div>`;

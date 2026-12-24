@@ -1,5 +1,5 @@
 // Generación de objetos, afijos, poderes legendarios y cálculo de estadísticas.
-import { scale, CLASSES } from './config.js';
+import { scale, CLASSES, MAX_LEVEL } from './config.js';
 import { tr, specOf } from './talents.js';
 import { rollSocket, activeGems, validGem } from './gemas.js';
 import { activePet, petBonus, PETS } from './mascotas.js';
@@ -257,7 +257,8 @@ export const effMax = (it) => Math.round(it.max * baseMult(it));
 export const effArmor = (it) => Math.round((it.baseArmor || 0) * baseMult(it));
 
 const RARITY_COST = { comun: 0.6, magico: 1, raro: 1.6, mitico: 3, unico: 3.5, primigenio: 4.5 };
-export const goldScale = (L) => Math.pow(1.15, L - 1);
+// Desde MAX_LEVEL los precios del equipo se detienen, así que el oro pasa a crecer un 2% lineal.
+export const goldScale = (L) => Math.pow(1.15, Math.min(L, MAX_LEVEL) - 1) * (1 + 0.02 * Math.max(0, L - MAX_LEVEL));
 export function upgradeCost(it) {
   const n = (it.up || 0) + 1;
   return Math.round(40 * Math.pow(n, 1.7) * RARITY_COST[it.rarity] * scale.item(it.ilvl));
@@ -310,12 +311,23 @@ export function unsealPrimal(it) {
   return it.affixes.length - 1;
 }
 
+// Baja a MAX_LEVEL un objeto guardado de cuando el equipo no tenía tope: su daño, armadura y atributos que
+// crecen con el nivel quedan como si hubiera caído a ese nivel. origin recuerda el nivel con el que cayó.
+export function capItem(it) {
+  if (!it || it.ilvl <= MAX_LEVEL) return;
+  const k = Math.pow(1.12, MAX_LEVEL - it.ilvl);
+  it.origin = it.ilvl;
+  it.ilvl = MAX_LEVEL;
+  for (const key of ['min', 'max', 'baseArmor']) if (it[key]) it[key] = Math.max(1, Math.round(it[key] * k));
+  for (const a of it.affixes || []) if (AFFIXES.find((x) => x.id === a.id)?.scaled) a.v = Math.max(1, Math.round(a.v * k));
+}
+
 // ¿El objeto está bien formado? Se usa al importar una partida: un objeto roto dejaría el juego sin abrir.
 export function validItem(it) {
   const num = (v) => Number.isFinite(v) && v >= 0;
   const opt = (v) => v === undefined || num(v);
   if (!it || typeof it !== 'object' || !num(it.id) || !num(it.ilvl) || typeof it.name !== 'string') return false;
-  if (!Object.hasOwn(SLOTS, it.slot) || !Object.hasOwn(RARITY, it.rarity) || !opt(it.up) || !opt(it.baseArmor)) return false;
+  if (!Object.hasOwn(SLOTS, it.slot) || !Object.hasOwn(RARITY, it.rarity) || !opt(it.up) || !opt(it.baseArmor) || !opt(it.origin)) return false;
   if (it.slot === 'arma' && !((it.cls === undefined || Object.hasOwn(CLASSES, it.cls)) && num(it.min) && num(it.max))) return false;
   if ((it.rarity === 'unico') !== (it.set !== undefined) || (it.set !== undefined && !validSet(it.set))) return false;
   if (it.power && !Object.hasOwn(POWERS, it.power)) return false;

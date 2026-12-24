@@ -1,7 +1,7 @@
 // Asalto a los antiguos: combate contra un jefe antiguo en una arena circular.
 // Es una Rift sin reloj, sin criaturas ni altares: solo el antiguo y sus mecánicas por barra de vida.
 // Cada antiguo suelta objetos de una sola ranura, de todas las rarezas, con probabilidad de primigenio.
-import { TILE, MAP_W, MAP_H, scale, LEECH } from './config.js';
+import { TILE, MAP_W, MAP_H, scale, LEECH, MAX_LEVEL, DMG_STEP } from './config.js';
 import { Rift, fmt } from './rift.js';
 import { generateArena } from './map.js';
 import { assaultLoot, assaultOrbs, makeUnique, UNIQUE_CHANCE, UNIQUE_ORB_CHANCE } from './loot.js';
@@ -61,12 +61,12 @@ export const ANCIENTS = {
 // Capas de dificultad que el jugador elige antes de desafiar a un antiguo, para que siga siendo un reto
 // cuando su equipo ya supera el nivel del asalto. Cada Tormento sube la vida y el daño del antiguo,
 // le da afijos al azar y mejora el botín (ver tormentMods y assaultLoot/assaultOrbs en loot.js).
-// No hay tope: cada Tormento sube la vida del antiguo un 16% compuesto (x4.4 en T10, x19 en T20) y su
-// daño un 21% (x6.7 en T10, x45 en T20), más rápido que el equipo que cae con nivel de objeto +T (12%
-// compuesto), para que cada nivel se note aunque te equipes con su botín. La vida sube menos que el
-// daño para que el combate no se alargue demasiado.
-export const TORMENT_HP_STEP = 1.16;
-export const TORMENT_DMG_STEP = 1.21;
+// No hay tope: cada Tormento cuenta como TORMENT_LEVELS niveles de dificultad y sube la vida del antiguo un 10%
+// compuesto (x2.6 en T10, x6.7 en T20) y su daño un 6% (x1.8 en T10, x3.2 en T20), lo mismo que crece el resto
+// del contenido en esos niveles desde la dificultad MAX_LEVEL (ver scale en config.js).
+export const TORMENT_LEVELS = 2;
+export const TORMENT_HP_STEP = 1.1;
+export const TORMENT_DMG_STEP = 1.06;
 // Tormento más alto disponible: como la profundidad de las grietas, vencer a cualquier antiguo
 // en un Tormento abre el siguiente. best: récord por antiguo (profile.tormentBest).
 export function tormentUnlocked(best = {}) {
@@ -77,7 +77,7 @@ export function tormentMods(t) {
     hp: Math.pow(TORMENT_HP_STEP, t), // vida del antiguo
     dmg: Math.pow(TORMENT_DMG_STEP, t), // daño del antiguo
     affixes: t <= 0 ? 0 : t <= 2 ? 1 : t <= 5 ? 2 : 3, // afijos al azar en cada combate
-    ilvl: t, // niveles de objeto por encima del nivel del asalto
+    levels: TORMENT_LEVELS * t, // dificultad por encima del nivel del asalto
     reward: 1 + 0.2 * t, // oro (los antiguos no dan experiencia)
   };
 }
@@ -132,11 +132,9 @@ export class Assault extends Rift {
   }
 
   // El antiguo y su escolta no llevan el extra de las grietas, pero su daño crece un 12% por nivel
-  // (como la vida y la armadura del equipo) en vez del 11% de scale.dmg, para que no se queden
-  // atrás en profundidades altas (x1.6 en el nivel 53).
-  enemyDmgMult() { return Math.pow(1.12 / 1.11, this.L - 1); }
-  // Cada Tormento cuenta como un nivel más para la armadura: el botín ya cae con ese nivel de objeto.
-  armorLevel() { return this.L + this.torment; }
+  // (como la vida y la armadura del equipo) en vez del 13% de scale.dmg.
+  enemyDmgMult() { return Math.pow(1.12 / DMG_STEP, Math.min(this.L, MAX_LEVEL) - 1); }
+  difficulty() { return this.L + this.tMods.levels; }
   leechRule() { return LEECH.assault; }
 
   // ---------- Arena ----------
@@ -1031,8 +1029,8 @@ export class Assault extends Rift {
       this.kills++;
       const look = this.spriteFor(m);
       this.effects.push({ kind: 'corpse', set: look.set, scale: look.scale, x: m.x, y: m.y + m.r * 0.6, flip: this.player.x < m.x, t: 1.2, max: 1.2 });
-      const items = assaultLoot(this.A.slot, this.L + this.tMods.ilvl, this.cls, this.A.primalNames, this.torment);
-      if (Math.random() < UNIQUE_CHANCE(this.torment)) items.push(makeUnique(this.L + this.tMods.ilvl, this.cls));
+      const items = assaultLoot(this.A.slot, this.itemLevel(), this.cls, this.A.primalNames, this.torment);
+      if (Math.random() < UNIQUE_CHANCE(this.torment)) items.push(makeUnique(this.itemLevel(), this.cls));
       items.forEach((it, i) => {
         const a = (i / items.length) * Math.PI * 2, pos = this.clampIn(m.x + Math.cos(a) * 80, m.y + Math.sin(a) * 60, 30);
         this.drops.push({ kind: 'item', item: it, x: pos.x, y: pos.y, bob: Math.random() * 6 });

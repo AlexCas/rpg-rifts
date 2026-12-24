@@ -241,8 +241,8 @@ export class AtlasNode extends Rift {
     if (m.pillar) this.pillarKill(m);
     if (m.atlasBoss) {
       const at = () => [m.x + rand(-70, 70), m.y + rand(-60, 60)], drop = (item) => { let [x, y] = at(); if (this.wallAt(x, y)) { x = m.x; y = m.y; } this.drops.push({ kind: 'item', item, x, y, bob: Math.random() * 6 }); };
-      if (Math.random() < nodeUnique(this.tier, this.tab.unique)) drop(makeUnique(this.L, this.cls));
-      if (Math.random() < nodePrimal(this.tier)) drop(makeItem(pick(Object.keys(SLOTS)), this.L, 'primigenio', this.cls));
+      if (Math.random() < nodeUnique(this.tier, this.tab.unique)) drop(makeUnique(this.itemLevel(), this.cls));
+      if (Math.random() < nodePrimal(this.tier)) drop(makeItem(pick(Object.keys(SLOTS)), this.itemLevel(), 'primigenio', this.cls));
       this.dropMaps(m, ATLAS.bossMapRolls);
     }
     super.killMonster(m);

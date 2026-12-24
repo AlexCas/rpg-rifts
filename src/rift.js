@@ -1,7 +1,7 @@
 // Simulación y renderizado de una grieta.
 import {
   TILE, MAP_W, MAP_H, RIFT_TIME, PROGRESS_GOAL, PROGRESS_PLACED, MOB_DENSITY,
-  scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, ELITE_HP, PACK_ELITE_HP, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE, RIFT_DMG, LEECH,
+  scale, MONSTERS, BESTIARIES, ELITE_AFFIXES, ELITE_HP, PACK_ELITE_HP, PYLONS, CLASSES, FERVOR_MAX, FERVOR_PER_CHARGE, RIFT_DMG, LEECH, MAX_LEVEL, lootLevel,
 } from './config.js';
 import { generateMap } from './map.js';
 import { rollItem, armorReduction, RARITY, isPrized, goldScale, ORBS, rollOrbDrop, rollOrbWeighted } from './loot.js';
@@ -24,8 +24,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const STRIKES = new Set(['slam', 'charge', 'fosa', 'barrido', 'escarcha']);
 
 export class Rift {
-  constructor({ level, stats, cls = 'arcanista', bestiary, biome = null, input, onEnd, onWin, onLoot, onMessage }) {
+  constructor({ level, charLevel = MAX_LEVEL, stats, cls = 'arcanista', bestiary, biome = null, input, onEnd, onWin, onLoot, onMessage }) {
     this.L = level;
+    this.charLevel = charLevel; // nivel del personaje: decide el del botín
     // Bestiario de esta grieta: solo cambia el aspecto y la forma de atacar, no la dificultad.
     this.bestiaryId = BESTIARIES[bestiary] ? bestiary : pick(Object.keys(BESTIARIES));
     this.bestiary = biome || BESTIARIES[this.bestiaryId]; // biome: bioma del Atlas, con la misma forma
@@ -103,8 +104,10 @@ export class Rift {
   // Puntos de extensión (el Asalto a los antiguos los sustituye).
   // Multiplicador de daño de las criaturas y el Heraldo de esta grieta.
   enemyDmgMult() { return RIFT_DMG; }
-  // Nivel con el que se mide la armadura del jugador (ver armorReduction).
-  armorLevel() { return this.L; }
+  // Dificultad del contenido, en una misma escala para grietas, mapas y antiguos.
+  difficulty() { return this.L; }
+  // Nivel del equipo que cae aquí.
+  itemLevel() { return lootLevel(this.charLevel, this.difficulty()); }
   // Robo de vida: cuánto rinde y tope por segundo (fracción de la vida máxima).
   leechRule() { return LEECH.rift; }
   makeMap() { return generateMap(); }
@@ -1136,7 +1139,7 @@ export class Rift {
     this.drops.push({ kind: 'map', t, x, y, bob: Math.random() * 6 });
   }
   dropItem(x, y, bonus) {
-    const it = rollItem(this.L, bonus, this.cls);
+    const it = rollItem(this.itemLevel(), bonus, this.cls);
     if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
     this.drops.push({ kind: 'item', item: it, x, y, bob: Math.random() * 6 });
   }
@@ -1208,7 +1211,7 @@ export class Rift {
     }
     // Mantra (Monje): +50% de armadura y 30% menos de daño mientras dura.
     const mantra = this.cls === 'monje' && p.buffs.fury > 0;
-    let d = amount * (1 - armorReduction(this.st.armor * (mantra ? 1.5 : 1), this.armorLevel()));
+    let d = amount * (1 - armorReduction(this.st.armor * (mantra ? 1.5 : 1), this.L));
     if (this.st.powers.has('caparazon') && p.hp < p.maxHp * 0.5) d *= 0.65;
     if ((this.cls === 'centinela' || mantra) && p.buffs.fury > 0) d *= 0.7;
     // Bloqueo (z4)

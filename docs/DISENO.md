@@ -8,7 +8,7 @@ ARPG web de descensos contra reloj: entrar a una grieta de la profundidad elegid
 - **Los Velados**: humanos que cruzaron el Velo y volvieron cambiados; pueden entrar en las grietas sin perderse. El personaje jugable es una **arcanista** de este linaje.
 - **El campamento**: base de los Velados sobre las grietas.
 - **Heraldo de la Grieta**: el coloso que custodia cada grieta (Vorgath, Mirelda, Skarn, Ulvash, Tessmor, Ozzkar).
-- **Ascensión**: progresión infinita; cada rango da un punto en Furia, Vitalidad, Precisión o Letalidad.
+- **Ascensión**: cada nivel del personaje, hasta el 80, da un punto en Furia, Vitalidad, Precisión o Letalidad. Lo que no tiene fin es el contenido.
 
 ## Glosario de nombres propios
 
@@ -16,7 +16,7 @@ ARPG web de descensos contra reloj: entrar a una grieta de la profundidad elegid
 |---|---|
 | Modo principal / nivel | Grieta · Profundidad N |
 | Jefe final | Heraldo de la Grieta |
-| Progresión infinita | Rangos y puntos de Ascensión |
+| Progresión del personaje | Nivel (máximo 80) y puntos de Ascensión |
 | Potenciadores temporales | Altares de Ira, Viento, Égida y Tormenta |
 | Rarezas | Común, Encantado, Excepcional, Mítico, Único, Primigenio |
 | Sets de Únicos | Colmillo de Umbra, Vigilia de los Velados, Viento del Umbral, Coro de las Grietas |
@@ -99,7 +99,7 @@ Un jugador humano que esquiva rinde bastante mejor, pero el muro aparece donde d
 
 ## Talentos
 
-Cada clase tiene 3 ramas de 6 nodos encadenados (Personaje → Talentos). Se gana 1 punto por rango de Ascensión desde el 2, con un máximo de 30, así que no se puede completar todo: hay que elegir. Los nodos 3 y 6 de cada rama (◆) cambian cómo funciona una habilidad. Reiniciar los talentos cuesta oro y el precio sube con el rango.
+Cada clase tiene 3 ramas de 6 nodos encadenados (Personaje → Talentos). Se gana 1 punto por nivel desde el 2, con un máximo de 30, así que no se puede completar todo: hay que elegir. Los nodos 3 y 6 de cada rama (◆) cambian cómo funciona una habilidad. Reiniciar los talentos cuesta oro y el precio sube con el rango.
 
 - Arcanista: Ascuas (Lluvia de Ascuas, quemaduras, suelo ardiendo, cometas), Escarcha (Anillo Gélido, ralentizar, escudo de hielo, esquirlas) y Velo (velocidad de ataque, doble Paso del Velo, saetas que rebotan).
 - Centinela: Acero (Tajo y Torbellino, onda en el tercer tajo, danza de acero), Bastión (armadura, vida, espinas, Cosecha Roja, no morir durante Juramento) y Sangre (curación, más Furia de sangre, Embestida que se recarga al matar, berserker).
