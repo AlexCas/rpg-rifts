@@ -28,14 +28,24 @@ export const LEECH = {
   assault: { mult: 0.5, cap: 0.01 },
 };
 
-// Escalado por profundidad de la grieta (L). La vida crece más rápido que el equipo,
+// Nivel máximo del personaje y de su equipo. El contenido (grietas, mapas y Tormentos) no tiene tope.
+export const MAX_LEVEL = 80;
+// El equipo cae al nivel del personaje, pero como mucho estos niveles por encima de la dificultad del contenido.
+export const LOOT_AHEAD = 10;
+export const lootLevel = (charLevel, difficulty) => Math.min(MAX_LEVEL, charLevel, difficulty + LOOT_AHEAD);
+
+// Crecimiento compuesto: `a` por nivel hasta MAX_LEVEL y `b` por nivel desde ahí, donde el equipo ya no crece.
+const grow = (L, a, b) => Math.pow(a, Math.min(L, MAX_LEVEL) - 1) * Math.pow(b, Math.max(0, L - MAX_LEVEL));
+export const DMG_STEP = 1.13;
+// Escalado por dificultad del contenido (L). La vida crece más rápido que el equipo,
 // lo que crea un "muro" natural que el jugador empuja optimizando su build.
 export const scale = {
-  hp: (L) => Math.pow(1.17, L - 1),
-  // El daño crece al mismo ritmo que la vida y armadura del equipo, para que la defensa no se dispare.
-  // ENEMY_DMG sube el daño de todas las criaturas y jefes por igual.
-  dmg: (L) => ENEMY_DMG * Math.pow(1.11, L - 1),
-  item: (L) => Math.pow(1.12, L - 1),
+  hp: (L) => grow(L, 1.17, 1.05),
+  // El daño crece algo más que la vida y armadura del equipo (12%), porque los atributos, las mejoras y los
+  // talentos también suben la defensa. ENEMY_DMG sube el daño de todas las criaturas y jefes por igual.
+  dmg: (L) => ENEMY_DMG * grow(L, DMG_STEP, 1.03),
+  // Equipo, y con él la armadura y los precios: se detiene en MAX_LEVEL.
+  item: (L) => grow(L, 1.12, 1),
   xp: (L) => 1 + 0.25 * (L - 1),
 };
 

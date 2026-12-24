@@ -1,7 +1,7 @@
 // Persistencia en localStorage. Cada clase tiene su propio personaje: nivel, Ascensión,
 // profundidad desbloqueada, mejores tiempos, equipo e inventario. Nada se comparte.
-import { starterGear, validItem, PARAGON } from './loot.js';
-import { CLASSES } from './config.js';
+import { starterGear, validItem, capItem, PARAGON } from './loot.js';
+import { CLASSES, MAX_LEVEL, scale } from './config.js';
 import { FORMS } from './talents.js';
 import { parseGemKey } from './gemas.js';
 import { validAtlas } from './atlasmapa.js';
@@ -10,6 +10,8 @@ import { validStash, stashItems } from './baul.js';
 import { respaldarPartida } from './nativo.js';
 
 const KEY = 'rpg-rifts-profile-v1';
+// Versión del balance de la partida guardada: 5 = nivel máximo 80 (ver capCharacter).
+const BALANCE = 5;
 let root = null;
 
 // ¿Es la primera vez que se abre el juego en este navegador? (no hay partida guardada)
@@ -41,7 +43,7 @@ export function newCharacter(cls) {
 }
 
 function newRoot() {
-  return { version: 2, balance: 4, active: 'arcanista', chars: {} };
+  return { version: 2, balance: BALANCE, active: 'arcanista', chars: {} };
 }
 
 // Ajustes a objetos guardados por versiones anteriores.
@@ -58,6 +60,21 @@ function fixItems(items, balance) {
   }
 }
 
+const allItems = (ch) => [...ch.inventory, ...Object.values(ch.equipped), ...((ch.pets && ch.pets.bag) || []), ...stashItems(ch.stash)];
+
+// Pasa un personaje de antes del nivel máximo. El equipo caía al nivel de la profundidad y ahora cae al del
+// personaje, así que el nivel sube hasta su profundidad máxima (tope MAX_LEVEL) y recibe los puntos que falten.
+function capCharacter(ch) {
+  const old = ch.level || 1, level = Math.min(MAX_LEVEL, Math.max(old, ch.maxLevel || 1));
+  // La experiencia hacia el siguiente nivel conserva su proporción con la curva nueva.
+  const part = level === old && level < MAX_LEVEL ? Math.min(0.99, (ch.xp || 0) / Math.round(120 * Math.pow(1.15, old - 1))) : 0;
+  ch.level = level;
+  ch.xp = Math.floor(part * xpForLevel(level));
+  const spent = Object.values(ch.paragon).reduce((a, b) => a + b, 0);
+  if (spent > level - 1) { for (const k of Object.keys(ch.paragon)) ch.paragon[k] = 0; ch.unspent = level - 1; } else ch.unspent = level - 1 - spent;
+  for (const it of allItems(ch)) capItem(it);
+}
+
 // Lleva una partida guardada por cualquier versión al formato actual. Devuelve null si no es una partida.
 function migrate(p) {
   if (p && p.version === 1) {
@@ -67,15 +84,17 @@ function migrate(p) {
     const ch = { ...newCharacter(cls), ...p, cls };
     delete ch.version; delete ch.balance;
     for (const it of [...ch.inventory, ...Object.values(ch.equipped)]) if (it && it.slot === 'arma' && !it.cls) it.cls = cls;
-    return { version: 2, balance: 4, active: cls, chars: { [cls]: ch } };
+    capCharacter(ch);
+    return { version: 2, balance: BALANCE, active: cls, chars: { [cls]: ch } };
   }
   if (p && p.version === 2 && p.chars) {
     for (const ch of Object.values(p.chars)) {
       ch.gold = ch.gold || 0; ch.talents = ch.talents || {}; ch.orbs = ch.orbs || {};
       ch.rough = ch.rough || 0; ch.gems = ch.gems || {};
-      fixItems([...ch.inventory, ...Object.values(ch.equipped), ...((ch.pets && ch.pets.bag) || []), ...stashItems(ch.stash)], p.balance);
+      fixItems(allItems(ch), p.balance);
+      if (!(p.balance >= 5)) capCharacter(ch);
     }
-    p.balance = 4;
+    p.balance = BALANCE;
     return p;
   }
   return null;
@@ -142,7 +161,7 @@ function clean(v) {
 function validCharacter(ch, cls) {
   const num = (v, min = 0) => Number.isFinite(v) && v >= min;
   const nums = (o) => o === undefined || (o && typeof o === 'object' && !Array.isArray(o) && Object.values(o).every((v) => num(v)));
-  return ch.cls === cls && num(ch.level, 1) && num(ch.maxLevel, 1) && num(ch.xp) && num(ch.unspent) && num(ch.gold) && num(ch.runs)
+  return ch.cls === cls && num(ch.level, 1) && ch.level <= MAX_LEVEL && num(ch.maxLevel, 1) && num(ch.xp) && num(ch.unspent) && num(ch.gold) && num(ch.runs)
     && ch.paragon && Object.keys(PARAGON).every((k) => num(ch.paragon[k]))
     && ch.best && [ch.paragon, ch.best, ch.talents, ch.orbs, ch.ancients, ch.tormentBest, ch.gems].every(nums)
     && (ch.torment === undefined || num(ch.torment)) && (ch.spec === undefined || Object.hasOwn(FORMS, ch.spec)) && nums(ch.horde)
@@ -181,17 +200,23 @@ export function applyImport(next) {
   root = next;
 }
 
-export const xpForLevel = (lvl) => Math.round(120 * Math.pow(1.15, lvl - 1));
+// Experiencia para pasar de lvl al siguiente: lo que da una grieta a esa profundidad (unos 650 puntos por
+// scale.xp) por las grietas que cuesta ese nivel, de 0.4 al principio a 3.2 al final. Jugando siempre a la
+// profundidad de tu nivel, son unas 144 grietas hasta MAX_LEVEL.
+export const xpForLevel = (lvl) => Math.round(650 * scale.xp(lvl) * (0.4 + 0.035 * lvl));
+export const maxed = (p) => p.level >= MAX_LEVEL;
 
-// Suma experiencia y devuelve cuántos niveles se ganaron.
+// Suma experiencia y devuelve cuántos niveles se ganaron. En MAX_LEVEL ya no se gana.
 export function addXp(p, amount) {
+  if (maxed(p)) return 0;
   p.xp += amount;
   let gained = 0;
-  while (p.xp >= xpForLevel(p.level)) {
+  while (!maxed(p) && p.xp >= xpForLevel(p.level)) {
     p.xp -= xpForLevel(p.level);
     p.level++;
     p.unspent++;
     gained++;
   }
+  if (maxed(p)) p.xp = 0;
   return gained;
 }

@@ -139,7 +139,7 @@ function baseStats(cls) {
 }
 
 export class Horde extends Rift {
-  // rewardLevel: profundidad del personaje; solo decide el nivel del botín, no la dificultad.
+  // rewardLevel: profundidad del personaje; decide la experiencia y el límite del botín, no la dificultad.
   constructor({ rewardLevel, input, onEnd, ...opts }) {
     // Entrada propia: siempre automática y solo con el movimiento y la movilidad.
     const wrapped = { keys: input.keys, stick: input.stick, pressed: new Set(), mouse: { left: false, right: false }, world: input.world, auto: true };
@@ -355,9 +355,10 @@ export class Horde extends Rift {
     this.drops.push({ kind: 'rough', amount: n, x, y, bob: Math.random() * 6 });
   }
   // Mismos objetos que en la grieta, pero al nivel del personaje.
+  difficulty() { return this.rewardL; }
   dropItem(x, y, bonus) {
     if (this.wallAt(x, y)) { x = this.player.x; y = this.player.y; }
-    this.drops.push({ kind: 'item', item: rollItem(this.rewardL, bonus, this.cls), x, y, bob: Math.random() * 6 });
+    this.drops.push({ kind: 'item', item: rollItem(this.itemLevel(), bonus, this.cls), x, y, bob: Math.random() * 6 });
   }
 
   // ---------- Orbes de experiencia y niveles ----------

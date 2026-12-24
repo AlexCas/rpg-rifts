@@ -125,13 +125,23 @@ Con T, el botón turquesa del celular o el menú de pausa se abre un portal: tar
 - El portal es del personaje que lo abrió: con otra clase no se ve, pero el tiempo sigue corriendo.
 - **Al completar un nodo del Atlas o vencer a un antiguo no hay salida automática.** El progreso se guarda en el momento (`winRun`), se puede recoger el botín con calma y se sale por el portal, que muestra el resumen la primera vez. Las grietas y la Horda siguen terminando solas, y morir sigue expulsando.
 
+## Nivel máximo y dificultad
+
+El personaje sube solo con experiencia hasta el nivel **80** (`MAX_LEVEL` en `src/config.js`); ahí deja de ganarla. Las grietas, los mapas y los Tormentos no tienen tope.
+
+- **Dificultad**: una misma escala para todo (`difficulty()` en `src/rift.js`). Una grieta vale su profundidad; un mapa, 48 + 2 por nivel; un antiguo, su nivel + 2 por Tormento.
+- **Equipo**: cae al nivel del personaje, máximo 80, y como mucho 10 niveles por encima de la dificultad (`lootLevel`).
+- **Experiencia**: unas 144 grietas hasta el 80 jugando a la profundidad de tu nivel (`xpForLevel`).
+- **Criaturas**: hasta la dificultad 80, +17% de vida y +13% de daño por nivel (los antiguos, +12% de daño). Desde ahí, +5% y +3%.
+- **Partidas anteriores**: al cargarlas, cada personaje sube hasta su profundidad máxima (tope 80) con los puntos que falten, y el equipo de más de 80 baja a 80 (`capCharacter` y `capItem`).
+
 ## Asalto a los antiguos
 
 Segundo portal del campamento (arriba a la derecha). Abre un menú para elegir antiguo (la descripción no explica las mecánicas: se descubren peleando): jefes más grandes que los Heraldos, en una arena circular sombría, sin límite de tiempo. Cada antiguo suelta objetos de una sola ranura, de todas las rarezas y con probabilidad de un **primigenio** (8% sin Tormento; sube un 3,1% por Tormento hasta un tope del 70% en el Tormento 20, y si cae hay una probabilidad de un segundo de 1,25% por Tormento, con tope del 25%): los primigenios solo caen aquí, ya no en las grietas. Ningún antiguo suelta armas por ahora.
 
-El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, más 3. Tienen 10, 12 o 15 barras de vida, cada una igual a un tercio de la vida de un Heraldo de ese nivel, y una mecánica al bajar a ciertas barras. El código está en `src/assault.js`.
+El nivel de los antiguos es la mayor profundidad que el personaje ha sellado, más 3, con un máximo de 80. Tienen 10, 12 o 15 barras de vida, cada una igual a un tercio de la vida de un Heraldo de ese nivel, y una mecánica al bajar a ciertas barras. El código está en `src/assault.js`.
 
-**Tormento** (sin tope; se abre de uno en uno). Se elige en el menú del portal antes de desafiar y vale para todos los antiguos. Cada nivel sube la vida del antiguo un 16% compuesto (x4.4 en el 10) y su daño un 21% (x6.7 en el 10), y le da afijos al azar en cada combate (1 en Tormento 1-2, 2 en 3-5, 3 desde el 6): *Suelo ardiente* (charcos de fuego: resistencia a efectos), *Andanada* (ráfagas de proyectiles desde el borde, avisadas con un destello: defensa contra proyectiles), *Escolta* (dos élites marcados cada 22 s, máximo 4), *Égida* (2 s de inmunidad cada 8-11 s), *Escarcha* y *Furioso* (+25% de ritmo de ataque y velocidad). Los afijos se detienen durante las mecánicas en las que el antiguo no pelea, y la escolta se retira. El botín mejora: objetos de nivel +T, +20% de experiencia y oro por nivel, más míticos, más probabilidad de primigenio (ver arriba), un Susurro de calidad más cada dos niveles y más probabilidad de Susurro primigenio (garantizado desde el 6). Cada antiguo guarda el récord del Tormento más alto vencido.
+**Tormento** (sin tope; se abre de uno en uno). Se elige en el menú del portal antes de desafiar y vale para todos los antiguos. Cada nivel sube la vida del antiguo un 10% compuesto (x2.6 en el 10) y su daño un 6% (x1.8 en el 10), cuenta como dos niveles de dificultad, y le da afijos al azar en cada combate (1 en Tormento 1-2, 2 en 3-5, 3 desde el 6): *Suelo ardiente* (charcos de fuego: resistencia a efectos), *Andanada* (ráfagas de proyectiles desde el borde, avisadas con un destello: defensa contra proyectiles), *Escolta* (dos élites marcados cada 22 s, máximo 4), *Égida* (2 s de inmunidad cada 8-11 s), *Escarcha* y *Furioso* (+25% de ritmo de ataque y velocidad). Los afijos se detienen durante las mecánicas en las que el antiguo no pelea, y la escolta se retira. El botín mejora: +20% de oro por nivel, más míticos, más probabilidad de primigenio (ver arriba), un Susurro de calidad más cada dos niveles y más probabilidad de Susurro primigenio (garantizado desde el 6). Cada antiguo guarda el récord del Tormento más alto vencido.
 
 **Azrakhar, el Ala Carmesí** (suelta cascos). Demonio alado. Su sprite y sus animaciones (reposo, vuelo, brazos en alto al lanzar y embestida de perfil) están pintados en código con Codixel en `tools/azrakhar.mjs`, a partir de la hoja de referencia; la embestida deja una estela de fuego. Ataques normales: áreas rojas que estallan, anillo de proyectiles alrededor suyo, rectángulo rojo que dispara hacia el jugador y embestida.
 
@@ -228,13 +238,13 @@ Los antiguos sueltan huevos en el Asalto. Las reglas están en `src/mascotas.js`
 
 Tercer portal del campamento (arco carmesí, arriba a la derecha): un modo roguelike de oleadas infinitas al estilo de los *survivors*. Su código está en `src/horda.js`.
 
-- **Desde cero**: el equipo, los talentos y la Ascensión no cuentan. Todas las partidas empiezan con la clase a rango 1 y su ataque básico.
+- **Desde cero**: el equipo, los talentos y la Ascensión no cuentan. Todas las partidas empiezan con la clase a nivel 1 y su ataque básico.
 - **Las armas atacan solas**: el jugador se mueve y usa la habilidad de movilidad de su clase (Espacio o el botón).
 - **Orbes y niveles**: 4 de cada 10 criaturas sueltan un orbe de experiencia, que vale por las que no lo sueltan (`XP_RATE`). Al subir de nivel la partida se detiene y se elige una de 3 cartas (teclas 1, 2 y 3); hay 3 cambios de cartas por partida. Caben 5 armas y 5 pasivos, con 5 niveles cada uno.
 - **Armas**: el ataque básico, la habilidad secundaria de la clase y siete comunes (Runas orbitantes, Halo de Umbra, Tormenta, Esquirlas de hielo, Brasas, Guadaña errante y Almas en pena).
 - **Evoluciones**: un arma de nivel 5 evoluciona al abrir un cofre si se tiene su pasivo. La carta de cada arma dice cuál es.
 - **Oleadas**: las criaturas cambian cada minuto y crecen en número, vida y daño. Cada minuto llega un élite con un cofre; a mitad de minuto, un cerco; y cada cinco, el Heraldo del bestiario, tras el que se pasa al siguiente. Desde el minuto 10 la vida crece más rápido, y desde el 12 también el daño.
-- **Premio**: experiencia, objetos y Susurros para el personaje, al nivel de su profundidad máxima, y **gemas en bruto** en lugar de oro (`ROUGH`): la moneda del Joyero. El récord (tiempo y eliminados) se guarda por clase en `profile.horde`.
+- **Premio**: experiencia, objetos y Susurros para el personaje, con la experiencia de su profundidad máxima y el botín a su nivel, y **gemas en bruto** en lugar de oro (`ROUGH`): la moneda del Joyero. El récord (tiempo y eliminados) se guarda por clase en `profile.horde`.
 
 El equilibrio está en `HORDE` y las oleadas en `WAVES`. Para probar desde la consola: `__game.startHorde()`.
 
